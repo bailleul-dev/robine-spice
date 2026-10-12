@@ -52,3 +52,20 @@ pub fn write_mono_f32(path: &Path, samples: &[f32], sample_rate: u32) -> Result<
     }
     writer.finalize().map_err(|e| e.to_string())
 }
+
+/// Write mono 16-bit WAV, clipping at full scale.
+pub fn write_mono_i16(path: &Path, samples: &[f32], sample_rate: u32) -> Result<(), String> {
+    let spec = WavSpec {
+        channels: 1,
+        sample_rate,
+        bits_per_sample: 16,
+        sample_format: SampleFormat::Int,
+    };
+    let mut writer =
+        WavWriter::create(path, spec).map_err(|e| format!("{}: {e}", path.display()))?;
+    for &s in samples {
+        let v = (s.clamp(-1.0, 1.0) * 32767.0).round() as i16;
+        writer.write_sample(v).map_err(|e| e.to_string())?;
+    }
+    writer.finalize().map_err(|e| e.to_string())
+}

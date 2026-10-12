@@ -878,9 +878,73 @@ pub struct NullArgs {
     /// band of any frame.
     #[arg(long)]
     inaudible: bool,
+    /// Also grade the difference with PEAQ (ITU-R BS.1387, basic version)
+    /// through GstPEAQ, which `make peaq` builds. 48 kHz files only.
+    #[arg(long)]
+    peaq: bool,
+    /// Fail if PEAQ's objective difference grade is below this (0 is
+    /// imperceptible, -1 perceptible but not annoying, -4 very annoying).
+    #[arg(long, allow_negative_numbers = true)]
+    min_odg: Option<f64>,
     /// Print one line of JSON instead of the tables.
     #[arg(long)]
     json: bool,
+}
+
+/// PEAQ's verdict on two aligned signals: the objective difference grade
+/// and the distortion index it is derived from.
+fn peaq(reference: &[f32], candidate: &[f32], rate: u32) -> Result<(f64, f64), String> {
+    if rate != 48_000 {
+        return Err(format!(
+            "PEAQ is defined at 48 kHz, these files are at {rate} Hz"
+        ));
+    }
+    // GstPEAQ is built next to the tools: tools/peaq/build, or $PEAQ_DIR.
+    let dir = match std::env::var_os("PEAQ_DIR") {
+        Some(dir) => PathBuf::from(dir),
+        None => std::env::current_exe()
+            .map_err(|e| e.to_string())?
+            .ancestors()
+            .nth(3)
+            .map(|tools| tools.join("peaq/build"))
+            .unwrap_or_default(),
+    };
+    let binary = dir.join("peaq");
+    if !binary.exists() {
+        return Err(format!(
+            "{} not found: build GstPEAQ with `make peaq` (needs GStreamer)",
+            binary.display()
+        ));
+    }
+    let scratch = std::env::temp_dir().join(format!("spice-lab-peaq-{}", std::process::id()));
+    std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
+    let (ref_path, test_path) = (scratch.join("reference.wav"), scratch.join("candidate.wav"));
+    // PEAQ reads 16-bit material: write that, the level being set already.
+    wav::write_mono_i16(&ref_path, reference, rate)?;
+    wav::write_mono_i16(&test_path, candidate, rate)?;
+    let output = std::process::Command::new(&binary)
+        .arg(&ref_path)
+        .arg(&test_path)
+        .env("GST_PLUGIN_PATH", &dir)
+        .output()
+        .map_err(|e| format!("{}: {e}", binary.display()));
+    let _ = std::fs::remove_dir_all(&scratch);
+    let output = output?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    let field = |label: &str| {
+        text.lines()
+            .find_map(|l| l.strip_prefix(label)?.trim().parse::<f64>().ok())
+            .ok_or_else(|| {
+                format!(
+                    "GstPEAQ gave no `{label}`:\n{text}{}",
+                    String::from_utf8_lossy(&output.stderr)
+                )
+            })
+    };
+    Ok((
+        field("Objective Difference Grade:")?,
+        field("Distortion Index:")?,
+    ))
 }
 
 pub fn null(args: NullArgs) -> CmdResult {
@@ -897,20 +961,30 @@ pub fn null(args: NullArgs) -> CmdResult {
         &candidate.samples,
         reference.sample_rate,
     );
+    let grade = match args.peaq || args.min_odg.is_some() {
+        true => Some(peaq(&n.reference, &n.candidate, reference.sample_rate)?),
+        false => None,
+    };
     let pass = args.max_esr_db.is_none_or(|limit| n.overall_db <= limit)
         && args.max_nmr_db.is_none_or(|limit| n.nmr.total_db <= limit)
-        && (!args.inaudible || n.nmr.disturbed == 0.0);
+        && (!args.inaudible || n.nmr.disturbed == 0.0)
+        && args
+            .min_odg
+            .is_none_or(|limit| grade.is_some_and(|g| g.0 >= limit));
     if let Some(path) = &args.output {
         wav::write_mono_f32(path, &n.residual, reference.sample_rate)?;
     }
     if args.json {
         println!(
-            "{{\"esr_db\":{:.2},\"esr_preemphasis_db\":{:.2},\"nmr_db\":{:.2},\"nmr_worst_db\":{:.2},\"disturbed_frames\":{:.4},\"gain_db\":{:.3},\"lag_samples\":{},\"pass\":{pass}}}",
+            "{{\"esr_db\":{:.2},\"esr_preemphasis_db\":{:.2},\"nmr_db\":{:.2},\"nmr_worst_db\":{:.2},\"disturbed_frames\":{:.4},{}\"gain_db\":{:.3},\"lag_samples\":{},\"pass\":{pass}}}",
             n.overall_db,
             n.esr_preemphasis_db,
             n.nmr.total_db,
             n.nmr.worst_db,
             n.nmr.disturbed,
+            grade.map_or(String::new(), |(odg, di)| format!(
+                "\"peaq_odg\":{odg:.3},\"peaq_distortion_index\":{di:.3},"
+            )),
             n.gain_db,
             n.lag
         );
@@ -978,6 +1052,10 @@ pub fn null(args: NullArgs) -> CmdResult {
             "the difference rises above the masking threshold."
         }
     );
+    if let Some((odg, di)) = grade {
+        println!("\nPEAQ (ITU-R BS.1387 basic, by GstPEAQ): objective difference grade {odg:.2}, distortion index {di:.2}");
+        println!("(0 imperceptible, -1 perceptible but not annoying, -2 slightly annoying, -3 annoying, -4 very annoying)");
+    }
     if let Some(path) = &args.output {
         println!("residual written to {}", path.display());
     }

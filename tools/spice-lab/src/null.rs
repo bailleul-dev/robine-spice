@@ -56,6 +56,11 @@ pub struct Null {
     pub esr_preemphasis_db: f64,
     /// The residual against what the reference masks in the ear.
     pub nmr: Nmr,
+    /// The two signals as they were compared: means removed, candidate
+    /// shifted and scaled onto the reference, both at the level the ear
+    /// model assumes (reference peaking at 0.9).
+    pub reference: Vec<f32>,
+    pub candidate: Vec<f32>,
     /// The residual itself, reference minus aligned candidate.
     pub residual: Vec<f32>,
 }
@@ -132,7 +137,10 @@ pub fn null(reference: &[f32], candidate: &[f32], rate: u32) -> Null {
         .collect();
 
     let matched: Vec<f64> = aligned.iter().map(|v| gain * v).collect();
+    let level = 0.9 / r.iter().fold(0.0f64, |m, v| m.max(v.abs())).max(1e-12);
     Null {
+        reference: r.iter().map(|v| (v * level) as f32).collect(),
+        candidate: matched.iter().map(|v| (v * level) as f32).collect(),
         esr_preemphasis_db: esr_db(r, &matched, 0.95),
         nmr: nmr(r, &matched, rate),
         gain_db: db(gain.abs()),
