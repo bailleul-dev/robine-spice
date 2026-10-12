@@ -1,0 +1,17 @@
+[package]
+name = "robine-spice-schematic"
+version = "0.1.0"
+description = "LiveSPICE schematics (.schx): model, reading, writing, symbols, and conversion to a robine-spice netlist"
+keywords = ["audio", "spice", "circuit", "schematic", "livespice"]
+categories = ["multimedia::audio", "simulation"]
+rust-version = "1.88"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+roxmltree = "0.20"
+
+[dev-dependencies]
+robine-spice = { path = "../robine-spice" }
