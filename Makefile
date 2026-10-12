@@ -76,7 +76,7 @@ listen: tools
 	$(RENDER) -c $(CIRCUITS)/boss-super-overdrive-sd-1.cir -o $(LISTEN)/sd-1.wav --volts 0.3
 	$(RENDER) -c $(CIRCUITS)/marshall-blues-breaker.cir -o $(LISTEN)/blues-breaker.wav --volts 0.3
 	$(RENDER) -c $(CIRCUITS)/orange-squeezer-compressor.cir -o $(LISTEN)/orange-squeezer.wav --volts 0.3
-	$(RENDER) -c $(CIRCUITS)/mxr-phase-90.cir -o $(LISTEN)/phase-90.wav --volts 0.3
+	$(RENDER) -c $(CIRCUITS)/mxr-phase-90-sweeping.cir -o $(LISTEN)/phase-90.wav --volts 0.3
 	$(RENDER) -c $(CIRCUITS)/dunlop-cry-baby-gcb-95.cir -o $(LISTEN)/cry-baby.wav --volts 0.3 --sweep Filter=0.05:0.95:1.2
 	$(RENDER) -c $(CIRCUITS)/59-bassman-preamp-plus-tone-stack.cir -o $(LISTEN)/bassman-preamp.wav --volts 0.3
 	$(RENDER) -c $(CIRCUITS)/marshall-jcm800-2203-preamp.cir -o $(LISTEN)/jcm800-preamp.wav --volts 0.3

@@ -1,7 +1,9 @@
 # Circuits
 
-43 netlists in the dialect documented in the `robine-spice` crate, all
-converted by `spice-lab convert` (`make convert`) from the test schematics of
+44 netlists in the dialect documented in the `robine-spice` crate. One is
+written by hand (see [the Phase 90](#the-phase-90-and-its-oscillator)); the
+other 43 are converted by `spice-lab convert` (`make convert`) from the test
+schematics of
 [LiveSPICE](https://github.com/dsharlet/LiveSPICE) at commit `b2a4bb0`:
 `Tests/Examples` and `Tests/Unstable` at the top level, the small building
 blocks of `Tests/Circuits` in `basics/`. LiveSPICE is MIT licensed, copyright
@@ -38,6 +40,7 @@ control positions, 0.5 V peak test signal:
 | marshall-jcm800-2203-preamp | 8 | 11 | 5 | 2919 | 14.01 | 0 | 15.1415 | -36.0 dB | -59.6 dB |
 | mxr-distortion-plus | 3 | 6 | 2 | 345 | 1.66 | 0 | 0.1257 | -52.9 dB | -75.1 dB |
 | mxr-phase-90 | 12 | 10 | 2 | 1643 | 7.89 | 0 | 0.1011 | -68.8 dB | -91.9 dB |
+| mxr-phase-90-sweeping | 12 | 10 | 2 | 2217 | 10.64 | 0 | 0.0986 | -46.3 dB | -70.5 dB |
 | orange-rockerverb-50-preamp | 8 | 15 | 6 | 2940 | 14.11 | 0 | 13.7635 | -25.6 dB | -55.7 dB |
 | orange-squeezer-compressor | 5 | 8 | 2 | 525 | 2.52 | 0 | 0.2685 | -68.5 dB | -69.9 dB |
 | passive-1storder-lowpass-rc | 0 | 1 | 0 | 11 | 0.05 | 0 | 0.0859 | -88.8 dB | -111.8 dB |
@@ -95,12 +98,35 @@ where LiveSPICE's equations do not hold up, the netlists follow SPICE:
 
 ## Known limits of these netlists
 
-* **MXR Phase 90**: its sweep oscillator is part of the circuit and sits at
-  its balance point, so the output is a fixed phase shift, not a sweep.
-  Nothing in the simulation perturbs it, and its ideal op-amps could not
-  bound the oscillation anyway.
+* **MXR Phase 90** as converted does not sweep; see the next section.
 * **Zener diodes** (one, in the Phase 90) are plain diodes, as in LiveSPICE.
 * Not converted: `Wien Bridge Oscillator`, `Floating Input`, `Floating
   Voltage Source` (time-varying sources), `Op-Amp Model` (expression-driven
   source), and the five `Subcircuit *` schematics (references to other
   files).
+
+## The Phase 90 and its oscillator
+
+`mxr-phase-90.cir` is the faithful conversion, and it is a fixed phase
+shifter. In the LiveSPICE schematic the sweep oscillator's op-amp is ideal
+(no rails, so the Schmitt trigger around it cannot switch) and a 10 mF
+capacitor sits between its output and its input. Worked out by hand from the
+converted netlist, that loop has no oscillating mode: it settles. That is a
+reading of the schematic, not an observation of LiveSPICE running it.
+
+`mxr-phase-90-sweeping.cir` is the same circuit with the stock relaxation
+oscillator put back, written by hand:
+
+* the oscillator's op-amp has supply rails (the macro-model the other
+  netlists use), with its gain-bandwidth lowered to 20 kHz. A trigger that
+  flips within one sample has no continuous path for a fixed-step solver to
+  follow, and at the original 1 MHz Newton fails on every switch; the sweep
+  is a few hertz at most, so the slower op-amp changes nothing audible;
+* the 15 uF capacitor charges through the `Speed` control (about 0.15 Hz to
+  3 Hz, 0.8 Hz at the netlist position);
+* the bias is a 5.1 V source, since the diode model has no zener breakdown;
+* `Trimmer` sets where the sweep sits on the JFETs' pinch-off, as the trim
+  pot does on the pedal. It is touchy, as on the pedal: at 0.50 the JFETs
+  are cut off for part of the cycle, at 0.62 the sweep is shallow.
+
+The oscillator starts by itself from the operating point.

@@ -1,6 +1,6 @@
 # Measurements — Apple M1, 2026-10-12
 
-Release builds, one core, laptop under light background load. Regenerate with `make bench` and `make compare`. These are the two circuits the project started with; the table for all 43 is in [`circuits/README.md`](circuits/README.md).
+Release builds, one core, laptop under light background load. Regenerate with `make bench` and `make compare`. These are the two circuits the project started with; the table for all 44 is in [`circuits/README.md`](circuits/README.md).
 
 ## Throughput
 

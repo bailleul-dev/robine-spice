@@ -96,7 +96,7 @@ compares at every sample time. The difference is this library's
 discretisation error: it must shrink as the sample rate rises, by about
 12 dB per octave for a second-order rule.
 
-All 43 circuits in [`circuits/`](circuits/README.md) are compared this way,
+All 44 circuits in [`circuits/`](circuits/README.md) are compared this way,
 tube amplifiers included; that page has the table. For the two circuits the
 project started with, RMS error relative to the output signal, ngspice 46,
 50 ms test signal:
@@ -181,7 +181,7 @@ the list is in `circuits/README.md`).
 ```
 crates/robine-spice/    the library (root Cargo workspace)
   tests/fixtures/       test signals and ngspice output for the reference circuits
-circuits/               43 netlists converted from LiveSPICE, with their measurements (circuits/README.md)
+circuits/               44 netlists, 43 of them converted from LiveSPICE, with their measurements (circuits/README.md)
 tools/spice-lab/        CLI: convert, inspect, render, compare, survey, bench, golden
 ```
 

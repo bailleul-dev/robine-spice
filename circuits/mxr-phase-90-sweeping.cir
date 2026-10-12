@@ -1,0 +1,84 @@
+MXR Phase 90 with its sweep oscillator
+* The phase-shift stages, values and device models come from the LiveSPICE
+* schematic "MXR Phase 90.schx" (MIT licensed, (c) Dillon Sharlet), as
+* converted in mxr-phase-90.cir. In that schematic the sweep oscillator is
+* not one: its op-amp is ideal and a 10 mF capacitor holds its output still.
+* Written by hand for robine-spice, this version puts back the stock
+* relaxation oscillator so that the phaser sweeps:
+*   - XLFO is an op-amp with supply rails (the macro-model of the other
+*     netlists), which lets the Schmitt trigger R19/R20 switch. Its
+*     gain-bandwidth is lowered to 20 kHz so that a switch takes several
+*     samples: a trigger that flips within one sample has no continuous
+*     path for a fixed-step solver to follow;
+*   - C8 charges and discharges through the Speed control and Rspeed;
+*   - the bias is a 5.1 V reference instead of a zener the diode model cannot
+*     represent;
+*   - Trimmer sets where the sweep sits on the JFETs' pinch-off, as the trim
+*     pot does on the pedal.
+V1 in 0 DC 0
+R1 n1 in 1e4
+C1 n2 n1 1e-8
+R2 n2 n3 4.7e5
+EX1 n4 0 n2 n4 1e6
+C2 n5 n4 4.7e-8
+R3 n6 n4 1e4
+EX2 n7 0 n5 n6 1e6
+R4 n5 n3 2.4e4
+R5 n7 n6 1e4
+C3 n8 n7 4.7e-8
+R6 n9 n7 1e4
+EX3 n10 0 n8 n9 1e6
+R7 n8 n3 2.4e4
+R8 n10 n9 1e4
+C4 n11 n10 4.7e-8
+R9 n12 n10 1e4
+EX4 n13 0 n11 n12 1e6
+R10 n11 n3 2.4e4
+R11 n13 n12 1e4
+C5 n14 n13 4.7e-8
+R12 n15 n13 1e4
+EX5 n16 0 n14 n15 1e6
+R13 n14 n3 2.4e4
+R14 n16 n15 1e4
+V2 n17 0 DC 9e0
+C6 0 n3 1.5e-5
+R16 n19 n18 1e6
+C7 n19 n3 4.7e-8
+R17 n19 n20 3.9e6
+C8 n20 0 1.5e-5
+R18 n21 n20 1.5e5
+R19 n3 n23 1.5e5
+R20 n22 n23 4.7e5
+R22 n24 n16 1.5e5
+R23 n24 n25 1.5e5
+R24 0 n26 1.5e5
+R25 n24 n4 1.5e5
+R26 0 n25 5.6e4
+C10 n26 n25 4.7e-8
+JQ2 n3 n19 n5 j_2n5952
+JQ3 n3 n19 n8 j_2n5952
+JQ4 n3 n19 n11 j_2n5952
+JQ5 n3 n19 n14 j_2n5952
+Q1 n3 n24 n25 q_2n4125
+.model j_2n5952 NJF(VTO=-2.021e0 BETA=1.3143e-3 LAMBDA=4e-3 IS=1e-14)
+.model q_2n4125 PNP(IS=1.41e-15 BF=8.504e1 BR=5.576e0)
+Vref ref 0 DC 5.1
+Rref ref n3 10
+PTrimmer n3 n18 0 2.5e5 taper=lin pos=0.56
+XLFO n23 n21 n22 n17 0 lfo_opamp
+PSpeed n22 sp sp 4.7e5 taper=antilog pos=0.7
+Rspeed sp n20 2.4e4
+.subckt lfo_opamp inp inn out vcc vee
+Rin inp inn 2e6
+Ggain 0 stage inp inn 2e2
+Rstage stage 0 1e3
+Cstage stage 0 1.6e-3
+Vhigh vcc top DC 2
+Dhigh stage top lfo_clamp
+Vlow bottom vee DC 2
+Dlow bottom stage lfo_clamp
+Gout 0 out stage out 1.3333333333333334e-2
+.ends
+.model lfo_clamp D(IS=8e-16 N=1)
+.input V1
+.output 0 n26
