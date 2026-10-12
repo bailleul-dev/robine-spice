@@ -47,19 +47,36 @@
 //! | `I<name> + - [DC] <amps>` | DC current source |
 //! | `G<name> + - c+ c- <siemens>` | voltage-controlled current source |
 //! | `E<name> + - c+ c- <gain>` | voltage-controlled voltage source |
+//! | `F<name> + - <vsource> <gain>` | current-controlled current source |
 //! | `D<name> anode cathode <model>` | diode, `.model <m> D(IS= N=)` |
-//! | `Q<name> c b e <model>` | transistor, `.model <m> NPN\|PNP(IS= BF= BR=)` |
+//! | `Q<name> c b e <model>` | bipolar transistor, `.model <m> NPN\|PNP(IS= BF= BR=)` |
+//! | `J<name> d g s <model>` | JFET, `.model <m> NJF\|PJF(VTO= BETA= LAMBDA= IS=)` |
+//! | `U<name> plate grid cathode <model>` | triode, `.model <m> DZTRIODE(G= MU= GAMMA= C= GG= XI= CG= IG0=)` or `CLTRIODE(MU= K=)` |
+//! | `U<name> plate grid screen cathode <model>` | pentode, `.model <m> PENTODE(MU= EX= KG1= KG2= KP= KVB= RGK= VG= KN=)` |
 //! | `X<name> nodes... <subckt>` | subcircuit instance, `.subckt <s> ports...` / `.ends` |
 //! | `P<name> high wiper low <ohms> [taper=lin\|log\|antilog] [pos=0..1]` | potentiometer |
 //! | `.input <vsource>` | the source the audio drives (default `Vin`) |
 //! | `.output <node> [<ref>]` | where the output is read (default `out`) |
 //!
-//! `P`, `.input` and `.output` are the only extensions. A variable resistor
-//! is a potentiometer with its wiper tied to one end. Op-amps are
-//! subcircuits built from the cards above (see `circuits/` in the
-//! repository). Devices follow SPICE's equations at 27 °C with only the
+//! `P`, `U`, `.input` and `.output` are the extensions. A variable
+//! resistor is a potentiometer with its wiper tied to one end. An ideal
+//! transformer is an `E` and an `F` around a zero-volt sense source, and
+//! op-amps are subcircuits built from the cards above (see `circuits/` in
+//! the repository for both).
+//!
+//! Semiconductors follow SPICE's equations at 27 °C with only the
 //! parameters listed; other model parameters are reported by
-//! [`Circuit::warnings`] and ignored.
+//! [`Circuit::warnings`] and ignored. SPICE has no vacuum tubes, so those
+//! come with three models of their own:
+//!
+//! * `DZTRIODE`: Dempwolf and Zölzer's triode (DAFx-11), which includes
+//!   grid current; the defaults are their 12AX7;
+//! * `CLTRIODE`: the Child-Langmuir three-halves law, no grid current;
+//! * `PENTODE`: Koren's pentode, with a grid that conducts through `RGK`
+//!   above `VG` after a knee `KN` volts wide; the defaults are a 6V6.
+//!
+//! [`Circuit::to_spice`] writes tubes as behavioural sources, so that a
+//! netlist with tubes can still be checked against a SPICE simulator.
 //!
 //! The crate does no resampling. A nonlinear circuit aliases, so run the
 //! processor at a multiple of the host rate when that matters: it accepts

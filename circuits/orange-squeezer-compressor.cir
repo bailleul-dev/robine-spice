@@ -1,0 +1,35 @@
+Orange Squeezer Compressor
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Orange Squeezer Compressor.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+V1 in 0 DC 0
+C1 n1 in 4.7e-8
+R1 n2 n1 8.2e4
+R2 in 0 4.7e6
+C2 n3 n2 2.2e-9
+R3 n3 n4 4.7e5
+R4 n5 n6 2.4e3
+C3 n5 0 4.7e-6
+PR5 0 0 n5 1e4 taper=lin pos=0.5
+V2 n7 0 DC 9e0
+R6 n4 n8 4.7e5
+C4 n9 n2 4.7e-8
+R7 n10 n9 3.9e5
+V3 n10 0 DC 9e0
+R8 n9 0 4.7e5
+R9 n11 n12 2.2e5
+R10 n13 n12 1e4
+C5 n13 0 4.7e-6
+C6 n14 n11 4.7e-6
+C7 0 n8 4.7e-6
+R11 n8 0 1e5
+R12 n14 n15 1.5e3
+PR13 n14 out 0 1e4 taper=lin pos=0.5
+C8 n11 n12 4.7e-11
+EX1 n11 0 n9 n12 1e6
+JQ1 n2 n4 n5 j_2n5457
+JQ2 n7 n5 n6 j_2n5457
+D1 n15 n8 d_ge
+.model d_ge D(IS=1e-6 N=1e0)
+.model j_2n5457 NJF(VTO=-1.372e0 BETA=1.125e-3 LAMBDA=2.3e-3 IS=1e-14)
+.input V1
+.output out

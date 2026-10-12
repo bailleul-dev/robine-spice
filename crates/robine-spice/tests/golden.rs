@@ -66,3 +66,27 @@ fn big_muff_pi_matches_ngspice() {
     let (db, worst) = error_against_ngspice("big-muff-pi");
     assert!(db < -66.0 && worst < 2e-3, "{db:.1} dB, {worst:.2e} V");
 }
+
+#[test]
+fn pro_co_rat_matches_ngspice() {
+    // Op-amp macro-model, diode pair and a JFET buffer. Measured at
+    // -62.7 dB, 1.1e-3 V.
+    let (db, worst) = error_against_ngspice("pro-co-rat");
+    assert!(db < -61.0 && worst < 2e-3, "{db:.1} dB, {worst:.2e} V");
+}
+
+#[test]
+fn marshall_jcm800_preamp_matches_ngspice() {
+    // Four triodes; the output swings tens of volts. Measured at -62.9 dB,
+    // 7.5e-2 V.
+    let (db, worst) = error_against_ngspice("marshall-jcm800-2203-preamp");
+    assert!(db < -61.0 && worst < 0.12, "{db:.1} dB, {worst:.2e} V");
+}
+
+#[test]
+fn fender_5e3_matches_ngspice() {
+    // Triodes, pentodes, inductors and a centre-tapped transformer, driven
+    // into power-stage clipping. Measured at -52.8 dB, 1.4 V of a 60 V swing.
+    let (db, worst) = error_against_ngspice("fender-5e3");
+    assert!(db < -51.0 && worst < 2.2, "{db:.1} dB, {worst:.2e} V");
+}

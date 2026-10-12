@@ -1,0 +1,23 @@
+Op-Amp Saturation.schx
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Op-Amp Saturation.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+R1 in n1 2.5e3
+R2 n1 out 2.5e5
+V2 n2 0 DC 1.5e1
+V3 n3 0 DC -1.5e1
+V1 in 0 DC 0
+X1 0 n1 out n2 n3 opamp_9
+.subckt opamp_9 inp inn out vcc vee
+Rin inp inn 1e6
+Ggain 0 stage inp inn 1e3
+Rstage stage 0 1e3
+Cstage stage 0 1.5915494309189535e-4
+Vhigh vcc top DC 2
+Dhigh stage top opamp_clamp
+Vlow bottom vee DC 2
+Dlow bottom stage opamp_clamp
+Gout 0 out stage out 1e-2
+.ends
+.model opamp_clamp D(IS=8e-16 N=1)
+.input V1
+.output out

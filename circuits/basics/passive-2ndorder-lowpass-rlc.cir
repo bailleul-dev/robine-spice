@@ -1,0 +1,9 @@
+Passive 2ndOrder Lowpass RLC.schx
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Passive 2ndOrder Lowpass RLC.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+R1 n1 in 1e2
+L1 out n1 1e2
+C1 out 0 2e-7
+V1 in 0 DC 0
+.input V1
+.output out

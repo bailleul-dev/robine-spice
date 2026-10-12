@@ -1,0 +1,12 @@
+Floating Diode Clipper.schx
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Floating Diode Clipper.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+V1 in 0 DC 0
+R1 out in 1e2
+R2 n1 0 1e2
+D1 out n1 d_6
+D2 n1 out d_7
+.model d_6 D(IS=1e-12 N=1e0)
+.model d_7 D(IS=1e-12 N=1e0)
+.input V1
+.output out

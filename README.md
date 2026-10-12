@@ -39,9 +39,10 @@ fx.reset();                                                // back to the operat
 
 What the library does:
 
-* parses a SPICE netlist: `R C L V I G E D Q X`, `.model`, `.subckt`, plus
-  three extensions (`P` potentiometer, `.input`, `.output`); the dialect is
-  tabulated in the crate documentation (`cargo doc --open`);
+* parses a SPICE netlist: `R C L V I G E F D Q J X`, `.model`, `.subckt`,
+  plus four extensions (`P` potentiometer, `U` vacuum tube, `.input`,
+  `.output`); the dialect is tabulated in the crate documentation
+  (`cargo doc --open`);
 * reduces the circuit once, at build time, to a small state-space system
   and solves the nonlinear part of it with Newton's method for every sample;
 * exposes every potentiometer as a control that can be moved on the audio
@@ -67,19 +68,25 @@ built, leaving, per sample:
 1. one matrix product from the states (capacitor voltages, inductor
    currents) and the input sample;
 2. a Newton solve whose size is the number of *nonlinear ports* (one per
-   diode or back-to-back diode pair, two per transistor), not the number of
-   nodes;
+   diode or back-to-back diode pair, two per transistor or triode, three
+   per pentode), not the number of nodes;
 3. the state update and the output, another matrix product.
 
 Potentiometers are kept outside the factored matrix as extra linear ports,
 so a control move is a low-rank correction of the reduced matrices (about a
 microsecond) rather than a new factorisation.
 
-Devices follow SPICE: Shockley diodes with SPICE's reverse-bias tail, the
-transport form of the Ebers-Moll transistor, `GMIN` across every junction,
-27 °C. That is what makes ngspice usable as a reference. Only `IS`, `N`
-(diode) and `IS`, `BF`, `BR` (transistor) are simulated; other model
-parameters are reported by `Circuit::warnings()`.
+Semiconductors follow SPICE: Shockley diodes with SPICE's reverse-bias
+tail, the transport form of the Ebers-Moll transistor, the level-1 JFET,
+`GMIN` across every junction, 27 °C. That is what makes ngspice usable as a
+reference. Only the main parameters are simulated (`IS N` for a diode, `IS
+BF BR` for a transistor, `VTO BETA LAMBDA IS` for a JFET); others are
+reported by `Circuit::warnings()`.
+
+SPICE has no vacuum tubes, so those are the library's own: Dempwolf and
+Zölzer's triode with grid current, a Child-Langmuir triode, and Koren's
+pentode. For the comparison they are handed to ngspice as behavioural
+sources carrying the same equations.
 
 ### Accuracy
 
@@ -89,7 +96,10 @@ compares at every sample time. The difference is this library's
 discretisation error: it must shrink as the sample rate rises, by about
 12 dB per octave for a second-order rule.
 
-RMS error relative to the output signal, ngspice 46, 50 ms test signal:
+All 43 circuits in [`circuits/`](circuits/README.md) are compared this way,
+tube amplifiers included; that page has the table. For the two circuits the
+project started with, RMS error relative to the output signal, ngspice 46,
+50 ms test signal:
 
 | rate | MXR Distortion + (1 V peak in) | Big Muff Pi (0.2 V peak in) |
 |-----:|-------------------------------:|----------------------------:|
@@ -104,36 +114,46 @@ sample; at 48 kHz the edges then land a fraction of a sample off (-19 dB),
 and it takes 384 kHz to get back to -51 dB. That is aliasing rather than a
 solver fault, and BDF2 measures about the same.
 
-`cargo test` checks both circuits against committed ngspice output at
-192 kHz, so a regression in the solver or the device equations fails the
-build without ngspice installed.
+`cargo test` holds five circuits (Distortion +, Big Muff, Rat, JCM800
+preamp, Fender 5E3) to committed ngspice output at 192 kHz, so a regression
+in the solver or in any device model fails the build without ngspice
+installed. It also runs every circuit of the library with its controls at
+both ends of their travel and fails if the solver ever gives up.
 
 ### Speed
 
-Apple M1, one core, release build, `spice-lab bench` ([`BENCH.md`](BENCH.md)):
+Apple M1, one core, release build ([`BENCH.md`](BENCH.md) and the survey in
+[`circuits/README.md`](circuits/README.md)):
 
 | circuit | ports | states | ns/sample at 48 kHz | CPU at 48 kHz |
 |---------|------:|-------:|--------------------:|--------------:|
-| MXR Distortion + | 3 | 6 | 335 | 1.6 % |
-| Big Muff Pi | 10 | 13 | 1836 | 8.8 % |
+| MXR Distortion + | 3 | 6 | 359 | 1.7 % |
+| Pro Co Rat | 5 | 10 | 875 | 4.2 % |
+| Big Muff Pi | 10 | 13 | 1953 | 9.4 % |
+| Marshall JCM800 2203 preamp | 8 | 11 | 2919 | 14.0 % |
+| Fender 5E3, whole amplifier | 12 | 15 | 4667 | 22.4 % |
 
 The cost is dominated by the dense Newton solve, which grows with the cube
-of the number of ports.
+of the number of ports, and for tubes by the power laws of their models.
 
 ## Limits
 
 * **Aliasing.** A nonlinear circuit creates harmonics above half the sample
   rate and the library does not resample. Run the processor at 2x to 8x and
   filter in the host; it accepts any rate.
-* **Components.** No JFETs, MOSFETs, vacuum tubes, transformers, switches or
-  ideal op-amps yet. Op-amps are subcircuits (gain stage with one pole,
-  diode clamps to the rails, output resistance), as converted from
-  LiveSPICE's model.
+* **Components.** No MOSFETs, no time-varying sources other than the
+  input, no switch that can be thrown while running. Transformers are ideal
+  (add inductors around them for a real one, as the 5E3 netlist does).
+  Op-amps are either subcircuits (gain stage with one pole, diode clamps to
+  the rails, output resistance) or a bare high-gain source that never
+  clips.
+* **Device detail.** No junction capacitances, no Early effect, no
+  temperature: the models are the static cores listed above.
 * **Controls step.** `set_control` changes the circuit instantly; ramp the
   value from the host to avoid zipper noise.
 * **One input, one output**, both voltages.
-* **Large circuits.** A multi-stage tube preamp would have twenty or more
-  ports; the dense solve is not designed for that yet.
+* **Large circuits.** The solve is dense. The whole 5E3 (12 ports) takes a
+  fifth of a core at 48 kHz, before any oversampling.
 
 ## Tools
 
@@ -147,18 +167,21 @@ spice-lab compare -c circuits/big-muff-pi.cir --peak 0.2           # against ngs
 spice-lab bench   -c circuits/big-muff-pi.cir
 ```
 
-The converter handles the LiveSPICE components the two reference circuits
-need (resistors, capacitors, inductors, diodes, bipolar transistors,
-potentiometers, variable resistors, op-amps, rails, sources) and refuses the
-rest by name.
+`spice-lab survey circuits` runs every netlist of a directory and compares
+each with ngspice; `tools/convert-livespice.sh` converts a whole LiveSPICE
+checkout. The converter handles resistors, capacitors, inductors, diodes,
+bipolar transistors, JFETs, triodes, pentodes, potentiometers, variable
+resistors, both op-amps, transformers, switches, rails and constant
+sources, and refuses the rest by name (9 of LiveSPICE's 52 test schematics;
+the list is in `circuits/README.md`).
 
 ## Repository layout
 
 ```
 crates/robine-spice/    the library (root Cargo workspace)
   tests/fixtures/       test signals and ngspice output for the reference circuits
-circuits/               netlists converted from LiveSPICE examples (see circuits/README.md)
-tools/spice-lab/        CLI: convert, inspect, render, compare, bench, golden
+circuits/               43 netlists converted from LiveSPICE, with their measurements (circuits/README.md)
+tools/spice-lab/        CLI: convert, inspect, render, compare, survey, bench, golden
 ```
 
 ## Getting started
@@ -167,6 +190,7 @@ tools/spice-lab/        CLI: convert, inspect, render, compare, bench, golden
 make test       # format, lint, unit + analytic + golden + allocation tests, docs
 make tools      # builds spice-lab
 make compare    # robine-spice vs ngspice (needs ngspice on PATH), exit code != 0 on mismatch
+make survey     # every circuit: speed, solver health, distance from ngspice (minutes)
 make bench      # throughput table
 make listen     # WAVs to hear in target/listen (INPUT=path/to/di.wav)
 ```

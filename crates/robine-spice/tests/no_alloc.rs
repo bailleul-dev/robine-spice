@@ -51,7 +51,13 @@ fn circuit(name: &str) -> Circuit {
 
 #[test]
 fn the_audio_path_never_allocates() {
-    for name in ["mxr-distortion-plus.cir", "big-muff-pi.cir"] {
+    for name in [
+        "mxr-distortion-plus.cir",
+        "big-muff-pi.cir",
+        "pro-co-rat.cir",
+        "marshall-jcm800-2203-preamp.cir",
+        "fender-5e3.cir",
+    ] {
         let mut p: Processor = circuit(name).build(48_000.0).unwrap();
         let input: Vec<f32> = (0..1_000).map(|i| (i as f32 * 0.01).sin() * 0.5).collect();
         let mut output = vec![0.0f32; input.len()];

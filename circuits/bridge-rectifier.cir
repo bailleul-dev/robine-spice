@@ -1,0 +1,18 @@
+Bridge Rectifier.schx
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Bridge Rectifier.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+VTX1 n2 TX1_s DC 0
+ETX1 TX1_s n3 n1 0 1e0
+FTX1 n1 0 VTX1 -1e0
+R2 n1 in 1e2
+V1 in 0 DC 0
+D1 0 n3 d_6
+D2 0 n2 d_7
+D3 n3 out d_8
+D4 n2 out d_9
+.model d_6 D(IS=1e-12 N=1e0)
+.model d_7 D(IS=1e-12 N=1e0)
+.model d_8 D(IS=1e-12 N=1e0)
+.model d_9 D(IS=1e-12 N=1e0)
+.input V1
+.output out

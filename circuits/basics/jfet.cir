@@ -1,0 +1,14 @@
+JFET.schx
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "JFET.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+R1 n1 0 2.2e3
+R2 n2 n3 6.8e3
+V2 n2 0 DC 9e0
+R3 in 0 1e7
+V1 in 0 DC 0
+C2 out n3 5e-6
+R4 out 0 5.1e4
+J1 n3 in n1 j_j2n5457
+.model j_j2n5457 NJF(VTO=-1.8e0 BETA=1.35e-3 LAMBDA=1e-3 IS=1e-14)
+.input V1
+.output out

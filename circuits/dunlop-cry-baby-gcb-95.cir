@@ -1,0 +1,37 @@
+Dunlop Cry Baby GCB-95
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Dunlop Cry Baby GCB-95.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+V1 in 0 DC 0
+C1 n1 in 1e-8
+R1 n1 0 2.2e6
+C2 n1 0 2.2e-11
+Q1 n2 n1 n3 q_mpsa13
+R2 n3 0 1e4
+R3 n2 n1 1.8e6
+R4 n4 n2 1e3
+V2 n4 0 DC 9e0
+R5 n5 n3 6.8e4
+C3 n6 n5 1e-8
+R6 n6 n7 1.5e3
+Q2 n8 n6 n9 q_mpsa18
+R7 n9 0 3.9e2
+R8 n10 n8 2.2e4
+V3 n10 0 DC 9e0
+R9 n7 n11 3.3e4
+L1 n11 n7 5e-1
+R10 n8 n11 4.7e5
+C4 n11 0 4.7e-6
+R11 0 n11 8.2e4
+R12 n12 n8 4.7e5
+C5 out n8 2.2e-7
+PFilter out n13 0 1e5 taper=log pos=0.5
+C6 n12 n13 2.2e-7
+Q3 n14 n12 n15 q_mpsa18
+R14 n16 n14 1e3
+V4 n16 0 DC 9e0
+R15 n15 0 1e4
+C7 n15 n7 1e-8
+.model q_mpsa13 NPN(IS=3.6e-13 BF=3.37e2 BR=4e0)
+.model q_mpsa18 NPN(IS=3.358e-14 BF=2.36e2 BR=5.774e0)
+.input V1
+.output out

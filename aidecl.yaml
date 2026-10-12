@@ -66,7 +66,7 @@ ai_usage:
       - circuits/README.md
   components:
     - name: crates/robine-spice
-      description: Netlist parser, circuit reduction, device models, real-time solver, tests
+      description: Netlist parser, circuit reduction, device models (semiconductors and tubes), real-time solver, tests
       ai_involvement: written by the AI agent, directed by the maintainer, verified against ngspice
       tools_used: [Claude Code]
     - name: tools/spice-lab

@@ -74,6 +74,38 @@ fn terminals(s: &Symbol) -> Result<Vec<(&'static str, Point)>, String> {
             ("Vcc", (0, 20)),
             ("Vee", (0, -20)),
         ],
+        "IdealOpAmp" => vec![("+", (-20, -10)), ("-", (-20, 10)), ("Out", (20, 0))],
+        "JunctionFieldEffectTransistor" => {
+            vec![("D", (10, 20)), ("G", (-20, 0)), ("S", (10, -20))]
+        }
+        "Triode" => vec![("P", (0, 20)), ("G", (-20, 0)), ("K", (-10, -20))],
+        "Pentode" => vec![
+            ("P", (0, 25)),
+            ("G", (-20, -5)),
+            ("G2", (20, 0)),
+            ("K", (-10, -25)),
+        ],
+        "Transformer" => vec![
+            ("PA", (-10, 20)),
+            ("PC", (-10, -20)),
+            ("SA", (10, 20)),
+            ("SC", (10, -20)),
+        ],
+        "CenterTapTransformer" => vec![
+            ("PA", (-10, 20)),
+            ("PC", (-10, -20)),
+            ("SA", (10, 20)),
+            ("ST", (10, 0)),
+            ("SC", (10, -20)),
+        ],
+        // Common, then the throws from left to right.
+        "SPDT" => vec![("C", (0, -20)), ("T0", (-10, 20)), ("T1", (10, 20))],
+        "SP3T" => vec![
+            ("C", (0, -20)),
+            ("T0", (-20, 20)),
+            ("T1", (0, 20)),
+            ("T2", (20, 20)),
+        ],
         "BipolarJunctionTransistor" => match s.attr("Type")? {
             "NPN" => vec![("C", (10, 20)), ("B", (-20, 0)), ("E", (10, -20))],
             "PNP" => vec![("C", (10, -20)), ("B", (-20, 0)), ("E", (10, 20))],
@@ -118,7 +150,13 @@ fn parse_quantity(text: &str) -> Option<f64> {
         "T" => 12,
         _ => return None,
     };
-    format!("{number}e{exponent}").parse().ok()
+    // Let the decimal parser apply the prefix when it can, so that "10 k"
+    // is exactly 1e4; a number with its own exponent is scaled instead.
+    if number.contains(['e', 'E']) {
+        Some(number.parse::<f64>().ok()? * 10f64.powi(exponent))
+    } else {
+        format!("{number}e{exponent}").parse().ok()
+    }
 }
 
 fn parse_point(text: &str) -> Result<Point, String> {
@@ -267,6 +305,27 @@ pub fn convert(xml: &str, source: &str) -> Result<String, String> {
                     named.insert(s.attr("WireName")?.to_string(), net);
                 }
             }
+        }
+    }
+
+    // A switch joins its common terminal to the selected throw.
+    for s in symbols
+        .iter()
+        .filter(|s| matches!(s.kind.as_str(), "SPDT" | "SP3T"))
+    {
+        let position: usize = s
+            .attrs
+            .get("Position")
+            .map_or(Ok(0), |p| p.parse())
+            .map_err(|_| format!("switch `{}`: bad Position", s.name()))?;
+        let pins = terminals(s)?;
+        let selected = pins
+            .get(1 + position)
+            .ok_or_else(|| format!("switch `{}` has no throw {position}", s.name()))?;
+        let common = wire_at(s.global(pins[0].1), &mut parent);
+        let throw = wire_at(s.global(selected.1), &mut parent);
+        if let (Some(a), Some(b)) = (common, throw) {
+            parent[a] = b;
         }
     }
 
@@ -426,8 +485,13 @@ pub fn convert(xml: &str, source: &str) -> Result<String, String> {
             }
             "Potentiometer" | "VariableResistor" => {
                 let r = s.quantity("Resistance")?;
-                let wipe: f64 = s.attr("Wipe")?.parse().map_err(|_| "bad Wipe")?;
-                let sweep = s.attr("Sweep")?;
+                // Attributes left at their default are not written to the file.
+                let wipe: f64 = s
+                    .attrs
+                    .get("Wipe")
+                    .map_or(Ok(0.5), |w| w.parse())
+                    .map_err(|_| "bad Wipe")?;
+                let sweep = s.attrs.get("Sweep").map_or("Linear", String::as_str);
                 let (reverse, base) = match sweep.strip_prefix("Reverse") {
                     Some(base) => (true, base),
                     None => (false, sweep),
@@ -454,6 +518,143 @@ pub fn convert(xml: &str, source: &str) -> Result<String, String> {
                     "{} {high} {wiper} {low} {r:e} taper={taper} pos={wipe}",
                     element_name('P', s.name())
                 );
+            }
+            "IdealOpAmp" => {
+                // No ideal element in SPICE: a controlled source with a gain
+                // large enough to stand for infinity.
+                let _ = writeln!(
+                    w,
+                    "{} {} 0 {} {} 1e6",
+                    element_name('E', s.name()),
+                    node(2),
+                    node(0),
+                    node(1)
+                );
+            }
+            "JunctionFieldEffectTransistor" => {
+                let polarity = match s.attr("Type")? {
+                    "N" => "NJF",
+                    "P" => "PJF",
+                    other => return Err(format!("unknown JFET type `{other}`")),
+                };
+                let (is, vto) = (s.quantity("IS")?, s.quantity("Vt0")?);
+                let (beta, lambda) = (s.quantity("Beta")?, s.quantity("Lambda")?);
+                let model = model_name("j", s.attrs.get("PartNumber"), index);
+                models.insert(
+                    model.clone(),
+                    format!("{polarity}(VTO={vto:e} BETA={beta:e} LAMBDA={lambda:e} IS={is:e})"),
+                );
+                let _ = writeln!(
+                    w,
+                    "{} {} {} {} {model}",
+                    element_name('J', s.name()),
+                    node(0),
+                    node(1),
+                    node(2)
+                );
+            }
+            "Triode" => {
+                let q = |key: &str| s.quantity(key);
+                let part = model_name("u", s.attrs.get("PartNumber"), index);
+                let (model, definition) = match s.attr("Model")? {
+                    "DempwolfZolzer" => (
+                        part,
+                        format!(
+                            "DZTRIODE(G={:e} MU={:e} GAMMA={:e} C={:e} GG={:e} XI={:e} CG={:e} IG0={:e})",
+                            q("G")?, q("Mu")?, q("Gamma")?, q("C")?, q("Gg")?, q("Xi")?, q("Cg")?, q("Ig0")?
+                        ),
+                    ),
+                    "ChildLangmuir" => (
+                        format!("{part}_cl"),
+                        format!("CLTRIODE(MU={:e} K={:e})", q("Mu")?, q("K")?),
+                    ),
+                    other => {
+                        return Err(format!("`{}`: triode model `{other}` is not supported", s.name()))
+                    }
+                };
+                models.insert(model.clone(), definition);
+                let name = element_name('U', s.name());
+                let (p, g, k) = (node(0), node(1), node(2));
+                let _ = writeln!(w, "{name} {p} {g} {k} {model}");
+                if s.attrs.get("SimulateCapacitances").map(String::as_str) == Some("True") {
+                    let _ = writeln!(w, "C{name}_gp {p} {g} {:e}", q("Cgp")?);
+                    let _ = writeln!(w, "C{name}_gk {g} {k} {:e}", q("Cgk")?);
+                    let _ = writeln!(w, "C{name}_pk {p} {k} {:e}", q("Cpk")?);
+                }
+            }
+            "Pentode" => {
+                let q = |key: &str, default: f64| match s.attrs.contains_key(key) {
+                    true => s.quantity(key),
+                    false => Ok(default),
+                };
+                let model = model_name("u", s.attrs.get("PartNumber"), index);
+                models.insert(
+                    model.clone(),
+                    format!(
+                        "PENTODE(MU={:e} EX={:e} KG1={:e} KG2={:e} KP={:e} KVB={:e} RGK={:e} VG={:e} KN={:e})",
+                        q("Mu", 10.7)?,
+                        q("Ex", 1.31)?,
+                        q("Kg1", 1672.0)?,
+                        q("Kg2", 4500.0)?,
+                        q("Kp", 41.16)?,
+                        q("Kvb", 12.7)?,
+                        q("Rgk", 2e4)?,
+                        q("Vg", 13.0)?,
+                        q("Kn", 3.0)?
+                    ),
+                );
+                let _ = writeln!(
+                    w,
+                    "{} {} {} {} {} {model}",
+                    element_name('U', s.name()),
+                    node(0),
+                    node(1),
+                    node(2),
+                    node(3)
+                );
+            }
+            "Transformer" | "CenterTapTransformer" => {
+                // Turns are primary:secondary; an ideal transformer is a
+                // voltage copied one way and a current copied back.
+                let (n, d) = s
+                    .attr("Turns")?
+                    .split_once(':')
+                    .and_then(|(n, d)| {
+                        Some((n.trim().parse::<f64>().ok()?, d.trim().parse::<f64>().ok()?))
+                    })
+                    .filter(|&(n, d)| n > 0.0 && d > 0.0)
+                    .ok_or_else(|| format!("`{}`: bad turns ratio", s.name()))?;
+                let name = sanitize(s.name());
+                let (pa, pc) = (node(0), node(1));
+                if s.kind == "Transformer" {
+                    let ratio = d / n;
+                    let (sa, sc) = (node(2), node(3));
+                    let _ = writeln!(w, "V{name} {sa} {name}_s DC 0");
+                    let _ = writeln!(w, "E{name} {name}_s {sc} {pa} {pc} {ratio:e}");
+                    let _ = writeln!(w, "F{name} {pa} {pc} V{name} {:e}", -ratio);
+                } else {
+                    // Each half of the secondary carries half its voltage.
+                    let ratio = d / (2.0 * n);
+                    let (sa, st, sc) = (node(2), node(3), node(4));
+                    let _ = writeln!(w, "V{name}a {sa} {name}_a DC 0");
+                    let _ = writeln!(w, "E{name}a {name}_a {st} {pa} {pc} {ratio:e}");
+                    let _ = writeln!(w, "F{name}a {pa} {pc} V{name}a {:e}", -ratio);
+                    let _ = writeln!(w, "V{name}c {name}_c {sc} DC 0");
+                    let _ = writeln!(w, "E{name}c {st} {name}_c {pa} {pc} {ratio:e}");
+                    let _ = writeln!(w, "F{name}c {pa} {pc} V{name}c {:e}", -ratio);
+                }
+            }
+            "SPDT" | "SP3T" => {
+                // The closed throw was merged into the common net above; the
+                // open ones keep LiveSPICE's 1 TOhm so nothing floats.
+                let common = node(0);
+                let name = sanitize(s.name());
+                for throw in 1..p.len() {
+                    let other = node(throw);
+                    if other != common {
+                        let _ = writeln!(w, "R{name}_open{throw} {common} {other} 1e12");
+                    }
+                }
             }
             "OpAmp" => {
                 let (rin, rout) = (s.quantity("Rin")?, s.quantity("Rout")?);
@@ -553,6 +754,8 @@ mod tests {
             ("1.3", 1.3),
             ("100 m\u{2126}", 0.1),
             ("10 fA", 10e-15),
+            ("1.73E-06", 1.73e-6),
+            ("2.4E-12", 2.4e-12),
         ] {
             assert_eq!(parse_quantity(text), Some(want), "{text}");
         }

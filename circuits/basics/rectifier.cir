@@ -1,0 +1,17 @@
+Rectifier.schx
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Rectifier.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+R2 n1 in 1e2
+VTX1a n2 TX1_a DC 0
+ETX1a TX1_a 0 n1 0 2.5e0
+FTX1a n1 0 VTX1a -2.5e0
+VTX1c TX1_c n3 DC 0
+ETX1c 0 TX1_c n1 0 2.5e0
+FTX1c n1 0 VTX1c -2.5e0
+V1 in 0 DC 0
+D1 n2 out d_7
+D2 n3 out d_8
+.model d_7 D(IS=1e-12 N=1e0)
+.model d_8 D(IS=1e-12 N=1e0)
+.input V1
+.output out

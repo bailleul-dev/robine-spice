@@ -1,21 +1,106 @@
 # Circuits
 
-Netlists in the dialect documented in the `robine-spice` crate.
+43 netlists in the dialect documented in the `robine-spice` crate, all
+converted by `spice-lab convert` (`make convert`) from the test schematics of
+[LiveSPICE](https://github.com/dsharlet/LiveSPICE) at commit `b2a4bb0`:
+`Tests/Examples` and `Tests/Unstable` at the top level, the small building
+blocks of `Tests/Circuits` in `basics/`. LiveSPICE is MIT licensed, copyright
+(c) 2013 Dillon Sharlet; the component values and the op-amp macro-model are
+its work.
 
-| file | source |
-|------|--------|
-| `mxr-distortion-plus.cir` | LiveSPICE `Tests/Examples/MXR Distortion +.schx` |
-| `big-muff-pi.cir` | LiveSPICE `Tests/Examples/Big Muff Pi.schx` |
+## What was measured
 
-Both were produced by `spice-lab convert` (`make convert`) from the example
-schematics of [LiveSPICE](https://github.com/dsharlet/LiveSPICE) at commit
-`b2a4bb0`. LiveSPICE is MIT licensed, copyright (c) 2013 Dillon Sharlet; the
-component values and the op-amp macro-model are its work.
+`spice-lab survey circuits` (`make survey`), Apple M1, 2026-10-12, netlist
+control positions, 0.5 V peak test signal:
 
-Two deliberate differences from what LiveSPICE simulates:
+* `ns/sample`, `CPU %`: one second at 48 kHz, one core;
+* `unconverged`: samples for which Newton hit its iteration cap;
+* `vs ngspice`: RMS difference from ngspice 46 on the same flattened deck,
+  relative to the AC part of the output, over 20 ms. It is this library's
+  discretisation error and falls as the rate rises; circuits without
+  capacitors or inductors sit at the precision of the 32-bit samples.
 
-* transistors and diodes use SPICE's equations at 27 °C (the reference here
-  is ngspice), where LiveSPICE uses its own Ebers-Moll form and
-  `VT = 25.35 mV`;
-* the op-amp's output resistance is positive; LiveSPICE's stamp gives it the
+| circuit | ports | states | controls | ns/sample | CPU % | unconverged | output RMS V | vs ngspice 48 kHz | vs ngspice 192 kHz |
+|---------|------:|-------:|---------:|----------:|------:|------------:|-------------:|---:|---:|
+| 59-bassman-preamp-plus-tone-stack | 6 | 6 | 4 | 2131 | 10.23 | 0 | 30.7892 | -59.2 dB | -82.2 dB |
+| big-muff-pi | 10 | 13 | 3 | 2004 | 9.62 | 0 | 0.1805 | -37.5 dB | -55.6 dB |
+| boss-super-overdrive-sd-1 | 3 | 7 | 3 | 426 | 2.05 | 0 | 0.3570 | -34.9 dB | -59.0 dB |
+| bridge-rectifier | 4 | 0 | 0 | 390 | 1.87 | 0 | 0.0777 | -138.0 dB | -139.1 dB |
+| common-cathode-triode-amplifier | 2 | 4 | 0 | 461 | 2.21 | 0 | 5.8481 | -53.8 dB | -72.4 dB |
+| common-emitter-transistor-amplifier | 2 | 3 | 0 | 360 | 1.73 | 0 | 2.5694 | -39.5 dB | -66.2 dB |
+| dunlop-cry-baby-gcb-95 | 6 | 8 | 1 | 613 | 2.94 | 0 | 0.1204 | -56.6 dB | -80.6 dB |
+| fender-5e3 | 12 | 15 | 3 | 4667 | 22.40 | 0 | 19.7977 | -27.1 dB | -52.8 dB |
+| fuzz-face | 4 | 3 | 2 | 520 | 2.50 | 0 | 0.0393 | -44.3 dB | -54.9 dB |
+| ibanez-tube-screamer-ts-9 | 1 | 6 | 3 | 237 | 1.14 | 0 | 0.1746 | -39.8 dB | -63.7 dB |
+| marshall-blues-breaker | 4 | 8 | 3 | 521 | 2.50 | 0 | 0.1406 | -45.0 dB | -69.1 dB |
+| marshall-jcm2000-dsl-preamp | 8 | 15 | 5 | 3016 | 14.47 | 0 | 11.2443 | -28.6 dB | -51.3 dB |
+| marshall-jcm800-2203-preamp-modded | 8 | 17 | 6 | 2961 | 14.21 | 0 | 14.5078 | -40.5 dB | -64.5 dB |
+| marshall-jcm800-2203-preamp | 8 | 11 | 5 | 2919 | 14.01 | 0 | 15.1415 | -36.0 dB | -59.6 dB |
+| mxr-distortion-plus | 3 | 6 | 2 | 345 | 1.66 | 0 | 0.1257 | -52.9 dB | -75.1 dB |
+| mxr-phase-90 | 12 | 10 | 2 | 1643 | 7.89 | 0 | 0.1011 | -68.8 dB | -91.9 dB |
+| orange-rockerverb-50-preamp | 8 | 15 | 6 | 2940 | 14.11 | 0 | 13.7635 | -25.6 dB | -55.7 dB |
+| orange-squeezer-compressor | 5 | 8 | 2 | 525 | 2.52 | 0 | 0.2685 | -68.5 dB | -69.9 dB |
+| passive-1storder-lowpass-rc | 0 | 1 | 0 | 11 | 0.05 | 0 | 0.0859 | -88.8 dB | -111.8 dB |
+| pro-co-rat | 5 | 10 | 3 | 875 | 4.20 | 0 | 0.1177 | -31.3 dB | -60.7 dB |
+| triode-stage | 2 | 4 | 1 | 469 | 2.25 | 0 | 2.1098 | -54.5 dB | -75.7 dB |
+| basics/59-bassman-preamp | 6 | 3 | 1 | 1526 | 7.33 | 0 | 53.4515 | -89.2 dB | -89.1 dB |
+| basics/59-bassman-tone-stack | 0 | 3 | 3 | 19 | 0.09 | 0 | 0.0751 | -60.2 dB | -84.2 dB |
+| basics/active-1storder-highpass-rc | 0 | 2 | 0 | 15 | 0.07 | 0 | 0.0391 | -50.3 dB | -68.9 dB |
+| basics/active-1storder-lowpass-rc | 0 | 2 | 0 | 15 | 0.07 | 0 | 0.0859 | -76.5 dB | -88.8 dB |
+| basics/diode-rectifier | 4 | 0 | 0 | 400 | 1.92 | 0 | 0.0777 | -137.9 dB | -139.1 dB |
+| basics/floating-diode-clipper | 1 | 0 | 0 | 122 | 0.59 | 0 | 0.1258 | -151.7 dB | -151.8 dB |
+| basics/half-rectifier | 1 | 0 | 0 | 142 | 0.68 | 0 | 0.5694 | -135.1 dB | -139.3 dB |
+| basics/jfet | 2 | 1 | 0 | 218 | 1.05 | 0 | 0.2704 | -119.2 dB | -120.3 dB |
+| basics/op-amp-inverting | 2 | 1 | 0 | 244 | 1.17 | 0 | 0.4649 | -54.9 dB | -75.0 dB |
+| basics/op-amp-non-inverting | 2 | 1 | 0 | 279 | 1.34 | 0 | 2.9101 | -38.3 dB | -66.5 dB |
+| basics/op-amp-saturation | 2 | 1 | 0 | 193 | 0.93 | 0 | 8.7728 | -49.0 dB | -75.0 dB |
+| basics/parallel-capacitors-1 | 0 | 2 | 0 | 14 | 0.07 | 0 | 0.0530 | -63.3 dB | -87.1 dB |
+| basics/parallel-capacitors-2 | 0 | 2 | 0 | 14 | 0.07 | 0 | 0.0530 | -63.3 dB | -87.1 dB |
+| basics/passive-1storder-highpass-rc | 0 | 1 | 0 | 12 | 0.06 | 0 | 0.0390 | -51.9 dB | -75.9 dB |
+| basics/passive-1storder-lowpass-rl | 0 | 1 | 0 | 11 | 0.05 | 0 | 0.0859 | -88.8 dB | -111.8 dB |
+| basics/passive-2ndorder-bandpass-rlc | 0 | 2 | 0 | 14 | 0.07 | 0 | 0.0752 | -48.4 dB | -72.4 dB |
+| basics/passive-2ndorder-lowpass-rc | 0 | 2 | 0 | 14 | 0.07 | 0 | 0.0479 | -86.7 dB | -110.4 dB |
+| basics/passive-2ndorder-lowpass-rlc | 0 | 2 | 0 | 15 | 0.07 | 0 | 0.0119 | -92.6 dB | -116.0 dB |
+| basics/rectifier | 2 | 0 | 0 | 231 | 1.11 | 0 | 0.2127 | -143.9 dB | -146.3 dB |
+| basics/sp3t | 0 | 2 | 0 | 15 | 0.07 | 0 | 0.0616 | -56.3 dB | -80.3 dB |
+| basics/spdt | 0 | 2 | 0 | 16 | 0.08 | 0 | 0.0616 | -56.3 dB | -80.3 dB |
+| basics/transformer | 0 | 0 | 0 | 6 | 0.03 | 0 | 1.2586 | -152.0 dB | -152.0 dB |
+
+`cargo test` runs every one of these at its netlist settings and with all
+controls at both ends of their travel, and holds five of them (Distortion +,
+Big Muff, Rat, JCM800 preamp, 5E3) to committed ngspice output.
+
+## Differences from LiveSPICE
+
+The reference here is ngspice, so where LiveSPICE and SPICE disagree, or
+where LiveSPICE's equations do not hold up, the netlists follow SPICE:
+
+* **Diodes, transistors, JFETs** use SPICE's equations at 27 °C. LiveSPICE
+  uses `VT = 25.35 mV`, an injection-form Ebers-Moll transistor, and a JFET
+  whose linear region reads `|Vds| (2 (Vgs - Vt0) - 1)`.
+* **Op-amp output resistance** is positive; LiveSPICE's stamp gives it the
   opposite sign.
+* **Ideal op-amps** become a controlled source with a gain of one million.
+  They have no supply rails, in LiveSPICE as here, so they never clip.
+* **Pentodes** follow Koren's published formula. LiveSPICE's puts the plate
+  voltage where Koren has the screen voltage and drops a factor of two. The
+  5E3 schematic carries `Ex = 1.5` tuned for that variant, so its 6V6s idle
+  hotter here than in LiveSPICE.
+* **Centre-tapped transformers** conserve power; LiveSPICE's equations make
+  the primary carry twice the current the secondaries deliver.
+* **Inductors** get one micro-ohm of resistance at DC (in the solver and in
+  the deck given to ngspice). Without it the 5E3's output transformer has no
+  defined operating point, and ngspice starts from a wrong one.
+* **Switches** are frozen in the position saved in the schematic.
+
+## Known limits of these netlists
+
+* **MXR Phase 90**: its sweep oscillator is part of the circuit and sits at
+  its balance point, so the output is a fixed phase shift, not a sweep.
+  Nothing in the simulation perturbs it, and its ideal op-amps could not
+  bound the oscillation anyway.
+* **Zener diodes** (one, in the Phase 90) are plain diodes, as in LiveSPICE.
+* Not converted: `Wien Bridge Oscillator`, `Floating Input`, `Floating
+  Voltage Source` (time-varying sources), `Op-Amp Model` (expression-driven
+  source), and the five `Subcircuit *` schematics (references to other
+  files).

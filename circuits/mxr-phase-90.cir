@@ -1,0 +1,61 @@
+MXR Phase 90
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "MXR Phase 90.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+V1 in 0 DC 0
+R1 n1 in 1e4
+C1 n2 n1 1e-8
+R2 n2 n3 4.7e5
+EX1 n4 0 n2 n4 1e6
+C2 n5 n4 4.7e-8
+R3 n6 n4 1e4
+EX2 n7 0 n5 n6 1e6
+R4 n5 n3 2.4e4
+R5 n7 n6 1e4
+C3 n8 n7 4.7e-8
+R6 n9 n7 1e4
+EX3 n10 0 n8 n9 1e6
+R7 n8 n3 2.4e4
+R8 n10 n9 1e4
+C4 n11 n10 4.7e-8
+R9 n12 n10 1e4
+EX4 n13 0 n11 n12 1e6
+R10 n11 n3 2.4e4
+R11 n13 n12 1e4
+C5 n14 n13 4.7e-8
+R12 n15 n13 1e4
+EX5 n16 0 n14 n15 1e6
+R13 n14 n3 2.4e4
+R14 n16 n15 1e4
+V2 n17 0 DC 9e0
+R15 n17 n3 1e4
+C6 0 n3 1.5e-5
+PTrimmer n3 n18 0 2.5e5 taper=lin pos=0.5
+R16 n19 n18 1e6
+C7 n19 n3 4.7e-8
+R17 n19 n20 3.9e6
+C8 n20 0 1.5e-5
+R18 n21 n20 1.5e5
+EX6 n22 0 n23 n21 1e6
+R19 n3 n23 1.5e5
+R20 n22 n23 4.7e5
+C9 n22 n21 1e-2
+PSpeed n3 n3 n22 4.7e5 taper=lin pos=0.5
+R22 n24 n16 1.5e5
+R23 n24 n25 1.5e5
+R24 0 n26 1.5e5
+R25 n24 n4 1.5e5
+R26 0 n25 5.6e4
+C10 n26 n25 4.7e-8
+D1 0 n3 d_1n914
+JQ2 n3 n19 n5 j_2n5952
+JQ3 n3 n19 n8 j_2n5952
+JQ4 n3 n19 n11 j_2n5952
+JQ5 n3 n19 n14 j_2n5952
+Q1 n3 n24 n25 q_2n4125
+D2 0 n3 d_1n4733
+.model d_1n4733 D(IS=1.214e-15 N=1e0)
+.model d_1n914 D(IS=2.52e-9 N=1.752e0)
+.model j_2n5952 NJF(VTO=-2.021e0 BETA=1.3143e-3 LAMBDA=4e-3 IS=1e-14)
+.model q_2n4125 PNP(IS=1.41e-15 BF=8.504e1 BR=5.576e0)
+.input V1
+.output 0 n26

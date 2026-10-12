@@ -3,6 +3,7 @@
 //! Subcircuits are expanded here, so the rest of the crate only ever sees
 //! primitives connected to numbered nodes (node 0 is ground).
 
+use crate::device::{JfetModel, PentodeModel, TriodeModel};
 use crate::error::Error;
 use std::collections::HashMap;
 
@@ -71,6 +72,15 @@ pub(crate) enum Kind {
         bf: f64,
         br: f64,
     },
+    /// Nodes `[drain, gate, source]`.
+    Jfet(JfetModel),
+    /// Nodes `[plate, grid, cathode]`.
+    Triode(TriodeModel),
+    /// Nodes `[plate, grid, screen, cathode]`.
+    Pentode(PentodeModel),
+    /// Nodes `[plus, minus]`; `control` is the index of the voltage source
+    /// whose current is copied, `gain` times, from plus to minus.
+    Cccs { gain: f64, control: usize },
     /// Nodes `[high, wiper, low]`.
     Pot { r: f64, taper: Taper, pos: f64 },
 }
@@ -236,6 +246,56 @@ enum Model {
         bf: f64,
         br: f64,
     },
+    Jfet(JfetModel),
+    Triode(TriodeModel),
+    Pentode(PentodeModel),
+}
+
+/// Parameters of each model type with their defaults, in the order
+/// `parse_model` reads them back. A `true` flag marks a parameter that may
+/// be zero or negative.
+type ModelSpec = &'static [(&'static str, f64, bool)];
+
+fn model_spec(kind: &str) -> Option<ModelSpec> {
+    Some(match kind {
+        "d" => &[("is", 1e-14, false), ("n", 1.0, false)],
+        "npn" | "pnp" => &[
+            ("is", 1e-16, false),
+            ("bf", 100.0, false),
+            ("br", 1.0, false),
+        ],
+        "njf" | "pjf" => &[
+            ("vto", -2.0, true),
+            ("beta", 1e-4, false),
+            ("lambda", 0.0, true),
+            ("is", 1e-14, false),
+        ],
+        // Defaults are Dempwolf and Zölzer's fit of a 12AX7.
+        "dztriode" => &[
+            ("g", 2.242e-3, false),
+            ("mu", 83.5, false),
+            ("gamma", 1.26, false),
+            ("c", 3.4, false),
+            ("gg", 6.177e-4, false),
+            ("xi", 1.314, false),
+            ("cg", 9.901, false),
+            ("ig0", 8.025e-8, true),
+        ],
+        "cltriode" => &[("mu", 100.0, false), ("k", 1.73e-6, false)],
+        // Defaults are Koren's fit of a 6V6.
+        "pentode" => &[
+            ("mu", 10.7, false),
+            ("ex", 1.31, false),
+            ("kg1", 1672.0, false),
+            ("kg2", 4500.0, false),
+            ("kp", 41.16, false),
+            ("kvb", 12.7, false),
+            ("rgk", 2e4, false),
+            ("vg", 13.0, true),
+            ("kn", 3.0, false),
+        ],
+        _ => return None,
+    })
 }
 
 struct Subckt {
@@ -277,64 +337,87 @@ fn parse_model(line: &Line, warnings: &mut Vec<String>) -> Result<(String, Model
     }
     let name = t[1].to_ascii_lowercase();
     let kind = t[2].to_ascii_lowercase();
-    let mut model = match kind.as_str() {
-        "d" => Model::Diode { is: 1e-14, n: 1.0 },
-        "npn" | "pnp" => Model::Bjt {
-            pnp: kind == "pnp",
-            is: 1e-16,
-            bf: 100.0,
-            br: 1.0,
-        },
-        other => {
-            return err(
-                line.no,
-                format!("model type `{other}` is not supported (D, NPN and PNP are)"),
-            )
-        }
-    };
-    let mut ignored = Vec::new();
-    for (key, value) in params(line, 3)? {
-        let v = number(line, &value)?;
-        let known = match (&mut model, key.as_str()) {
-            (Model::Diode { is, .. }, "is") | (Model::Bjt { is, .. }, "is") => {
-                *is = v;
-                true
-            }
-            (Model::Diode { n, .. }, "n") => {
-                *n = v;
-                true
-            }
-            (Model::Bjt { bf, .. }, "bf") => {
-                *bf = v;
-                true
-            }
-            (Model::Bjt { br, .. }, "br") => {
-                *br = v;
-                true
-            }
-            _ => false,
-        };
-        if !known {
-            ignored.push(key);
-        }
-    }
-    let positive = match model {
-        Model::Diode { is, n } => is > 0.0 && n > 0.0,
-        Model::Bjt { is, bf, br, .. } => is > 0.0 && bf > 0.0 && br > 0.0,
-    };
-    if !positive {
+    let Some(spec) = model_spec(&kind) else {
         return err(
             line.no,
-            format!("model `{name}` has a non-positive parameter"),
+            format!(
+                "model type `{kind}` is not supported (D, NPN, PNP, NJF, PJF, DZTRIODE, CLTRIODE and PENTODE are)"
+            ),
         );
+    };
+    let mut v: Vec<f64> = spec.iter().map(|p| p.1).collect();
+    let mut ignored = Vec::new();
+    for (key, value) in params(line, 3)? {
+        let value = number(line, &value)?;
+        match spec.iter().position(|p| p.0 == key) {
+            Some(at) => v[at] = value,
+            None => ignored.push(key),
+        }
+    }
+    if let Some((key, ..)) = spec
+        .iter()
+        .zip(&v)
+        .map(|(p, &v)| (p.0, v, p.2))
+        .find(|&(_, v, free)| !free && v <= 0.0)
+    {
+        return err(line.no, format!("model `{name}`: `{key}` must be positive"));
     }
     if !ignored.is_empty() {
+        let simulated: Vec<String> = spec.iter().map(|p| p.0.to_ascii_uppercase()).collect();
         warnings.push(format!(
-            "line {}: model `{name}`: parameter(s) {} ignored; only IS, N (diode) and IS, BF, BR (BJT) are simulated",
+            "line {}: model `{name}`: parameter(s) {} ignored; a {} model simulates {} only",
             line.no,
-            ignored.join(", ")
+            ignored.join(", "),
+            kind.to_ascii_uppercase(),
+            simulated.join(", ")
         ));
     }
+    let model = match kind.as_str() {
+        "d" => Model::Diode { is: v[0], n: v[1] },
+        "npn" | "pnp" => Model::Bjt {
+            pnp: kind == "pnp",
+            is: v[0],
+            bf: v[1],
+            br: v[2],
+        },
+        "njf" | "pjf" => {
+            if v[2] < 0.0 {
+                return err(
+                    line.no,
+                    format!("model `{name}`: `lambda` must not be negative"),
+                );
+            }
+            Model::Jfet(JfetModel {
+                p_channel: kind == "pjf",
+                vto: v[0],
+                beta: v[1],
+                lambda: v[2],
+                is: v[3],
+            })
+        }
+        "dztriode" => Model::Triode(TriodeModel::DempwolfZolzer {
+            g: v[0],
+            mu: v[1],
+            gamma: v[2],
+            c: v[3],
+            gg: v[4],
+            xi: v[5],
+            cg: v[6],
+            ig0: v[7].max(0.0),
+        }),
+        "cltriode" => Model::Triode(TriodeModel::ChildLangmuir { mu: v[0], k: v[1] }),
+        _ => Model::Pentode(PentodeModel {
+            mu: v[0],
+            ex: v[1],
+            kg1: v[2],
+            kg2: v[3],
+            kp: v[4],
+            kvb: v[5],
+            rgk: v[6],
+            vg: v[7],
+            kn: v[8],
+        }),
+    };
     Ok((name, model))
 }
 
@@ -348,6 +431,9 @@ struct Builder {
     subckts: HashMap<String, Subckt>,
     input: Option<(usize, String)>,
     output: Option<(usize, String, Option<String>)>,
+    /// Current-controlled sources waiting for their controlling source:
+    /// `(element, flattened control name, line)`.
+    pending: Vec<(usize, String, usize)>,
 }
 
 /// Where a line is being expanded: the instance path (`""` at top level)
@@ -396,7 +482,7 @@ impl Builder {
         };
         if self
             .names
-            .insert(name.to_ascii_lowercase(), line.no)
+            .insert(name.to_ascii_lowercase(), self.elements.len())
             .is_some()
         {
             return err(line.no, format!("`{name}` is defined twice"));
@@ -592,11 +678,84 @@ impl Builder {
                 }
                 self.push(line, scope, nodes, Kind::Pot { r, taper, pos })
             }
+            'j' => {
+                let nodes = self.nodes(line, scope, 3)?;
+                let model = match t.len() {
+                    5 => &t[4],
+                    _ => {
+                        return err(
+                            line.no,
+                            format!("`{}` needs drain, gate, source and a model", t[0]),
+                        )
+                    }
+                };
+                let Some(Model::Jfet(jfet)) = self.models.get(&model.to_ascii_lowercase()).copied()
+                else {
+                    return err(line.no, format!("`{model}` is not a known JFET model"));
+                };
+                self.push(line, scope, nodes, Kind::Jfet(jfet))
+            }
+            'u' => {
+                // U plate grid cathode <triode model>
+                // U plate grid screen cathode <pentode model>
+                let model = &t[t.len() - 1];
+                match self.models.get(&model.to_ascii_lowercase()).copied() {
+                    Some(Model::Triode(triode)) if t.len() == 5 => {
+                        let nodes = self.nodes(line, scope, 3)?;
+                        self.push(line, scope, nodes, Kind::Triode(triode))
+                    }
+                    Some(Model::Pentode(pentode)) if t.len() == 6 => {
+                        let nodes = self.nodes(line, scope, 4)?;
+                        self.push(line, scope, nodes, Kind::Pentode(pentode))
+                    }
+                    Some(Model::Triode(_)) => err(
+                        line.no,
+                        format!(
+                            "`{}`: a triode takes plate, grid, cathode and a model",
+                            t[0]
+                        ),
+                    ),
+                    Some(Model::Pentode(_)) => err(
+                        line.no,
+                        format!(
+                            "`{}`: a pentode takes plate, grid, screen, cathode and a model",
+                            t[0]
+                        ),
+                    ),
+                    _ => err(line.no, format!("`{model}` is not a known tube model")),
+                }
+            }
+            'f' => {
+                // F plus minus <voltage source> <gain>
+                let nodes = self.nodes(line, scope, 2)?;
+                if t.len() != 5 {
+                    return err(
+                        line.no,
+                        format!("`{}` needs two nodes, a voltage source and a gain", t[0]),
+                    );
+                }
+                let gain = number(line, &t[4])?;
+                let control = if scope.path.is_empty() {
+                    t[3].clone()
+                } else {
+                    format!("{}.{}", t[3], scope.path)
+                };
+                self.pending.push((self.elements.len(), control, line.no));
+                self.push(
+                    line,
+                    scope,
+                    nodes,
+                    Kind::Cccs {
+                        gain,
+                        control: usize::MAX,
+                    },
+                )
+            }
             'x' => self.instance(line, scope),
             other => err(
                 line.no,
                 format!(
-                    "element type `{}` is not supported (R C L V I G E D Q P X are)",
+                    "element type `{}` is not supported (R C L V I G E F D Q J U P X are)",
                     other.to_ascii_uppercase()
                 ),
             ),
@@ -666,6 +825,7 @@ pub(crate) fn parse(text: &str) -> Result<Netlist, Error> {
         subckts: HashMap::new(),
         input: None,
         output: None,
+        pending: Vec::new(),
     };
 
     // First pass: models and subcircuit definitions, which may come after
@@ -755,6 +915,23 @@ pub(crate) fn parse(text: &str) -> Result<Netlist, Error> {
             }
             h if h.starts_with('.') => b.warnings.push(format!("line {}: `{h}` ignored", line.no)),
             _ => b.element(line, &scope)?,
+        }
+    }
+
+    for (element, control, line) in std::mem::take(&mut b.pending) {
+        let source = b.names.get(&control.to_ascii_lowercase()).copied();
+        match source {
+            Some(ix) if matches!(b.elements[ix].kind, Kind::VSource { .. }) => {
+                if let Kind::Cccs { control, .. } = &mut b.elements[element].kind {
+                    *control = ix;
+                }
+            }
+            _ => {
+                return err(
+                    line,
+                    format!("`{control}` is not a voltage source this element can sense"),
+                )
+            }
         }
     }
 
@@ -914,6 +1091,52 @@ mod tests {
         );
         assert_eq!(n.warnings.len(), 1);
         assert!(n.warnings[0].contains("vaf"), "{:?}", n.warnings);
+    }
+
+    #[test]
+    fn tubes_jfets_and_current_controlled_sources() {
+        let n = parse(
+            "t\n\
+             Vin in 0\n\
+             U1 p in k ecc83\n\
+             U2 p2 in s k 6v6\n\
+             J1 p in k j201\n\
+             X1 p p2 mirror\n\
+             .subckt mirror a b\n\
+             Vsense a 0 0\n\
+             F1 b 0 Vsense 2\n\
+             .ends\n\
+             .model ecc83 DZTRIODE(MU=100)\n\
+             .model 6v6 PENTODE()\n\
+             .model j201 NJF(VTO=-0.8 BETA=1m)\n\
+             .output p\n",
+        )
+        .unwrap();
+        assert!(matches!(
+            n.elements[1].kind,
+            Kind::Triode(TriodeModel::DempwolfZolzer { mu, xi, .. }) if mu == 100.0 && xi == 1.314
+        ));
+        assert!(matches!(n.elements[2].kind, Kind::Pentode(p) if p.kg1 == 1672.0));
+        assert_eq!(n.elements[2].nodes.len(), 4);
+        assert!(matches!(n.elements[3].kind, Kind::Jfet(j) if j.vto == -0.8 && !j.p_channel));
+        // The source sensed inside the subcircuit is the instance's own.
+        assert_eq!(n.elements[4].name, "Vsense.X1");
+        assert_eq!(
+            n.elements[5].kind,
+            Kind::Cccs {
+                gain: 2.0,
+                control: 4
+            }
+        );
+
+        for bad in [
+            "t\nVin in 0\nU1 a in 0 x\n.model x D()\n",
+            "t\nVin in 0\nU1 a in 0 0 x\n.model x DZTRIODE()\n",
+            "t\nVin in 0\nF1 a 0 R1 2\nR1 in a 1k\n",
+            "t\nVin in 0\nJ1 a in 0 x\n.model x NJF(BETA=0)\n",
+        ] {
+            assert!(matches!(parse(bad), Err(Error::Parse { .. })), "{bad}");
+        }
     }
 
     #[test]

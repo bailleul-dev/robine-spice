@@ -1,0 +1,40 @@
+Marshall Blues Breaker 1992
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Marshall Blues Breaker.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+EX1 n1 0 n2 n3 1e6
+V1 in 0 DC 0
+R1 n2 n4 1e6
+C1 in n2 1e-8
+V2 n4 0 DC 4.5e0
+R2 n3 n5 3.3e4
+C2 n5 n6 1e-8
+C3 n6 n7 1e-8
+V3 n7 0 DC 4.5e0
+R3 n3 n6 2.7e4
+C4 n1 n3 1e-10
+PDrive n8 n1 n3 1e5 taper=lin pos=0.6
+C5 n9 n8 1e-7
+R4 n10 n9 1e4
+R5 n11 n10 6.8e3
+R6 n12 n10 2.2e5
+EX2 n12 0 n13 n10 1e6
+V4 n13 0 DC 4.5e0
+RS1 out 0 1e6
+R8 in 0 2.2e6
+C8 out n14 1e-7
+R7 n15 n12 1e3
+PTone n15 n17 n16 2.5e4 taper=lin pos=0.8
+C6 n16 n18 1e-8
+C7 n18 n19 1e-8
+R9 n19 n17 6.8e3
+PLevel n19 n14 n18 1e5 taper=lin pos=0.5
+V5 n18 0 DC 4.5e0
+RS2_open1 in Bypass 1e12
+RS3_open1 out Bypass 1e12
+D1 n11 n20 d_1n4148
+D2 n20 n12 d_1n4148
+D3 n12 n21 d_1n4148
+D4 n21 n11 d_1n4148
+.model d_1n4148 D(IS=2.52e-9 N=1.752e0)
+.input V1
+.output out

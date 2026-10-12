@@ -125,6 +125,83 @@ fn controlled_and_current_sources() {
 }
 
 #[test]
+fn ideal_transformer_reflects_its_load() {
+    // 1:4 step-up built from a sensed current and two controlled sources.
+    // A 1.6 kOhm load looks like 100 Ohm from the primary, so the 100 Ohm
+    // source resistance halves the input, and the secondary shows 4x that.
+    let mut p = build(
+        "transformer\n\
+         Vin in 0\n\
+         Rs in pri 100\n\
+         Vsense out mid 0\n\
+         Esec mid 0 pri 0 4\n\
+         Fpri pri 0 Vsense -4\n\
+         Rload out 0 1.6k\n",
+    );
+    assert!((p.process_sample(1.0) - 2.0).abs() < 1e-6);
+    assert!((p.process_sample(-0.5) + 1.0).abs() < 1e-6);
+}
+
+#[test]
+fn jfet_source_follower_and_common_source_stage() {
+    // Self-biased common source: id solves id = beta (-id Rs - vto)^2.
+    let mut p = build(
+        "jfet\n\
+         Vin in 0\n\
+         Rg in g 1Meg\n\
+         J1 d g s j\n\
+         Rs s 0 1k\n\
+         Rd vdd d 4.7k\n\
+         Vdd vdd 0 18\n\
+         .model j NJF(VTO=-2 BETA=1m LAMBDA=0)\n\
+         .output d\n",
+    );
+    let drain = f64::from(p.process_sample(0.0));
+    let id = (18.0 - drain) / 4.7e3;
+    let want = 1e-3 * (2.0 - id * 1e3) * (2.0 - id * 1e3);
+    // GMIN across the gate junctions leaks 14 pA into the 1 MOhm gate
+    // resistor, which lifts the gate by 14 uV: hence the tolerance.
+    assert!((id - want).abs() < 5e-8, "{id} vs {want}");
+    assert!(id > 0.5e-3 && id < 1.5e-3, "{id}");
+    // Small-signal gain is -gm Rd / (1 + gm Rs) with gm = 2 beta (vgs - vto).
+    let gm = 2.0 * 1e-3 * (2.0 - id * 1e3);
+    let gain = -gm * 4.7e3 / (1.0 + gm * 1e3);
+    let moved = f64::from(p.process_sample(0.01)) - drain;
+    assert!(
+        (moved / 0.01 - gain).abs() < 0.02 * gain.abs(),
+        "{} vs {gain}",
+        moved / 0.01
+    );
+}
+
+#[test]
+fn triode_stage_inverts_and_amplifies() {
+    let mut p = build(
+        "common cathode 12AX7\n\
+         Vin in 0\n\
+         Rg in g 68k\n\
+         Rgl g 0 1Meg\n\
+         U1 p g k ecc83\n\
+         Rk k 0 1.5k\n\
+         Ck k 0 22u\n\
+         Rp b p 100k\n\
+         Vb b 0 300\n\
+         C1 p out 22n\n\
+         Rl out 0 1Meg\n\
+         .model ecc83 DZTRIODE()\n",
+    );
+    assert_eq!(p.nonlinear_port_count(), 2);
+    let output = run(&mut p, &sine(1_000.0, 0.05, 9_600));
+    let gain = steady_amplitude(&output, 960, 1_000.0) / 0.05;
+    // A bypassed 12AX7 stage gives a gain of 50 to 70.
+    assert!(gain > 40.0 && gain < 80.0, "gain {gain}");
+    // Inverting: the output is low while the input is high.
+    let n = 9_600 - 48 + 12;
+    assert!(output[n] < 0.0, "{}", output[n]);
+    assert_eq!(p.solver_stats().failures, 0);
+}
+
+#[test]
 fn opamp_subcircuit_makes_an_inverting_amplifier() {
     let mut p = build(
         "inverting amplifier\n\

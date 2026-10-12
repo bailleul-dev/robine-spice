@@ -1,0 +1,13 @@
+'59 Fender Bassman tone stack
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "59 Bassman Tone Stack.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+C1 n1 in 2.5e-10
+C2 n2 n3 2e-8
+C3 n4 n3 2e-8
+R1 in n3 5.6e4
+PTreble n1 out n2 2.5e5 taper=lin pos=0.5
+PBass n2 n2 n5 1e6 taper=lin pos=0.5
+PMid n5 n4 0 2.5e4 taper=lin pos=0.5
+V1 in 0 DC 0
+.input V1
+.output out

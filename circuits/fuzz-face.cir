@@ -1,0 +1,19 @@
+Fuzz Face
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Fuzz Face.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+V1 in 0 DC 0
+C1 n1 in 2.2e-6
+R1 n2 n1 1e5
+R2 n3 n4 3.3e4
+R3 n5 n6 8.2e3
+R4 n3 n5 4.7e2
+C2 n7 n5 1e-8
+V2 n3 0 DC -9e0
+PFuzz n2 n8 0 1e3 taper=lin pos=0.5
+C3 n8 0 2e-5
+PVolume n7 out 0 5e5 taper=log pos=0.5
+Q1 n4 n1 0 q_ac128_
+Q2 n6 n4 n2 q_ac128_
+.model q_ac128_ PNP(IS=1e-7 BF=1.2e2 BR=2e1)
+.input V1
+.output out

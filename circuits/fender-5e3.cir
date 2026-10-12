@@ -1,0 +1,60 @@
+Fender 5e3.schx
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Fender 5e3.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+C2 B_2 0 1.6e-5
+R1 B_1 B_2 5e3
+C3 B_3 0 1.6e-5
+R4 B_2 B_3 2.2e4
+UX3 n1 n2 B_2 n3 u_8
+UX4 n4 n5 B_2 n3 u_9
+R5 n3 0 2.5e2
+R6 n5 n6 1.5e3
+R7 n2 n7 1.5e3
+R12 n8 n4 2.1e2
+R13 n1 n9 2.1e2
+C4 n3 0 2.5e-5
+C5 n6 n10 1e-7
+C6 n7 n11 1e-7
+R8 n7 0 2.2e5
+R9 0 n6 2.2e5
+RS1 out 0 1.6e1
+VTX1a n12 TX1_a DC 0
+ETX1a TX1_a B_1 0 out 1.15e1
+FTX1a 0 out VTX1a -1.15e1
+VTX1c TX1_c n13 DC 0
+ETX1c B_1 TX1_c 0 out 1.15e1
+FTX1c 0 out VTX1c -1.15e1
+L3 n12 n8 4.8e-2
+L4 n13 n9 4.8e-2
+L2 B_1 n12 1.3e1
+L1 n13 B_1 1.3e1
+UV4 n11 n14 n15 u_12ax7
+R15 B_3 n11 5.6e4
+R16 n10 0 5.6e4
+R17 n15 n10 1.5e3
+C7 n14 n16 2e-8
+R18 n14 n10 1e6
+V3 in 0 DC 0
+R14 in 0 1e6
+UV5 n16 n17 n18 u_12ax7
+R2 n18 0 1.5e3
+R3 B_3 n16 1e5
+UV6 n19 n20 n21 u_12ax7
+R19 n20 in 6.8e4
+R20 B_3 n19 1e5
+R21 n21 0 1.5e3
+C8 n22 n19 1e-7
+C9 n21 0 2.5e-5
+PVolume n17 n22 0 1e6 taper=log pos=0.5
+PUnused n17 n23 0 1e6 taper=log pos=0
+C10 n24 n23 1e-7
+R22 n24 0 3e4
+PTone n25 n17 n26 1e6 taper=lin pos=0.75
+C11 n26 0 5e-9
+C12 n22 n25 5e-10
+V1 B_1 0 DC 3.7e2
+.model u_12ax7 DZTRIODE(G=2.242e-3 MU=8.35e1 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+.model u_8 PENTODE(MU=1.07e1 EX=1.5e0 KG1=1.672e3 KG2=4.5e3 KP=4.116e1 KVB=1.27e1 RGK=2e4 VG=1.3e1 KN=3e0)
+.model u_9 PENTODE(MU=1.07e1 EX=1.5e0 KG1=1.672e3 KG2=4.5e3 KP=4.116e1 KVB=1.27e1 RGK=2e4 VG=1.3e1 KN=3e0)
+.output out
+.input V3

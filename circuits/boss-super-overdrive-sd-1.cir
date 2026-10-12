@@ -1,0 +1,32 @@
+Boss Super Overdrive SD-1
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Boss Super Overdrive SD-1.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+V1 in 0 DC 0
+C1 n1 in 1.8e-8
+R1 n1 n2 1e5
+Cc n3 n4 4.7e-11
+Cz n5 0 4.7e-8
+R2 n3 n5 4.7e3
+R3 n6 n3 3.3e4
+PDrive n6 n6 n4 1e6 taper=lin pos=0.5
+EX4 n7 0 n8 n9 1e6
+R5 n8 n4 1e4
+C4 n8 0 1.8e-8
+PTone n9 n10 n8 2.2e4 taper=lin pos=1
+C5 n11 n10 2.7e-8
+R7 0 n11 4.7e2
+R8 n9 n7 1e4
+C6 n12 n7 1e-6
+PLevel n13 out 0 1e4 taper=lin pos=0.5
+R11 n14 n8 1e4
+V2 n14 0 DC 4.5e0
+V4 n2 0 DC 4.5e0
+R10 n12 n13 4.7e3
+C3 n7 n9 1e-8
+EX1 n4 0 n1 n3 1e6
+D1 n3 n4 d_1n916
+D2 n15 n3 d_1n916
+D3 n4 n15 d_1n916
+.model d_1n916 D(IS=1e-13 N=2.07e0)
+.input V1
+.output out

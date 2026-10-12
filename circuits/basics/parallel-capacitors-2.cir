@@ -1,0 +1,10 @@
+Parallel capacitors 2.schx
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Parallel capacitors 2.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+V1 in 0 DC 0
+R1 0 out 1e3
+C1 out in 1e-7
+RS1 out 0 1e6
+C2 in out 1e-7
+.input V1
+.output out

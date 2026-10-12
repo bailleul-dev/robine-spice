@@ -1,0 +1,28 @@
+Fender Bassman 5F6-A preamp
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "59 Bassman Preamp.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+V1 in 0 DC 0
+R2 in 0 1e6
+R3 n1 in 6.8e4
+R4 n2 0 8.2e2
+C4 0 n2 2.5e-4
+R5 n3 n4 1e5
+V3 n3 0 DC 3.25e2
+PVolume n5 n6 0 1e6 taper=lin pos=0.5
+C5 n5 n4 2e-8
+R7 n7 n6 2.7e5
+C6 n8 n6 1e-10
+R8 n9 0 8.2e2
+R9 n10 n11 1e5
+V5 n10 0 DC 3.25e2
+V7 n12 0 DC 3.25e2
+R10 out 0 1e5
+RBright_open1 n5 open1 1e12
+RBright_open2 n5 n8 1e12
+UV2 n4 n1 n2 u_12ay7_cl
+UV4 n11 n7 n9 u_12ax7
+UV6 n12 n11 out u_12ax7
+.model u_12ax7 DZTRIODE(G=2.242e-3 MU=8.35e1 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+.model u_12ay7_cl CLTRIODE(MU=4.416e1 K=1.73e-6)
+.output out
+.input V1

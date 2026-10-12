@@ -1,0 +1,14 @@
+Lowpass
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "SP3T.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+V1 in 0 DC 0
+R1 0 out 1e3
+C1 out n1 1e-7
+RS1 out 0 1e6
+R2 out in 1e3
+C2 0 out 1e-7
+RS2_open2 in n1 1e12
+RS2_open3 in n2 1e12
+R3 n2 0 1e5
+.input V1
+.output out

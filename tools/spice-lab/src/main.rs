@@ -28,6 +28,8 @@ enum Command {
     Compare(commands::CompareArgs),
     /// Throughput of a circuit and cost of moving a control.
     Bench(commands::BenchArgs),
+    /// Run every circuit of a directory and compare each with ngspice.
+    Survey(commands::SurveyArgs),
     /// Write golden fixtures (input and ngspice output) for `cargo test`.
     Golden(commands::GoldenArgs),
 }
@@ -44,6 +46,7 @@ fn main() -> ExitCode {
         Command::Render(a) => commands::render(a),
         Command::Compare(a) => commands::compare(a),
         Command::Bench(a) => commands::bench(a),
+        Command::Survey(a) => commands::survey(a),
         Command::Golden(a) => commands::golden(a),
     };
     match result {

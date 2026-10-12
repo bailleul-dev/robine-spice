@@ -1,0 +1,48 @@
+Pro Co Rat
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Pro Co Rat.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+V1 in 0 DC 0
+C4 n1 n2 4.7e-5
+R5 n3 n1 1e3
+C1 n2 n4 1e-10
+C2 n5 0 4.7e-6
+C3 n6 0 2.2e-6
+R2 n4 n5 5.6e2
+R3 n4 n6 4.7e1
+R6 n7 n8 1.5e3
+C5 n8 0 3.3e-9
+D1 0 n3 d_1n914
+D2 n3 0 d_1n914
+C6 n9 n8 2.2e-8
+R1 n9 0 1e6
+X1 n11 n4 n2 n10 0 opamp_lm308
+V3 n10 0 DC 9e0
+R7 in 0 1e6
+C8 n12 in 2.2e-8
+R8 n12 n13 1e6
+R9 n11 n12 1e3
+C9 n11 0 1e-9
+V4 n13 0 DC 4.5e0
+JQ1 n14 n9 n15 j_2n5458
+R4 n15 0 1e4
+V2 n14 0 DC 9e0
+C7 n16 n15 1e-6
+PDistortion n2 n2 n4 1e5 taper=log pos=0.5
+PTone n7 n7 n3 1e5 taper=log pos=0.5
+PVolume n16 out 0 1e5 taper=log pos=0.5
+.subckt opamp_lm308 inp inn out vcc vee
+Rin inp inn 4e7
+Ggain 0 stage inp inn 3e2
+Rstage stage 0 1e3
+Cstage stage 0 4.774648292756861e-5
+Vhigh vcc top DC 2
+Dhigh stage top opamp_clamp
+Vlow bottom vee DC 2
+Dlow bottom stage opamp_clamp
+Gout 0 out stage out 2e-2
+.ends
+.model d_1n914 D(IS=2.52e-9 N=1.752e0)
+.model j_2n5458 NJF(VTO=-2.882e0 BETA=4.889e-4 LAMBDA=3.167e-3 IS=1e-14)
+.model opamp_clamp D(IS=8e-16 N=1)
+.input V1
+.output out

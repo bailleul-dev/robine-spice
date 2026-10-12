@@ -1,0 +1,19 @@
+Triode stage.schx
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Triode stage.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+R1 n1 0 1e3
+R2 n2 n3 1e5
+R3 n4 in 6.8e4
+RS1 out 0 1e7
+C1 n5 n3 1e-7
+V2 in 0 DC 0
+V3 n2 0 DC 3e2
+PR4 n5 out 0 5e5 taper=lin pos=0.5
+R5 0 in 1e6
+UV1 n3 n4 n1 u_12ax7
+CUV1_gp n3 n4 2.4e-12
+CUV1_gk n4 n1 2.3e-12
+CUV1_pk n3 n1 9e-13
+.model u_12ax7 DZTRIODE(G=2.242e-3 MU=8.35e1 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+.output out
+.input V2

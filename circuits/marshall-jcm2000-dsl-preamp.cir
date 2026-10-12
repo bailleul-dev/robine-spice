@@ -1,0 +1,56 @@
+Marshall JCM2000 DSL preamp
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Marshall JCM2000 DSL Preamp.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+R1 n1 n2 2.2e5
+R3 in 0 1e6
+R4 n3 0 1.8e3
+R2 in n4 6.8e4
+C2 n5 n2 4.7e-9
+R6 n6 n7 1e5
+R7 n8 0 1.8e3
+C3 n9 n7 4.7e-9
+C4 n3 0 4.7e-6
+R11 n10 n11 1e5
+R12 n12 0 4.7e3
+PGain n13 n14 0 1e6 taper=log pos=0.5
+R17 n5 n13 4.7e5
+C10 n15 n13 1e-9
+C11 n13 n14 4.7e-10
+R5 n16 0 4.7e5
+R18 n9 n16 4.7e5
+ROD1_OD2_open1 0 n17 1e12
+C1 n17 n8 1e-6
+R13 n15 n5 4.7e4
+R8 0 n13 1.5e5
+R14 0 n17 1e4
+C5 n11 n18 2.2e-8
+R15 n19 n20 1e5
+R22 n21 0 4.7e5
+R23 n18 n21 4.7e5
+V1 in 0 DC 0
+C8 n22 0 2.2e-5
+R9 n22 n19 4.7e3
+C13 n19 0 1e-5
+R24 n10 n19 1e4
+C7 n10 0 1e-5
+R10 n10 n6 2.7e3
+C12 n6 0 1e-5
+C9 n1 0 1e-5
+R25 n22 n1 1e4
+PMiddle n23 n24 0 2e4 taper=lin pos=0.5
+PTreble n25 n27 n26 2e5 taper=lin pos=0.5
+PBass n26 n26 n23 1e6 taper=log pos=0.5
+C6 n25 n20 2.2e-10
+C14 n26 n28 2.2e-8
+C15 n24 n28 2.2e-8
+R27 n20 n28 3.3e4
+R19 n29 0 2.2e3
+PVolume n27 out 0 1e6 taper=lin pos=0.5
+V5 n22 0 DC 4e2
+UV2 n2 n4 n3 u_12ax7
+UV3 n7 n14 n8 u_12ax7
+UV4 n11 n16 n12 u_12ax7
+UV6 n20 n21 n29 u_12ax7
+.model u_12ax7 DZTRIODE(G=2.242e-3 MU=8.35e1 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+.input V1
+.output out

@@ -1,0 +1,22 @@
+Op-Amp Inverting.schx
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Op-Amp Inverting.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+R1 in n1 1e4
+R2 n1 out 1e5
+V2 n2 0 DC 9e0
+X1 0 n1 out n2 0 opamp_6
+V1 in 0 DC 0
+.subckt opamp_6 inp inn out vcc vee
+Rin inp inn 5e8
+Ggain 0 stage inp inn 1e3
+Rstage stage 0 1e3
+Cstage stage 0 1.5915494309189535e-4
+Vhigh vcc top DC 2
+Dhigh stage top opamp_clamp
+Vlow bottom vee DC 2
+Dlow bottom stage opamp_clamp
+Gout 0 out stage out 1e-2
+.ends
+.model opamp_clamp D(IS=8e-16 N=1)
+.output out
+.input V1

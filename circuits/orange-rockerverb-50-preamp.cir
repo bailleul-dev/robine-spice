@@ -1,0 +1,52 @@
+Orange Rockerverb 50 preamp
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Orange Rockerverb 50 Preamp.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+R9 n1 n2 1e4
+R19 n3 n4 1e5
+R20 in 0 1e6
+R2 n5 0 1.5e3
+R23 in n6 6.8e4
+C1 n7 n4 1e-9
+R24 n3 n8 1e5
+R25 n9 0 1e3
+C13 n10 n8 2.2e-9
+C14 n5 0 1e-5
+R26 n2 n11 1e5
+R27 n12 0 2.2e3
+PGain2 n13 n14 0 1e6 taper=log pos=0.6
+R30 n7 n15 2.2e5
+C16 n16 n15 1e-10
+R31 n10 n13 2.2e5
+R32 n13 0 4.7e5
+V7 in 0 DC 0
+C19 n2 0 2.2e-5
+C23 n3 0 2.2e-5
+R42 n2 n3 1e4
+PMiddle n17 n18 0 2.5e4 taper=lin pos=0.5
+PTreble n19 n21 n20 2.5e5 taper=lin pos=0.5
+PBass1 n20 n20 n17 5e5 taper=log pos=0.5
+C24 n19 n22 5.6e-10
+C25 n20 n23 2.2e-8
+C26 n18 n23 2.2e-8
+R43 n22 n23 3.9e4
+PVolume n21 out 0 1e6 taper=lin pos=0.5
+V8 n1 0 DC 4e2
+UV9 n4 n6 n5 u_12ax7
+UV10 n8 n16 n9 u_12ax7
+UV11 n11 n14 n12 u_12ax7
+UV12 n22 n24 n25 u_12ax7
+R1 n15 0 2.2e5
+C2 n15 0 4.7e-10
+C3 n9 0 1e-5
+PGain1 n15 n16 0 1e6 taper=log pos=0.6
+C5 n12 0 1e-5
+R3 n25 0 1.5e3
+R4 n2 n22 1e5
+R5 n24 0 2.2e5
+R6 n26 n24 4.7e5
+C7 n11 n26 4.7e-9
+C4 n3 n8 1e-10
+C6 n2 n11 1e-10
+.model u_12ax7 DZTRIODE(G=2.242e-3 MU=8.35e1 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+.input V7
+.output out

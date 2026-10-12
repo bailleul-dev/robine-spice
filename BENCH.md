@@ -1,6 +1,6 @@
 # Measurements — Apple M1, 2026-10-12
 
-Release builds, one core, laptop under light background load. Regenerate with `make bench` and `make compare`.
+Release builds, one core, laptop under light background load. Regenerate with `make bench` and `make compare`. These are the two circuits the project started with; the table for all 43 is in [`circuits/README.md`](circuits/README.md).
 
 ## Throughput
 
@@ -15,17 +15,17 @@ Release builds, one core, laptop under light background load. Regenerate with `m
 
 | rate Hz | ns/sample | best | RTF | CPU % | iterations/sample | unconverged | set_control µs |
 |--------:|----------:|-----:|----:|------:|------------------:|------------:|---------------:|
-| 48000 | 335 | 334 | 62 | 1.61 | 3.39 | 0 | 0.28 |
-| 96000 | 313 | 313 | 33 | 3.00 | 3.06 | 0 | 0.28 |
-| 192000 | 292 | 291 | 18 | 5.60 | 2.83 | 0 | 0.27 |
+| 48000 | 359 | 351 | 58 | 1.72 | 3.39 | 0 | 0.27 |
+| 96000 | 328 | 326 | 32 | 3.15 | 3.06 | 0 | 0.27 |
+| 192000 | 307 | 303 | 17 | 5.89 | 2.83 | 0 | 0.27 |
 
 ### Big Muff Pi (0.3 V peak in)
 
 | rate Hz | ns/sample | best | RTF | CPU % | iterations/sample | unconverged | set_control µs |
 |--------:|----------:|-----:|----:|------:|------------------:|------------:|---------------:|
-| 48000 | 1836 | 1832 | 11 | 8.81 | 3.36 | 0 | 1.60 |
-| 96000 | 1696 | 1692 | 6 | 16.29 | 3.06 | 0 | 1.59 |
-| 192000 | 1461 | 1447 | 4 | 28.05 | 2.78 | 0 | 1.59 |
+| 48000 | 1953 | 1935 | 11 | 9.37 | 3.36 | 0 | 1.27 |
+| 96000 | 1800 | 1798 | 6 | 17.28 | 3.06 | 0 | 1.27 |
+| 192000 | 1566 | 1561 | 3 | 30.06 | 2.78 | 0 | 1.28 |
 
 ## Against ngspice
 

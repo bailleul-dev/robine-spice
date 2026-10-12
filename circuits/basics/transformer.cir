@@ -1,0 +1,9 @@
+Transformer.schx
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Transformer.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+VTX1 out TX1_s DC 0
+ETX1 TX1_s 0 in 0 1e1
+FTX1 in 0 VTX1 -1e1
+V1 in 0 DC 0
+.input V1
+.output out

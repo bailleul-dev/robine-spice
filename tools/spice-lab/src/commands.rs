@@ -175,7 +175,7 @@ pub struct RenderArgs {
     #[arg(long, default_value_t = 1.0)]
     volts: f32,
     /// Gain applied to the circuit's output voltage, in dB.
-    #[arg(long, default_value_t = 0.0)]
+    #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
     gain_db: f32,
 }
 
@@ -490,4 +490,161 @@ pub fn golden(args: GoldenArgs) -> CmdResult {
         d.max_abs
     );
     Ok(true)
+}
+
+#[derive(Args)]
+pub struct SurveyArgs {
+    /// Directory of netlists (searched one level deep).
+    #[arg(default_value = "circuits")]
+    directory: PathBuf,
+    /// Peak input voltage.
+    #[arg(long, default_value_t = 0.5)]
+    peak: f64,
+    /// Rates at which each circuit is compared with ngspice.
+    #[arg(long, value_delimiter = ',', default_values_t = [48_000.0, 192_000.0])]
+    rates: Vec<f64>,
+    /// Length of the comparison signal in seconds.
+    #[arg(long, default_value_t = 0.02)]
+    seconds: f64,
+    /// Tightest ngspice `reltol` to try first.
+    #[arg(long, default_value_t = 1e-5)]
+    ngspice_reltol: f64,
+    /// Skip the ngspice comparison.
+    #[arg(long)]
+    no_ngspice: bool,
+    #[arg(long, default_value = "target/survey")]
+    work_dir: PathBuf,
+}
+
+fn netlists(directory: &Path) -> Result<Vec<PathBuf>, String> {
+    let list = |dir: &Path| -> Result<Vec<PathBuf>, String> {
+        let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
+            .map_err(|e| format!("{}: {e}", dir.display()))?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .collect();
+        entries.sort();
+        Ok(entries)
+    };
+    let mut found = Vec::new();
+    for entry in list(directory)? {
+        if entry.is_dir() {
+            found.extend(
+                list(&entry)?
+                    .into_iter()
+                    .filter(|p| p.extension().is_some_and(|e| e == "cir")),
+            );
+        } else if entry.extension().is_some_and(|e| e == "cir") {
+            found.push(entry);
+        }
+    }
+    found.sort_by_key(|p| {
+        (
+            p.parent().map(Path::to_path_buf),
+            p.file_name().map(|n| n.to_os_string()),
+        )
+    });
+    Ok(found)
+}
+
+/// Every circuit of a directory: does it run, how fast, and how far from
+/// ngspice.
+pub fn survey(args: SurveyArgs) -> CmdResult {
+    let mut header = String::from(
+        "| circuit | ports | states | controls | ns/sample | CPU % | unconverged | output RMS V |",
+    );
+    let mut rule = String::from(
+        "|---------|------:|-------:|---------:|----------:|------:|------------:|-------------:|",
+    );
+    if !args.no_ngspice {
+        for rate in &args.rates {
+            header.push_str(&format!(" vs ngspice {} kHz |", rate / 1e3));
+            rule.push_str("---:|");
+        }
+    }
+    println!("{header}\n{rule}");
+    let mut clean = true;
+    for path in netlists(&args.directory)? {
+        let name = path
+            .strip_prefix(&args.directory)
+            .unwrap_or(&path)
+            .with_extension("")
+            .display()
+            .to_string();
+        let circuit = match Circuit::read(&path) {
+            Ok(c) => c,
+            Err(e) => {
+                println!("| {name} | {e} |");
+                clean = false;
+                continue;
+            }
+        };
+        let positions: Vec<f64> = circuit.controls().iter().map(|c| c.value).collect();
+        let rate = 48_000.0;
+        let mut processor = match build(&circuit, rate, &positions) {
+            Ok(p) => p,
+            Err(e) => {
+                println!("| {name} | {e} |");
+                clean = false;
+                continue;
+            }
+        };
+        let input: Vec<f32> = signal::sample(rate, 1.0, args.peak)
+            .into_iter()
+            .map(|v| v as f32)
+            .collect();
+        let mut output = vec![0.0f32; input.len()];
+        let started = Instant::now();
+        processor.process(&input, &mut output);
+        let ns = started.elapsed().as_secs_f64() * 1e9 / input.len() as f64;
+        let stats = processor.solver_stats();
+        let finite = output.iter().all(|v| v.is_finite());
+        let mean = output.iter().map(|&v| f64::from(v)).sum::<f64>() / output.len() as f64;
+        let level = rms(output.iter().map(|&v| f64::from(v) - mean));
+        clean &= stats.failures == 0 && finite;
+        let mut row = format!(
+            "| {name} | {} | {} | {} | {ns:.0} | {:.2} | {} | {} |",
+            processor.nonlinear_port_count(),
+            processor.state_count(),
+            positions.len(),
+            ns * rate / 1e7,
+            stats.failures,
+            if finite {
+                format!("{level:.4}")
+            } else {
+                "not finite".to_string()
+            },
+        );
+        if !args.no_ngspice {
+            for &rate in &args.rates {
+                let input: Vec<f64> = signal::sample(rate, args.seconds, args.peak)
+                    .into_iter()
+                    .map(|v| f64::from(v as f32))
+                    .collect();
+                let dir = args.work_dir.join(&name).join(format!("{rate}"));
+                let cell = match ngspice::run(
+                    &circuit,
+                    &positions,
+                    &input,
+                    rate,
+                    &dir,
+                    args.ngspice_reltol,
+                ) {
+                    Ok(reference) => {
+                        let mut processor = build(&circuit, rate, &positions)?;
+                        let d = delta(&run_ours(&mut processor, &input), &reference.output);
+                        if d.signal_rms < 1e-9 {
+                            format!("{:.1e} V", d.max_abs)
+                        } else {
+                            format!("{:.1} dB", d.relative_db)
+                        }
+                    }
+                    Err(e) if e.contains("did not finish") => "timeout".to_string(),
+                    Err(_) => "ngspice failed".to_string(),
+                };
+                row.push_str(&format!(" {cell} |"));
+            }
+        }
+        println!("{row}");
+    }
+    Ok(clean)
 }

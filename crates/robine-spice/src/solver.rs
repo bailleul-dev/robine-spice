@@ -32,6 +32,8 @@ const TOLERANCE: f64 = 1e-6;
 const MAX_ITERATIONS: usize = 50;
 /// Iteration cap for the operating point, which runs off the hot path.
 const MAX_DC_ITERATIONS: usize = 200;
+/// Resistance given to an inductor when solving the operating point (ohms).
+pub(crate) const DC_WINDING_RESISTANCE: f64 = 1e-6;
 /// Source-stepping ramp used when the operating point does not converge
 /// directly.
 const DC_STEPS: usize = 50;
@@ -179,6 +181,28 @@ impl Layout {
                         l.ports.push(Probe::between(b, c));
                     }
                 }
+                Kind::Jfet(model) => {
+                    let (d, g, src) = (nd[0], nd[1], nd[2]);
+                    l.devices.push((Device::jfet(model), l.ports.len()));
+                    if model.p_channel {
+                        l.ports.push(Probe::between(src, g));
+                        l.ports.push(Probe::between(d, g));
+                    } else {
+                        l.ports.push(Probe::between(g, src));
+                        l.ports.push(Probe::between(g, d));
+                    }
+                }
+                Kind::Triode(model) => {
+                    l.devices.push((Device::Triode(model), l.ports.len()));
+                    l.ports.push(Probe::between(nd[1], nd[2]));
+                    l.ports.push(Probe::between(nd[0], nd[2]));
+                }
+                Kind::Pentode(model) => {
+                    l.devices.push((Device::Pentode(model), l.ports.len()));
+                    l.ports.push(Probe::between(nd[1], nd[3]));
+                    l.ports.push(Probe::between(nd[2], nd[3]));
+                    l.ports.push(Probe::between(nd[0], nd[3]));
+                }
                 Kind::Pot { .. } => {
                     let (hi, wiper, lo) = (nd[0], nd[1], nd[2]);
                     let mut mine = Vec::new();
@@ -192,7 +216,10 @@ impl Layout {
                     }
                     l.control_sections.push(mine);
                 }
-                Kind::Resistor { .. } | Kind::ISource { .. } | Kind::Vccs { .. } => {}
+                Kind::Resistor { .. }
+                | Kind::ISource { .. }
+                | Kind::Vccs { .. }
+                | Kind::Cccs { .. } => {}
             }
         }
         l.n = n;
@@ -320,10 +347,16 @@ impl Reduced {
                     Kind::Inductor { l: henries } => {
                         let k = l.branch[ei].unwrap();
                         a.branch(node(0), node(1), k);
-                        if let Some(factor) = step {
-                            // v - (k L) i = -s
-                            a.add(Some(k), k, -factor * henries);
-                            rhs.add(Some(k), state, -1.0);
+                        match step {
+                            Some(factor) => {
+                                // v - (k L) i = -s
+                                a.add(Some(k), k, -factor * henries);
+                                rhs.add(Some(k), state, -1.0);
+                            }
+                            // A short at DC, but not a perfect one: windings
+                            // in parallel would leave their share of the
+                            // current undetermined.
+                            None => a.add(Some(k), k, -DC_WINDING_RESISTANCE),
                         }
                         state += 1;
                     }
@@ -351,6 +384,17 @@ impl Reduced {
                         a.add2(Some(k), node(2), -gain);
                         a.add2(Some(k), node(3), gain);
                     }
+                    Kind::Cccs { gain, control } => {
+                        let k = l.branch[control].unwrap();
+                        a.add(node(0), k, gain);
+                        a.add(node(1), k, -gain);
+                    }
+                    Kind::Jfet(_) => {
+                        a.conductance(node(1), node(2), GMIN);
+                        a.conductance(node(1), node(0), GMIN);
+                    }
+                    // Tubes have no junction, hence no GMIN.
+                    Kind::Triode(_) | Kind::Pentode(_) => {}
                     Kind::Diode { .. } => a.conductance(node(0), node(1), GMIN),
                     Kind::Bjt { .. } => {
                         a.conductance(node(1), node(2), GMIN);
@@ -479,21 +523,26 @@ struct Newton {
     delta: Vec<f64>,
     /// `d i[c] / d v[c]` of each port.
     own: Vec<f64>,
-    /// `d i[partner[c]] / d v[c]`: zero unless the port belongs to a
-    /// two-port device.
-    cross: Vec<f64>,
-    /// The other port of a two-port device, or the port itself.
-    partner: Vec<usize>,
+    /// `d i[partner[c][k]] / d v[c]`: what a port's voltage does to the
+    /// other ports of its device. Zero in unused slots.
+    cross: Vec<[f64; 2]>,
+    /// The other ports of the port's device; unused slots hold the port
+    /// itself.
+    partner: Vec<[usize; 2]>,
     previous: Vec<f64>,
     iterations: u64,
 }
 
 impl Newton {
     fn new(m: usize, devices: &[(Device, usize)]) -> Newton {
-        let mut partner: Vec<usize> = (0..m).collect();
+        let mut partner: Vec<[usize; 2]> = (0..m).map(|c| [c, c]).collect();
         for &(device, at) in devices {
-            if device.ports() == 2 {
-                partner.swap(at, at + 1);
+            let d = device.ports();
+            for c in 0..d {
+                let others = (0..d).filter(|&r| r != c);
+                for (slot, r) in others.enumerate() {
+                    partner[at + c][slot] = at + r;
+                }
             }
         }
         Newton {
@@ -501,7 +550,7 @@ impl Newton {
             jac: vec![0.0; m * (m + 1)],
             delta: vec![0.0; m],
             own: vec![0.0; m],
-            cross: vec![0.0; m],
+            cross: vec![[0.0; 2]; m],
             partner,
             previous: vec![0.0; m],
             iterations: 0,
@@ -510,20 +559,19 @@ impl Newton {
 }
 
 /// Evaluate every device at port voltages `v`: port currents into `cur`,
-/// each port's own conductance into `w.own` and the conductance it induces
-/// in its partner port into `w.cross`.
+/// each port's own conductance into `w.own` and the conductances it induces
+/// in the other ports of its device into `w.cross`.
 fn eval_devices(devices: &[(Device, usize)], v: &[f64], cur: &mut [f64], w: &mut Newton) {
-    let mut j = [0.0; 4];
+    let mut j = [0.0; 9];
     for &(device, at) in devices {
-        if device.ports() == 1 {
-            device.eval(&v[at..=at], &mut cur[at..=at], &mut j);
-            w.own[at] = j[0];
-        } else {
-            device.eval(&v[at..at + 2], &mut cur[at..at + 2], &mut j);
-            w.own[at] = j[0];
-            w.cross[at] = j[2];
-            w.own[at + 1] = j[3];
-            w.cross[at + 1] = j[1];
+        let d = device.ports();
+        device.eval(&v[at..at + d], &mut cur[at..at + d], &mut j);
+        for c in 0..d {
+            w.own[at + c] = j[3 * c + c];
+            let others = (0..d).filter(|&r| r != c);
+            for (slot, r) in others.enumerate() {
+                w.cross[at + c][slot] = j[3 * r + c];
+            }
         }
     }
 }
@@ -553,15 +601,15 @@ fn newton(
         eval_devices(devices, v, cur, w);
         // Residual g = v - p - K i and Jacobian J = I - K di/dv, one row of
         // the augmented system [J | -g] at a time. A port's current depends
-        // on its own voltage and, in a transistor, on its partner's.
+        // on its own voltage and on those of the other ports of its device.
         for (r, row) in w.jac.chunks_exact_mut(m + 1).enumerate() {
             let k = &sys.row(r)[zc..];
             let mut g = v[r] - w.p[r];
             let columns = row.iter_mut().zip(k).zip(cur.iter());
             let partials = w.own.iter().zip(&w.cross).zip(&w.partner);
-            for (((j, &k_own), &i), ((&own, &cross), &partner)) in columns.zip(partials) {
+            for (((j, &k_own), &i), ((&own, cross), partner)) in columns.zip(partials) {
                 g -= k_own * i;
-                *j = -(k_own * own + k[partner] * cross);
+                *j = -(k_own * own + k[partner[0]] * cross[0] + k[partner[1]] * cross[1]);
             }
             row[r] += 1.0;
             row[m] = -g;
@@ -576,8 +624,10 @@ fn newton(
         if step < TOLERANCE {
             // Take the last step and correct the currents to first order.
             for r in 0..m {
-                let partner = w.partner[r];
-                cur[r] += w.own[r] * w.delta[r] + w.cross[partner] * w.delta[partner];
+                let (step, partner, cross) = (w.delta[r], w.partner[r], w.cross[r]);
+                cur[r] += w.own[r] * step;
+                cur[partner[0]] += cross[0] * step;
+                cur[partner[1]] += cross[1] * step;
             }
             for (v, d) in v.iter_mut().zip(&w.delta) {
                 *v += d;
@@ -586,7 +636,7 @@ fn newton(
         }
         for &(device, at) in devices {
             for r in at..at + device.ports() {
-                v[r] = device.limit(v[r] + w.delta[r], v[r]);
+                v[r] = device.limit(r - at, v[r] + w.delta[r], v[r]);
             }
         }
     }

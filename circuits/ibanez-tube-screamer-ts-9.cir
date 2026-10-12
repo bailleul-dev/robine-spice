@@ -1,0 +1,29 @@
+Ibanez Tube Screamer TS-9.schx
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Ibanez Tube Screamer TS-9.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+V1 in 0 DC 0
+C1 n1 in 1e-6
+R1 n1 n2 1e4
+Cc n3 n4 5.1e-11
+Cz n5 0 4.7e-8
+R2 n3 n5 4.7e3
+R3 n6 n3 5.1e4
+PDrive n6 n6 n4 5e5 taper=lin pos=0.1
+EX4 n7 0 n8 n9 1e6
+R5 n8 n4 1e3
+C4 n8 0 2.2e-7
+PTone n9 n10 n8 1e4 taper=lin pos=1
+C5 n11 n10 2.2e-7
+R7 0 n11 2.2e2
+R8 n9 n7 1e3
+C6 n12 n7 1e-6
+PLevel n12 out 0 1e5 taper=lin pos=0.5
+R11 n13 n8 1e4
+V2 n13 0 DC 4.5e0
+V4 n2 0 DC 4.5e0
+EX1 n4 0 n1 n3 1e6
+D1 n4 n3 d_1n4148
+D2 n3 n4 d_1n4148
+.model d_1n4148 D(IS=2.52e-9 N=1.752e0)
+.input V1
+.output out

@@ -1,0 +1,14 @@
+Diode Rectifier.schx
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "Diode Rectifier.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+V2 in n1 DC 0
+D1 0 n1 d_4
+D2 0 in d_5
+D3 in out d_6
+D4 n1 out d_7
+.model d_4 D(IS=1e-12 N=1e0)
+.model d_5 D(IS=1e-12 N=1e0)
+.model d_6 D(IS=1e-12 N=1e0)
+.model d_7 D(IS=1e-12 N=1e0)
+.input V2
+.output out

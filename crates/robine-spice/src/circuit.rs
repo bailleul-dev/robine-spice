@@ -1,3 +1,4 @@
+use crate::device::TriodeModel;
 use crate::error::Error;
 use crate::netlist::{self, pot_halves, Kind, Netlist};
 use crate::solver::{pot_of, Control, Integration, Processor};
@@ -122,7 +123,18 @@ impl Circuit {
             let _ = match e.kind {
                 Kind::Resistor { r } => writeln!(out, "{name} {} {} {r:e}", node(0), node(1)),
                 Kind::Capacitor { c } => writeln!(out, "{name} {} {} {c:e}", node(0), node(1)),
-                Kind::Inductor { l } => writeln!(out, "{name} {} {} {l:e}", node(0), node(1)),
+                // With the same token winding resistance this crate gives
+                // an inductor at DC (see `DC_WINDING_RESISTANCE`): without
+                // it, windings in parallel have no operating point.
+                Kind::Inductor { l } => {
+                    let _ = writeln!(out, "{name} {} {name}.w {l:e}", node(0));
+                    writeln!(
+                        out,
+                        "R{name}.w {name}.w {} {:e}",
+                        node(1),
+                        crate::solver::DC_WINDING_RESISTANCE
+                    )
+                }
                 Kind::VSource { dc } | Kind::ISource { dc } => {
                     writeln!(out, "{name} {} {} DC {dc:e}", node(0), node(1))
                 }
@@ -145,6 +157,77 @@ impl Circuit {
                         ".model m{ei} {polarity}(IS={is:e} BF={bf:e} BR={br:e})"
                     );
                     writeln!(out, "{name} {} {} {} m{ei}", node(0), node(1), node(2))
+                }
+                Kind::Cccs { gain, control } => writeln!(
+                    out,
+                    "{name} {} {} {} {gain:e}",
+                    node(0),
+                    node(1),
+                    net.elements[control].name
+                ),
+                Kind::Jfet(m) => {
+                    let polarity = if m.p_channel { "PJF" } else { "NJF" };
+                    let _ = writeln!(
+                        models,
+                        ".model m{ei} {polarity}(VTO={:e} BETA={:e} LAMBDA={:e} IS={:e})",
+                        m.vto, m.beta, m.lambda, m.is
+                    );
+                    writeln!(out, "{name} {} {} {} m{ei}", node(0), node(1), node(2))
+                }
+                // SPICE has no tubes: their currents are written out as
+                // behavioural sources, grid then plate (then screen).
+                Kind::Triode(model) => {
+                    let (p, g, k) = (node(0), node(1), node(2));
+                    let (grid, plate) = match model {
+                        TriodeModel::DempwolfZolzer {
+                            g: gk,
+                            mu,
+                            gamma,
+                            c,
+                            gg,
+                            xi,
+                            cg,
+                            ig0,
+                        } => {
+                            let grid = format!(
+                                "({gg:e}*pwr(ln(1+exp({cg:e}*v({g},{k})))/{cg:e},{xi:e})+{ig0:e})"
+                            );
+                            let cathode = format!(
+                                "{gk:e}*pwr(ln(1+exp({c:e}*(v({p},{k})/{mu:e}+v({g},{k}))))/{c:e},{gamma:e})"
+                            );
+                            (grid.clone(), format!("{cathode}-{grid}"))
+                        }
+                        TriodeModel::ChildLangmuir { mu, k: perveance } => (
+                            "0".to_string(),
+                            format!("{perveance:e}*pwr(max({mu:e}*v({g},{k})+v({p},{k}),0),1.5)"),
+                        ),
+                    };
+                    let _ = writeln!(out, "B{name}.g {g} {k} I={grid}");
+                    writeln!(out, "B{name}.p {p} {k} I={plate}")
+                }
+                Kind::Pentode(m) => {
+                    let (p, g, s, k) = (node(0), node(1), node(2), node(3));
+                    let (a, b, c) = m.knee();
+                    let (lo, hi) = (m.vg - m.kn, m.vg + m.kn);
+                    let _ = writeln!(
+                        out,
+                        "B{name}.g {g} {k} I=v({g},{k})<{lo:e} ? 0 : (v({g},{k})>{hi:e} ? (v({g},{k})-({:e}))/{:e} : {a:e}*v({g},{k})*v({g},{k})+({b:e})*v({g},{k})+({c:e}))",
+                        m.vg, m.rgk
+                    );
+                    let _ = writeln!(
+                        out,
+                        "B{name}.s {s} {k} I=pwr(max(v({s},{k})/{:e}+v({g},{k}),0),{:e})/{:e}",
+                        m.mu, m.ex, m.kg2
+                    );
+                    writeln!(
+                        out,
+                        "B{name}.p {p} {k} I=(v({s},{k})>0 && v({p},{k})>0) ? 2*pwr(max(v({s},{k}),1e-9)/{kp:e}*ln(1+exp({kp:e}*(1/{mu:e}+v({g},{k})/max(v({s},{k}),1e-9)))),{ex:e})/{kg1:e}*atan(v({p},{k})/{kvb:e}) : 0",
+                        kp = m.kp,
+                        mu = m.mu,
+                        ex = m.ex,
+                        kg1 = m.kg1,
+                        kvb = m.kvb
+                    )
                 }
                 Kind::Pot { r, taper, pos } => {
                     let pos = positions.get(control).copied().unwrap_or(pos);
