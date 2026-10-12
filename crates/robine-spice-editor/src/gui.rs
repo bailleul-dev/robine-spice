@@ -9,7 +9,9 @@ use nice_plug_iced::{
     application, create_iced_editor,
     iced::{
         self,
-        widget::{button, canvas, column, container, row, scrollable, slider, text, text_input, Column},
+        widget::{
+            button, canvas, column, container, row, scrollable, slider, text, text_input, Column,
+        },
         Element, Fill, PollSubNotifier, Subscription, Theme, Vector,
     },
     IcedEditor, IcedEditorState, IcedNiceContext, IcedNiceSettings, PersistentState,
@@ -92,9 +94,8 @@ pub fn create(
             executor,
         },
         notifier,
-        IcedNiceSettings::new().with_resize_hint(
-            ResizeHint::resizable().with_min_logical_size(MINIMUM_SIZE),
-        ),
+        IcedNiceSettings::new()
+            .with_resize_hint(ResizeHint::resizable().with_min_logical_size(MINIMUM_SIZE)),
         |state, ctx| {
             Ok(application(state, ctx, Gui::new, Gui::update, Gui::view)
                 .theme(Gui::theme)
@@ -112,6 +113,21 @@ fn db(gain: f32) -> String {
     }
 }
 
+/// Positions of a schematic's controls as it stores them (`Wipe`), in the
+/// order the circuit numbers them.
+pub fn stored_positions(schematic: &Schematic) -> Vec<f32> {
+    schematic
+        .symbols()
+        .filter(|s| matches!(s.kind.as_str(), "Potentiometer" | "VariableResistor"))
+        .map(|s| {
+            s.attrs
+                .get("Wipe")
+                .and_then(|w| w.parse().ok())
+                .unwrap_or(0.5)
+        })
+        .collect()
+}
+
 impl Gui {
     fn new(state: PersistentState<EditorState>, ctx: IcedNiceContext) -> Self {
         let lock = |m: &std::sync::Mutex<String>| m.lock().map(|s| s.clone()).unwrap_or_default();
@@ -121,10 +137,18 @@ impl Gui {
             true => (Schematic::default(), String::new()),
             false => match Schematic::parse(&xml) {
                 Ok(schematic) => (schematic, String::new()),
-                Err(e) => (Schematic::default(), format!("saved schematic unreadable: {e}")),
+                Err(e) => (
+                    Schematic::default(),
+                    format!("saved schematic unreadable: {e}"),
+                ),
             },
         };
-        let report = state.shared.report.lock().map(|r| r.clone()).unwrap_or_default();
+        let report = state
+            .shared
+            .report
+            .lock()
+            .map(|r| r.clone())
+            .unwrap_or_default();
         let mut gui = Self {
             state,
             ctx,
@@ -178,8 +202,14 @@ impl Gui {
         let fold = |f: fn(i32, i32) -> i32, pick: fn(&(i32, i32)) -> i32, start: i32| {
             points.iter().map(pick).fold(start, f) as f32
         };
-        let (left, right) = (fold(i32::min, |p| p.0, i32::MAX), fold(i32::max, |p| p.0, i32::MIN));
-        let (top, bottom) = (fold(i32::min, |p| p.1, i32::MAX), fold(i32::max, |p| p.1, i32::MIN));
+        let (left, right) = (
+            fold(i32::min, |p| p.0, i32::MAX),
+            fold(i32::max, |p| p.0, i32::MIN),
+        );
+        let (top, bottom) = (
+            fold(i32::min, |p| p.1, i32::MAX),
+            fold(i32::max, |p| p.1, i32::MIN),
+        );
         // The board is the window minus the palette and the side panel.
         let (width, height) = (720.0, 600.0);
         self.zoom = (width / (right - left + 160.0))
@@ -191,25 +221,14 @@ impl Gui {
         );
     }
 
-    /// Positions of the schematic's controls as it stores them (`Wipe`), in
-    /// the order the circuit numbers them.
-    fn stored_positions(&self) -> Vec<f32> {
-        self.schematic
-            .symbols()
-            .filter(|s| matches!(s.kind.as_str(), "Potentiometer" | "VariableResistor"))
-            .map(|s| {
-                s.attrs
-                    .get("Wipe")
-                    .and_then(|w| w.parse().ok())
-                    .unwrap_or(0.5)
-            })
-            .collect()
-    }
-
     /// Set the host's parameters to the schematic's own control positions.
     fn recall_positions(&mut self) {
         let setter = self.ctx.nice_context.param_setter();
-        for (index, value) in self.stored_positions().into_iter().enumerate().take(CONTROLS) {
+        for (index, value) in stored_positions(&self.schematic)
+            .into_iter()
+            .enumerate()
+            .take(CONTROLS)
+        {
             let param = &self.state.params.controls[index].value;
             setter.begin_set_parameter(param);
             setter.set_parameter(param, value);
@@ -238,10 +257,10 @@ impl Gui {
             self.undo.remove(0);
         }
         self.redo.clear();
-        let controls = self.stored_positions().len();
+        let controls = stored_positions(&self.schematic).len();
         change(&mut self.schematic);
         // A control added or removed renumbers the others.
-        if self.stored_positions().len() != controls {
+        if stored_positions(&self.schematic).len() != controls {
             self.recall_positions();
         }
         self.publish(true);
@@ -295,15 +314,13 @@ impl Gui {
                     Err(e) => self.notice = format!("cannot open: {e}"),
                 }
             }
-            Message::Save => {
-                match std::fs::write(self.path.trim(), self.schematic.to_xml()) {
-                    Ok(()) => {
-                        self.remember_path();
-                        self.notice = format!("saved {}", self.path.trim());
-                    }
-                    Err(e) => self.notice = format!("cannot save: {e}"),
+            Message::Save => match std::fs::write(self.path.trim(), self.schematic.to_xml()) {
+                Ok(()) => {
+                    self.remember_path();
+                    self.notice = format!("saved {}", self.path.trim());
                 }
-            }
+                Err(e) => self.notice = format!("cannot save: {e}"),
+            },
             Message::New => {
                 self.undo.push(self.schematic.clone());
                 self.redo.clear();
@@ -361,8 +378,8 @@ impl Gui {
                 self.selected = None;
             }
             Message::Board(BoardMessage::Select(index)) => self.selected = index,
-            Message::Board(BoardMessage::MoveBy { index, by }) => self.edit(|s| {
-                match s.elements.get_mut(index) {
+            Message::Board(BoardMessage::MoveBy { index, by }) => {
+                self.edit(|s| match s.elements.get_mut(index) {
                     Some(Drawn::Symbol(symbol)) => {
                         symbol.position = (symbol.position.0 + by.0, symbol.position.1 + by.1);
                     }
@@ -371,8 +388,8 @@ impl Gui {
                         *b = (b.0 + by.0, b.1 + by.1);
                     }
                     None => {}
-                }
-            }),
+                })
+            }
             Message::Board(BoardMessage::Wire(from, to)) => self.edit(|s| {
                 let corner = elbow(from, to);
                 for (a, b) in [(from, corner), (corner, to)] {
@@ -424,7 +441,9 @@ impl Gui {
                 let wipe = format!("{}", (value * 1000.0).round() / 1000.0);
                 for element in &mut self.schematic.elements {
                     if let Drawn::Symbol(symbol) = element {
-                        if Some(symbol.name()) == name.as_deref() && symbol.attrs.contains_key("Wipe") {
+                        if Some(symbol.name()) == name.as_deref()
+                            && symbol.attrs.contains_key("Wipe")
+                        {
                             symbol.attrs.set("Wipe", wipe.clone());
                         }
                     }
@@ -475,7 +494,11 @@ impl Gui {
         let tool = |label: &'static str, tool: Tool| {
             let chosen = self.tool == tool;
             button(text(label).size(13))
-                .style(if chosen { button::primary } else { button::secondary })
+                .style(if chosen {
+                    button::primary
+                } else {
+                    button::secondary
+                })
                 .on_press(Message::Pick(tool))
         };
         let act = |label: &'static str, message: Message, enabled: bool| {
@@ -498,7 +521,11 @@ impl Gui {
             text("   "),
             act("Undo", Message::Undo, !self.undo.is_empty()),
             act("Redo", Message::Redo, !self.redo.is_empty()),
-            act("Rotate", Message::Rotate, self.selected.is_some() || matches!(self.tool, Tool::Place(_))),
+            act(
+                "Rotate",
+                Message::Rotate,
+                self.selected.is_some() || matches!(self.tool, Tool::Place(_))
+            ),
             act("Flip", Message::Flip, self.selected_symbol().is_some()),
             act("Delete", Message::Delete, self.selected.is_some()),
         ]
@@ -512,7 +539,11 @@ impl Gui {
                 column.push(
                     button(text(*label).size(12))
                         .width(Fill)
-                        .style(if chosen { button::primary } else { button::text })
+                        .style(if chosen {
+                            button::primary
+                        } else {
+                            button::text
+                        })
                         .on_press(Message::Pick(Tool::Place(kind.to_string()))),
                 )
             },
@@ -572,7 +603,11 @@ impl Gui {
         }
         if self.report.controls.len() > CONTROLS {
             side = side.push(
-                text(format!("{} more are not shown.", self.report.controls.len() - CONTROLS)).size(12),
+                text(format!(
+                    "{} more are not shown.",
+                    self.report.controls.len() - CONTROLS
+                ))
+                .size(12),
             );
         }
 
@@ -588,10 +623,26 @@ impl Gui {
         };
         side = side
             .push(text("Levels").size(13))
-            .push(level("Input", &params.input, Message::Input, self.input_peak))
-            .push(level("Output", &params.output, Message::Output, self.output_peak))
+            .push(level(
+                "Input",
+                &params.input,
+                Message::Input,
+                self.input_peak,
+            ))
+            .push(level(
+                "Output",
+                &params.output,
+                Message::Output,
+                self.output_peak,
+            ))
             .push(text("Output").size(13))
-            .push(canvas(Scope { samples: &self.scope }).width(Fill).height(120));
+            .push(
+                canvas(Scope {
+                    samples: &self.scope,
+                })
+                .width(Fill)
+                .height(120),
+            );
         for warning in &self.report.warnings {
             side = side.push(text(warning.clone()).size(11));
         }

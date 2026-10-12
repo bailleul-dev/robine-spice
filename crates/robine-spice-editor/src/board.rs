@@ -129,10 +129,11 @@ fn extent(symbol: &Symbol) -> (f32, f32, f32, f32) {
         let (x, y) = (symbol.position.0 as f32, symbol.position.1 as f32);
         return (x - 10.0, y - 10.0, x + 60.0, y + 10.0);
     }
-    points.iter().fold(
-        (f32::MAX, f32::MAX, f32::MIN, f32::MIN),
-        |b, p| (b.0.min(p.0), b.1.min(p.1), b.2.max(p.0), b.3.max(p.1)),
-    )
+    points
+        .iter()
+        .fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, p| {
+            (b.0.min(p.0), b.1.min(p.1), b.2.max(p.0), b.3.max(p.1))
+        })
 }
 
 fn distance_to_segment(p: (f32, f32), a: Grid, b: Grid) -> f32 {
@@ -165,11 +166,17 @@ pub fn elbow(from: Grid, to: Grid) -> Grid {
 
 impl Board<'_> {
     fn to_world(&self, screen: Point) -> (f32, f32) {
-        (screen.x / self.zoom - self.pan.x, screen.y / self.zoom - self.pan.y)
+        (
+            screen.x / self.zoom - self.pan.x,
+            screen.y / self.zoom - self.pan.y,
+        )
     }
 
     fn to_screen(&self, world: (f32, f32)) -> Point {
-        Point::new((world.0 + self.pan.x) * self.zoom, (world.1 + self.pan.y) * self.zoom)
+        Point::new(
+            (world.0 + self.pan.x) * self.zoom,
+            (world.1 + self.pan.y) * self.zoom,
+        )
     }
 
     fn grid(&self, screen: Point) -> Grid {
@@ -186,7 +193,10 @@ impl Board<'_> {
         let symbol = elements.clone().find_map(|(i, e)| match e {
             Element::Symbol(s) => {
                 let (l, t, r, b) = extent(s);
-                (world.0 >= l - reach && world.0 <= r + reach && world.1 >= t - reach && world.1 <= b + reach)
+                (world.0 >= l - reach
+                    && world.0 <= r + reach
+                    && world.1 >= t - reach
+                    && world.1 <= b + reach)
                     .then_some(i)
             }
             Element::Wire(..) => None,
@@ -288,7 +298,8 @@ impl canvas::Program<BoardMessage> for Board<'_> {
                 let at = at?;
                 match &mut state.drag {
                     Drag::Pan { last } => {
-                        let by = Vector::new((at.x - last.x) / self.zoom, (at.y - last.y) / self.zoom);
+                        let by =
+                            Vector::new((at.x - last.x) / self.zoom, (at.y - last.y) / self.zoom);
                         *last = at;
                         Some(Action::publish(BoardMessage::Pan(by)).and_capture())
                     }
@@ -333,12 +344,12 @@ impl canvas::Program<BoardMessage> for Board<'_> {
             }
             Event::Mouse(mouse::Event::ButtonReleased(_)) => {
                 match std::mem::take(&mut state.drag) {
-                    Drag::Move { index, from, to } if from != to => Some(Action::publish(
-                        BoardMessage::MoveBy {
+                    Drag::Move { index, from, to } if from != to => {
+                        Some(Action::publish(BoardMessage::MoveBy {
                             index,
                             by: (to.0 - from.0, to.1 - from.1),
-                        },
-                    )),
+                        }))
+                    }
                     Drag::Wire { from, to } if from != to => {
                         Some(Action::publish(BoardMessage::Wire(from, to)))
                     }
@@ -404,7 +415,11 @@ impl canvas::Program<BoardMessage> for Board<'_> {
                 let mut x = (left / pitch).floor() * pitch;
                 while x <= right {
                     let at = self.to_screen((x, y));
-                    frame.fill_rectangle(Point::new(at.x - 0.5, at.y - 0.5), iced::Size::new(1.0, 1.0), DOT);
+                    frame.fill_rectangle(
+                        Point::new(at.x - 0.5, at.y - 0.5),
+                        iced::Size::new(1.0, 1.0),
+                        DOT,
+                    );
                     x += pitch;
                 }
                 y += pitch;

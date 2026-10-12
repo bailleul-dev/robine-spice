@@ -41,12 +41,19 @@ pub struct EditorParams {
     #[id = "output"]
     pub output: FloatParam,
 
-    #[nested(array, group_name = "Control")]
+    #[nested(array, group = "Control")]
     pub controls: [ControlParam; CONTROLS],
 }
 
 impl Default for EditorParams {
     fn default() -> Self {
+        Self::with_positions(&[])
+    }
+}
+
+impl EditorParams {
+    /// Parameters whose controls start at `positions` (0.5 beyond them).
+    fn with_positions(positions: &[f32]) -> Self {
         let gain = |name: &str, default_db: f32, min_db: f32, max_db: f32| {
             FloatParam::new(
                 name,
@@ -66,15 +73,13 @@ impl Default for EditorParams {
             controls: std::array::from_fn(|i| ControlParam {
                 value: FloatParam::new(
                     format!("Control {}", i + 1),
-                    0.5,
+                    positions.get(i).copied().unwrap_or(0.5).clamp(0.0, 1.0),
                     FloatRange::Linear { min: 0.0, max: 1.0 },
                 ),
             }),
         }
     }
-}
 
-impl EditorParams {
     /// Current positions of the generic controls.
     pub fn positions(&self) -> [f32; CONTROLS] {
         std::array::from_fn(|i| self.controls[i].value.value())
@@ -103,10 +108,27 @@ pub struct RobineSpice {
     sample_rate: f32,
 }
 
+/// Environment variable naming a schematic to start with, for the
+/// standalone application (`ROBINE_SPICE_SCHEMATIC=amp.schx robine-spice-editor`).
+/// A host's saved state, when there is one, replaces it.
+const START_WITH: &str = "ROBINE_SPICE_SCHEMATIC";
+
 impl Default for RobineSpice {
     fn default() -> Self {
+        let mut params = EditorParams::default();
+        if let Some(path) = std::env::var_os(START_WITH) {
+            if let Ok(xml) = std::fs::read_to_string(&path) {
+                // The controls start where the schematic has them.
+                let positions = robine_spice_schematic::Schematic::parse(&xml)
+                    .map(|s| gui::stored_positions(&s))
+                    .unwrap_or_default();
+                params = EditorParams::with_positions(&positions);
+                *params.schematic.lock().unwrap() = xml;
+                *params.path.lock().unwrap() = path.to_string_lossy().into_owned();
+            }
+        }
         Self {
-            params: Arc::new(EditorParams::default()),
+            params: Arc::new(params),
             shared: Arc::new(Shared::default()),
             editor_state: IcedEditorState::from_size(gui::INITIAL_SIZE, 1.0),
             notifier: PollSubNotifier::new(),
@@ -148,11 +170,18 @@ impl Plugin for RobineSpice {
     }
 
     fn task_executor(&mut self) -> TaskExecutor<Self> {
-        let (params, shared, notifier) =
-            (self.params.clone(), self.shared.clone(), self.notifier.clone());
+        let (params, shared, notifier) = (
+            self.params.clone(),
+            self.shared.clone(),
+            self.notifier.clone(),
+        );
         Box::new(move |task| match task {
             Task::Rebuild => {
-                let xml = params.schematic.lock().map(|x| x.clone()).unwrap_or_default();
+                let xml = params
+                    .schematic
+                    .lock()
+                    .map(|x| x.clone())
+                    .unwrap_or_default();
                 shared.rebuild(&xml, &params.positions());
                 notifier.notify();
             }
@@ -234,7 +263,11 @@ impl Plugin for RobineSpice {
                     self.blocker = (raw, blocked);
                     let wet = blocked * self.params.output.smoothed.next();
                     // A circuit that went wrong must not reach the speakers.
-                    let wet = if wet.is_finite() { wet.clamp(-4.0, 4.0) } else { 0.0 };
+                    let wet = if wet.is_finite() {
+                        wet.clamp(-4.0, 4.0)
+                    } else {
+                        0.0
+                    };
                     for channel in channels.iter_mut() {
                         channel[i] = wet;
                     }
@@ -260,12 +293,18 @@ impl Plugin for RobineSpice {
             // Peaks fall back slowly so that they can be read.
             let decay = |old: f32, new: f32| new.max(old * 0.95);
             let s = &self.shared;
-            s.input_peak
-                .store(decay(s.input_peak.load(Ordering::Relaxed), input_peak), Ordering::Relaxed);
-            s.output_peak
-                .store(decay(s.output_peak.load(Ordering::Relaxed), output_peak), Ordering::Relaxed);
-            s.load
-                .store(0.9 * s.load.load(Ordering::Relaxed) + 0.1 * load, Ordering::Relaxed);
+            s.input_peak.store(
+                decay(s.input_peak.load(Ordering::Relaxed), input_peak),
+                Ordering::Relaxed,
+            );
+            s.output_peak.store(
+                decay(s.output_peak.load(Ordering::Relaxed), output_peak),
+                Ordering::Relaxed,
+            );
+            s.load.store(
+                0.9 * s.load.load(Ordering::Relaxed) + 0.1 * load,
+                Ordering::Relaxed,
+            );
             self.notifier.notify();
         }
         ProcessStatus::Normal

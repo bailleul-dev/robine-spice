@@ -143,7 +143,9 @@ impl Shared {
         report.controls = circuit
             .controls()
             .iter()
-            .map(|c| ControlInfo { name: c.name.clone() })
+            .map(|c| ControlInfo {
+                name: c.name.clone(),
+            })
             .collect();
         let rate = match self.sample_rate.load(Ordering::Relaxed) {
             rate if rate > 0.0 => f64::from(rate),

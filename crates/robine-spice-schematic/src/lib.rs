@@ -684,9 +684,9 @@ impl Schematic {
                         w,
                         "{} {high} {wiper} {low} {r:e} taper={taper} pos={wipe}",
                         // Always prefixed, so that the control's name (the element's
-                    // without its letter) is the component's whatever it
-                    // starts with.
-                    format!("P{}", sanitize(s.name()))
+                        // without its letter) is the component's whatever it
+                        // starts with.
+                        format!("P{}", sanitize(s.name()))
                     );
                 }
                 "IdealOpAmp" => {
