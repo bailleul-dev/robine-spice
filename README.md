@@ -32,6 +32,12 @@ let mut output = vec![0.0f32; 128];
 fx.process(&input, &mut output);                           // 1.0 is one volt, in and out
 let y = fx.process_sample(0.1);
 
+// The same circuit fed by a guitar instead of an ideal source: the pickup,
+// its tone and volume controls and the cable become part of the circuit.
+use robine_spice::{Guitar, Source};
+let mut plugged = circuit.with_source(Source::Guitar(Guitar::single_coil()))?.build(48_000.0)?;
+plugged.set_control(plugged.control_index("Guitar.Volume").unwrap(), 0.6);
+
 let sustain = fx.control_index("Sustain").unwrap();
 fx.set_control(sustain, 0.8);                              // potentiometers are controls, 0..=1
 fx.reset();                                                // back to the operating point
@@ -45,6 +51,9 @@ What the library does:
   (`cargo doc --open`);
 * reduces the circuit once, at build time, to a small state-space system
   and solves the nonlinear part of it with Newton's method for every sample;
+* puts a source in front of the circuit on request: a buffer's output
+  resistance, or a passive guitar whose volume and tone are then controls
+  like the pedal's own;
 * exposes every potentiometer as a control that can be moved on the audio
   thread without refactoring the circuit matrix;
 * allocates nothing once built: `process`, `process_in_place`,
@@ -96,7 +105,7 @@ compares at every sample time. The difference is this library's
 discretisation error: it must shrink as the sample rate rises, by about
 12 dB per octave for a second-order rule.
 
-All 44 circuits in [`circuits/`](circuits/README.md) are compared this way,
+All 45 circuits in [`circuits/`](circuits/README.md) are compared this way,
 tube amplifiers included; that page has the table. For the two circuits the
 project started with, RMS error relative to the output signal, ngspice 46,
 50 ms test signal:
@@ -151,6 +160,11 @@ of the number of ports, and for tubes by the power laws of their models.
   temperature: the models are the static cores listed above.
 * **Controls step.** `set_control` changes the circuit instantly; ramp the
   value from the host to avoid zipper noise.
+* **Guitar source and DI recordings.** The guitar model expects the
+  pickup's own voltage. A DI recording already carries the pickup's
+  resonance, loaded by the DI box, so playing one through the model applies
+  part of that resonance twice. The pickup values are textbook figures, not
+  measurements.
 * **One input, one output**, both voltages.
 * **Large circuits.** The solve is dense. The whole 5E3 (12 ports) takes a
   fifth of a core at 48 kHz, before any oversampling.
@@ -163,6 +177,7 @@ of the number of ports, and for tubes by the power laws of their models.
 spice-lab convert "Big Muff Pi.schx" -o circuits/big-muff-pi.cir   # LiveSPICE schematic -> netlist
 spice-lab inspect circuits/big-muff-pi.cir                         # size, controls, operating point
 spice-lab render  -c circuits/big-muff-pi.cir -i di.wav -o out.wav --set Sustain=0.7
+spice-lab render  -c circuits/fuzz-face.cir -i di.wav -o fuzz.wav --source single-coil --set Guitar.Volume=0.6
 spice-lab render  -c circuits/dunlop-cry-baby-gcb-95.cir -i di.wav -o wah.wav --normalize --sweep Filter=0.05:0.95:1.2
 spice-lab compare -c circuits/big-muff-pi.cir --peak 0.2           # against ngspice
 spice-lab bench   -c circuits/big-muff-pi.cir
@@ -181,7 +196,7 @@ the list is in `circuits/README.md`).
 ```
 crates/robine-spice/    the library (root Cargo workspace)
   tests/fixtures/       test signals and ngspice output for the reference circuits
-circuits/               44 netlists, 43 of them converted from LiveSPICE, with their measurements (circuits/README.md)
+circuits/               45 netlists, 43 of them converted from LiveSPICE, with their measurements (circuits/README.md)
 tools/spice-lab/        CLI: convert, inspect, render, compare, survey, bench, golden
 ```
 

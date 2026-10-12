@@ -1,8 +1,9 @@
 # Circuits
 
-44 netlists in the dialect documented in the `robine-spice` crate. One is
-written by hand (see [the Phase 90](#the-phase-90-and-its-oscillator)); the
-other 43 are converted by `spice-lab convert` (`make convert`) from the test
+45 netlists in the dialect documented in the `robine-spice` crate. Two are
+written by hand (see [the Phase 90](#the-phase-90-and-its-oscillator) and
+[the powered Distortion +](#the-distortion--on-a-real-supply)); the other 43
+are converted by `spice-lab convert` (`make convert`) from the test
 schematics of
 [LiveSPICE](https://github.com/dsharlet/LiveSPICE) at commit `b2a4bb0`:
 `Tests/Examples` and `Tests/Unstable` at the top level, the small building
@@ -39,6 +40,7 @@ control positions, 0.5 V peak test signal:
 | marshall-jcm800-2203-preamp-modded | 8 | 17 | 6 | 2961 | 14.21 | 0 | 14.5078 | -40.5 dB | -64.5 dB |
 | marshall-jcm800-2203-preamp | 8 | 11 | 5 | 2919 | 14.01 | 0 | 15.1415 | -36.0 dB | -59.6 dB |
 | mxr-distortion-plus | 3 | 6 | 2 | 345 | 1.66 | 0 | 0.1257 | -52.9 dB | -75.1 dB |
+| mxr-distortion-plus-powered | 5 | 8 | 2 | 930 | 4.47 | 0 | 0.1257 | -52.9 dB | -75.1 dB |
 | mxr-phase-90 | 12 | 10 | 2 | 1643 | 7.89 | 0 | 0.1011 | -68.8 dB | -91.9 dB |
 | mxr-phase-90-sweeping | 12 | 10 | 2 | 2217 | 10.64 | 0 | 0.0986 | -46.3 dB | -70.5 dB |
 | orange-rockerverb-50-preamp | 8 | 15 | 6 | 2940 | 14.11 | 0 | 13.7635 | -25.6 dB | -55.7 dB |
@@ -130,3 +132,26 @@ oscillator put back, written by hand:
   are cut off for part of the cycle, at 0.62 the sweep is shallow.
 
 The oscillator starts by itself from the operating point.
+
+## The Distortion + on a real supply
+
+`mxr-distortion-plus.cir`, like the LiveSPICE schematic, feeds its op-amp
+from an ideal 9 V and an ideal 4.5 V. `mxr-distortion-plus-powered.cir` is
+the same signal path, written by hand, on a supply that can move: 9 V behind
+10 ohm with 100 uF at the pedal, and the bias taken from that supply by two
+1 Mohm resistors and 1 uF.
+
+That needed a different op-amp. LiveSPICE's macro-model clamps its gain stage
+straight onto the rails and takes its output current from ground, so on a
+supply with any resistance its clamp current (an artefact, amperes of it)
+would shake the rail, while the current it really delivers would not.
+`opamp_powered` clamps against buffered copies of the rails and draws its
+output current from its supply pins, plus the 1.7 mA a 741 takes at rest.
+
+Measured with a DI guitar at full Drive: the supply moves by 2 mV, the bias
+by less than a millivolt, and the output differs from the ideal-supply
+netlist by -55 dB. On a healthy supply this pedal does not sag: it draws a
+couple of milliamps whatever it plays. The netlist is there as the pattern
+for circuits where the supply does matter, and for starving it on purpose
+(raise `Rsupply`). It costs 2.4 times the ideal version, for two more
+nonlinear ports.

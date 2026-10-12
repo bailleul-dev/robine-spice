@@ -62,7 +62,8 @@ golden: tools
 convert: tools
 	tools/convert-livespice.sh "$(LIVESPICE)" $(CIRCUITS)
 
-## WAVs to hear, in target/listen: one per circuit, each normalised to -1 dBFS.
+## WAVs to hear, in target/listen: one per circuit (the Fuzz Face also behind a
+## guitar and behind a buffer), each normalised to -1 dBFS.
 ## The amplifiers come out raw (no cabinet), and the Phase 90 does not sweep
 ## (see circuits/README.md).
 RENDER = $(SPICE_LAB) render -i "$(INPUT)" --normalize
@@ -73,6 +74,9 @@ listen: tools
 	$(RENDER) -c $(CIRCUITS)/big-muff-pi.cir -o $(LISTEN)/big-muff.wav --volts 0.3 --set Sustain=0.7
 	$(RENDER) -c $(CIRCUITS)/pro-co-rat.cir -o $(LISTEN)/rat.wav --volts 0.3
 	$(RENDER) -c $(CIRCUITS)/fuzz-face.cir -o $(LISTEN)/fuzz-face.wav --volts 0.3
+	$(RENDER) -c $(CIRCUITS)/fuzz-face.cir -o $(LISTEN)/fuzz-face-guitar.wav --volts 0.3 --source single-coil
+	$(RENDER) -c $(CIRCUITS)/fuzz-face.cir -o $(LISTEN)/fuzz-face-guitar-volume-down.wav --volts 0.3 --source single-coil --set Guitar.Volume=0.6
+	$(RENDER) -c $(CIRCUITS)/fuzz-face.cir -o $(LISTEN)/fuzz-face-buffer.wav --volts 0.3 --source buffer
 	$(RENDER) -c $(CIRCUITS)/boss-super-overdrive-sd-1.cir -o $(LISTEN)/sd-1.wav --volts 0.3
 	$(RENDER) -c $(CIRCUITS)/marshall-blues-breaker.cir -o $(LISTEN)/blues-breaker.wav --volts 0.3
 	$(RENDER) -c $(CIRCUITS)/orange-squeezer-compressor.cir -o $(LISTEN)/orange-squeezer.wav --volts 0.3

@@ -855,6 +855,36 @@ impl Processor {
             .position(|c| c.public.name.eq_ignore_ascii_case(name))
     }
 
+    /// Whether a control changes the nonlinear problem solved for every
+    /// sample, or only the linear network around it.
+    ///
+    /// The circuit is reduced to `v = p + K i(v)` on its nonlinear ports. A
+    /// volume control after the last diode moves `p` and the output but
+    /// leaves `K` alone; a gain control inside a clipping stage changes `K`.
+    /// Anything that stands in for the nonlinear solve (a table, a trained
+    /// network) only needs the controls for which this is `true`.
+    ///
+    /// Compares `K` at both ends of the control's travel on a copy of the
+    /// processor, so it allocates: not for the audio thread.
+    ///
+    /// # Panics
+    /// If `index` is out of range.
+    pub fn control_shapes_nonlinear_solve(&self, index: usize) -> bool {
+        let (m, zc) = (self.m, self.transient.zc);
+        let port_matrix = |value: f64| -> Vec<f64> {
+            let mut copy = self.clone();
+            copy.set_control(index, value);
+            (0..m)
+                .flat_map(|r| copy.transient.row(r)[zc..].to_vec())
+                .collect()
+        };
+        let (low, high) = (port_matrix(0.0), port_matrix(1.0));
+        let scale = low.iter().chain(&high).fold(0.0f64, |a, v| a.max(v.abs()));
+        low.iter()
+            .zip(&high)
+            .any(|(a, b)| (a - b).abs() > 1e-9 * scale)
+    }
+
     /// Move a potentiometer. `value` is clamped to `0..=1`.
     ///
     /// Real-time safe and cheap (a solve the size of the number of

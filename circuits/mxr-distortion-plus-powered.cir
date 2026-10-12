@@ -1,0 +1,76 @@
+MXR Distortion + with its power supply
+* The signal path, values and diode model come from the LiveSPICE schematic
+* "MXR Distortion +.schx" (MIT licensed, (c) Dillon Sharlet), as converted in
+* mxr-distortion-plus.cir. That schematic feeds the op-amp from an ideal 9 V
+* and an ideal 4.5 V. Written by hand for robine-spice, this version has:
+*   - a supply with some resistance and a reservoir capacitor, clean (no
+*     ripple) but able to move;
+*   - the bias made as the pedal makes it, by a resistive divider from the
+*     supply with a capacitor across it;
+*   - an op-amp that takes its output current from its supply pins, so that
+*     the load it drives is felt by the supply (opamp_powered below).
+V1 in 0 DC 0
+C1 in 0 1e-9
+R1 n1 in 1e4
+C2 n3 n1 1e-8
+R2 bias n3 1e6
+R3 n4 n5 1e6
+R4 n6 n7 4.7e3
+PDrive n4 n7 n7 1e6 taper=antilog pos=0.5
+C3 n6 0 4.7e-8
+C4 n8 n5 1e-6
+R5 n9 n8 1e4
+C5 0 n9 1e-9
+PLevel n9 out 0 1e4 taper=lin pos=1
+D1 0 n9 d_1n34a
+D2 n9 0 d_1n34a
+X1 n3 n4 n5 vcc 0 opamp_powered
+
+* Supply: 9 V behind 10 ohm (source and protection), 100 uF at the pedal.
+Vsupply raw 0 DC 9
+Rsupply raw vcc 10
+Csupply vcc 0 1e-4
+* Bias: half the supply, from two 1 Mohm with 1 uF.
+Rbias1 vcc bias 1e6
+Rbias2 bias 0 1e6
+Cbias bias 0 1e-6
+
+* Op-amp macro-model. Same gain stage as LiveSPICE's (input resistance, one
+* pole, clamps two volts inside the rails, output resistance), with two
+* changes so that it can live on a real supply:
+*   - the clamps work against buffered copies of the rails (Etop, Ebottom)
+*     instead of the rails themselves: the clamp current is an artefact of
+*     the model, large, and must not flow in the supply;
+*   - the output current is measured (Vsense) and copied (Fcopy) into a
+*     private loop where two diodes split it by sign. The sourcing half is
+*     then drawn from vcc (Fsource), the sinking half returned to vee
+*     (Fsink). Iquiescent is the 1.7 mA a 741 draws at rest.
+.subckt opamp_powered inp inn out vcc vee
+Rin inp inn 2e6
+Ggain 0 stage inp inn 2e2
+Rstage stage 0 1e3
+Cstage stage 0 3.1830988618379074e-5
+Etop top 0 vcc 0 1
+Vhigh top ceiling DC 2
+Dhigh stage ceiling opamp_clamp
+Ebottom bottom 0 vee 0 1
+Vlow floor bottom DC 2
+Dlow floor stage opamp_clamp
+Eout drive 0 stage 0 1
+Vsense drive sensed DC 0
+Rout sensed out 75
+Fcopy split 0 Vsense 1
+Rsplit split 0 1e6
+Vsourcing 0 sourcing DC 0
+Dsourcing sourcing split opamp_steer
+Dsinking split sinking opamp_steer
+Vsinking sinking 0 DC 0
+Fsource vcc 0 Vsourcing 1
+Fsink 0 vee Vsinking 1
+Iquiescent vcc vee DC 1.7e-3
+.ends
+.model d_1n34a D(IS=2e-7 N=1.3e0)
+.model opamp_clamp D(IS=8e-16 N=1)
+.model opamp_steer D(IS=2.52e-9 N=1.752)
+.input V1
+.output out

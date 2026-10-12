@@ -1,6 +1,6 @@
 use crate::{ngspice, schx, signal, wav};
 use clap::Args;
-use robine_spice::{Circuit, Integration, Processor};
+use robine_spice::{Circuit, Guitar, Integration, Processor, Source};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -12,6 +12,31 @@ fn load(path: &Path) -> Result<Circuit, String> {
         eprintln!("warning: {warning}");
     }
     Ok(circuit)
+}
+
+fn parse_source(text: &str) -> Result<Source, String> {
+    Ok(match text.to_ascii_lowercase().as_str() {
+        "ideal" => Source::Ideal,
+        "buffer" => Source::Buffer {
+            output_resistance: 470.0,
+        },
+        "single-coil" => Source::Guitar(Guitar::single_coil()),
+        "humbucker" => Source::Guitar(Guitar::humbucker()),
+        other => match other.strip_prefix("buffer:").map(str::parse::<f64>) {
+            Some(Ok(output_resistance)) => Source::Buffer { output_resistance },
+            _ => {
+                return Err(format!(
+                    "unknown source `{text}` (ideal, buffer, buffer:<ohms>, single-coil, humbucker)"
+                ))
+            }
+        },
+    })
+}
+
+fn load_with(path: &Path, source: &str) -> Result<Circuit, String> {
+    load(path)?
+        .with_source(parse_source(source)?)
+        .map_err(|e| e.to_string())
 }
 
 /// Control positions after applying `name=value` overrides.
@@ -107,6 +132,11 @@ pub fn convert(args: ConvertArgs) -> CmdResult {
 pub struct InspectArgs {
     /// Netlist.
     circuit: PathBuf,
+    /// What drives the input: `ideal`, `buffer` (470 ohm), `buffer:<ohms>`,
+    /// `single-coil` or `humbucker` (a passive guitar, which adds the
+    /// controls Guitar.Volume and Guitar.Tone).
+    #[arg(long, default_value = "ideal")]
+    source: String,
     /// Sample rate to build at.
     #[arg(long, default_value_t = 48_000.0)]
     rate: f64,
@@ -116,7 +146,7 @@ pub struct InspectArgs {
 }
 
 pub fn inspect(args: InspectArgs) -> CmdResult {
-    let circuit = load(&args.circuit)?;
+    let circuit = load_with(&args.circuit, &args.source)?;
     if args.spice {
         let defaults = positions(&circuit, &[])?;
         print!("{}", circuit.to_spice(&defaults));
@@ -142,14 +172,27 @@ pub fn inspect(args: InspectArgs) -> CmdResult {
         );
     }
     let mut processor = circuit.build(args.rate).map_err(|e| e.to_string())?;
+    let (ports, states) = (processor.nonlinear_port_count(), processor.state_count());
+    println!("\nprecomputed at build time, per sample only:");
     println!(
-        "states    {} (capacitors and inductors)",
-        processor.state_count()
+        "  linear     {states} states + input -> {ports} port voltages, {states} states, output"
     );
     println!(
-        "ports     {} (size of the per-sample nonlinear solve)",
-        processor.nonlinear_port_count()
+        "             ({} multiply-adds, no solve)",
+        (ports + states + 1) * (states + 2 + ports)
     );
+    println!("  nonlinear  Newton on {ports} unknown(s): v = p + K i(v), K is {ports} x {ports}");
+    for (index, c) in circuit.controls().iter().enumerate() {
+        println!(
+            "  control    {:<12} {}",
+            c.name,
+            if processor.control_shapes_nonlinear_solve(index) {
+                "changes K: part of the nonlinear problem"
+            } else {
+                "linear only: the nonlinear problem ignores it"
+            }
+        );
+    }
     println!(
         "rest      {:.6} V at the output",
         processor.process_sample(0.0)
@@ -162,6 +205,11 @@ pub struct RenderArgs {
     /// Netlist.
     #[arg(short, long)]
     circuit: PathBuf,
+    /// What drives the input: `ideal`, `buffer` (470 ohm), `buffer:<ohms>`,
+    /// `single-coil` or `humbucker` (a passive guitar, which adds the
+    /// controls Guitar.Volume and Guitar.Tone).
+    #[arg(long, default_value = "ideal")]
+    source: String,
     /// Input WAV (first channel).
     #[arg(short, long)]
     input: PathBuf,
@@ -223,7 +271,7 @@ fn parse_sweep(circuit: &Circuit, text: &str) -> Result<Sweep, String> {
 }
 
 pub fn render(args: RenderArgs) -> CmdResult {
-    let circuit = load(&args.circuit)?;
+    let circuit = load_with(&args.circuit, &args.source)?;
     let audio = wav::read_mono(&args.input)?;
     let mut processor = build(
         &circuit,
@@ -287,6 +335,11 @@ pub struct CompareArgs {
     /// Netlist.
     #[arg(short, long)]
     circuit: PathBuf,
+    /// What drives the input: `ideal`, `buffer` (470 ohm), `buffer:<ohms>`,
+    /// `single-coil` or `humbucker` (a passive guitar, which adds the
+    /// controls Guitar.Volume and Guitar.Tone).
+    #[arg(long, default_value = "ideal")]
+    source: String,
     /// Length of the test signal in seconds.
     #[arg(long, default_value_t = 0.05)]
     seconds: f64,
@@ -341,7 +394,7 @@ fn run_ours(processor: &mut Processor, input: &[f64]) -> Vec<f64> {
 }
 
 pub fn compare(args: CompareArgs) -> CmdResult {
-    let circuit = load(&args.circuit)?;
+    let circuit = load_with(&args.circuit, &args.source)?;
     let positions = positions(&circuit, &args.sets)?;
     println!(
         "{} — {} s, {} V peak, robine-spice vs ngspice (same flattened deck)",
@@ -409,6 +462,11 @@ pub struct BenchArgs {
     /// Netlist.
     #[arg(short, long)]
     circuit: PathBuf,
+    /// What drives the input: `ideal`, `buffer` (470 ohm), `buffer:<ohms>`,
+    /// `single-coil` or `humbucker` (a passive guitar, which adds the
+    /// controls Guitar.Volume and Guitar.Tone).
+    #[arg(long, default_value = "ideal")]
+    source: String,
     /// Sample rates to measure.
     #[arg(long, value_delimiter = ',', default_values_t = [48_000.0, 96_000.0, 192_000.0])]
     rates: Vec<f64>,
@@ -427,7 +485,7 @@ pub struct BenchArgs {
 }
 
 pub fn bench(args: BenchArgs) -> CmdResult {
-    let circuit = load(&args.circuit)?;
+    let circuit = load_with(&args.circuit, &args.source)?;
     let positions = positions(&circuit, &args.sets)?;
     println!("{}", circuit.title());
     println!("| rate Hz | ns/sample | best | RTF | CPU % | iterations/sample | unconverged | set_control µs |");

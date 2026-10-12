@@ -2,6 +2,7 @@ use crate::device::TriodeModel;
 use crate::error::Error;
 use crate::netlist::{self, pot_halves, Kind, Netlist};
 use crate::solver::{pot_of, Control, Integration, Processor};
+use crate::source::{self, Source};
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -18,7 +19,10 @@ pub struct Circuit {
 impl Circuit {
     /// Parse a netlist from text.
     pub fn parse(text: &str) -> Result<Circuit, Error> {
-        let net = netlist::parse(text)?;
+        Ok(Circuit::from_netlist(netlist::parse(text)?))
+    }
+
+    fn from_netlist(net: Netlist) -> Circuit {
         let controls = net
             .elements
             .iter()
@@ -30,7 +34,13 @@ impl Circuit {
                 taper,
             })
             .collect();
-        Ok(Circuit { net, controls })
+        Circuit { net, controls }
+    }
+
+    /// This circuit driven through `source` instead of an ideal voltage
+    /// source. The source's controls, if any, come after the circuit's own.
+    pub fn with_source(&self, source: Source) -> Result<Circuit, Error> {
+        Ok(Circuit::from_netlist(source::attach(&self.net, source)?))
     }
 
     /// Parse a netlist from bytes (an embedded or downloaded file).

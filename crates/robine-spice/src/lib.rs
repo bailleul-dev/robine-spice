@@ -78,6 +78,15 @@
 //! [`Circuit::to_spice`] writes tubes as behavioural sources, so that a
 //! netlist with tubes can still be checked against a SPICE simulator.
 //!
+//! ## What drives the input
+//!
+//! The netlist's input is an ideal voltage source. [`Circuit::with_source`]
+//! puts a [`Source`] in front of it: the output resistance of a buffer, or
+//! a passive [`Guitar`] (pickup, tone, volume, cable), whose two controls
+//! then appear among the circuit's own. A fuzz does not sound the same
+//! behind a buffer and behind a pickup, and only the second cleans up when
+//! the guitar's volume is rolled back.
+//!
 //! The crate does no resampling. A nonlinear circuit aliases, so run the
 //! processor at a multiple of the host rate when that matters: it accepts
 //! any sample rate, and its accuracy improves with the rate (trapezoidal
@@ -92,8 +101,10 @@ mod error;
 mod linalg;
 mod netlist;
 mod solver;
+mod source;
 
 pub use circuit::Circuit;
 pub use error::Error;
 pub use netlist::Taper;
 pub use solver::{Control, Integration, Processor, SolverStats};
+pub use source::{Guitar, Source};

@@ -2,7 +2,7 @@
 //! recurrence the trapezoidal rule must produce, and invariants of the
 //! processor (block independence, reset, control moves).
 
-use robine_spice::{Circuit, Error, Integration, Processor};
+use robine_spice::{Circuit, Error, Guitar, Integration, Processor, Source};
 use std::f64::consts::{PI, TAU};
 
 const RATE: f64 = 48_000.0;
@@ -262,6 +262,105 @@ fn moving_a_control_equals_building_at_that_position() {
     assert_eq!(moved.control_index("tone"), Some(0));
     assert_eq!(moved.controls().nth(1).unwrap().name, "Gain");
     assert_eq!(moved.solver_stats().failures, 0);
+}
+
+#[test]
+fn controls_know_whether_they_touch_the_nonlinear_solve() {
+    // Gain sits in the feedback of the clipping stage; Volume divides the
+    // output after a buffer, where no diode can feel it.
+    let p = build(
+        "clipper\n\
+         Vin in 0\n\
+         R1 in minus 10k\n\
+         PGain minus mid mid 100k pos=0.5\n\
+         Rmin mid drive 1k\n\
+         D1 minus drive d\n\
+         D2 drive minus d\n\
+         E1 drive 0 0 minus 1e6\n\
+         PVolume drive out 0 10k pos=0.5\n\
+         .model d D(IS=2.52n N=1.752)\n",
+    );
+    assert!(p.control_shapes_nonlinear_solve(p.control_index("Gain").unwrap()));
+    assert!(!p.control_shapes_nonlinear_solve(p.control_index("Volume").unwrap()));
+}
+
+/// A 1 MOhm input, the load a pedal or a DI presents to a guitar.
+const HIGH_Z_INPUT: &str = "input\nVin in 0\nRin in 0 1Meg\n.output in\n";
+
+#[test]
+fn a_buffer_is_a_series_resistance() {
+    let circuit = Circuit::parse("load\nVin in 0\nRload in 0 9k\n.output in\n").unwrap();
+    let mut p = circuit
+        .with_source(Source::Buffer {
+            output_resistance: 1e3,
+        })
+        .unwrap()
+        .build(RATE)
+        .unwrap();
+    assert!((p.process_sample(1.0) - 0.9).abs() < 1e-6);
+    assert!(circuit
+        .with_source(Source::Buffer {
+            output_resistance: 0.0
+        })
+        .is_err());
+    let same = circuit.with_source(Source::Ideal).unwrap();
+    assert_eq!(same.element_count(), circuit.element_count());
+}
+
+#[test]
+fn a_guitar_resonates_into_a_high_impedance() {
+    let guitar = Guitar::single_coil();
+    let circuit = Circuit::parse(HIGH_Z_INPUT)
+        .unwrap()
+        .with_source(Source::Guitar(guitar))
+        .unwrap();
+    let names: Vec<&str> = circuit.controls().iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["Guitar.Tone", "Guitar.Volume"]);
+
+    // Run at 192 kHz so the bilinear warping of the resonance is small.
+    let rate = 192_000.0;
+    let level = |p: &mut Processor, frequency: f64| -> f64 {
+        p.reset();
+        let n = 19_200;
+        let input: Vec<f32> = (0..n)
+            .map(|k| (0.1 * (TAU * frequency * k as f64 / rate).sin()) as f32)
+            .collect();
+        let output = run(p, &input);
+        let (mut re, mut im) = (0.0, 0.0);
+        for (k, &y) in output.iter().enumerate().skip(n - 1_920) {
+            let phase = TAU * frequency * k as f64 / rate;
+            re += f64::from(y) * phase.cos();
+            im += f64::from(y) * phase.sin();
+        }
+        2.0 * (re * re + im * im).sqrt() / 1_920.0 / 0.1
+    };
+    let mut p = circuit.build(rate).unwrap();
+    // Pickup inductance against winding plus cable capacitance.
+    let resonance =
+        1.0 / (TAU * (guitar.inductance * (guitar.capacitance + guitar.cable_capacitance)).sqrt());
+    assert!((resonance - 4_042.0).abs() < 5.0, "{resonance}");
+    let (low, peak, high) = (
+        level(&mut p, 200.0),
+        level(&mut p, 4_000.0),
+        level(&mut p, 12_000.0),
+    );
+    assert!(low > 0.9 && low < 1.0, "flat below the resonance: {low}");
+    assert!(peak > 1.5 * low, "a peak at the resonance: {peak} vs {low}");
+    assert!(high < 0.3 * low, "rolling off above it: {high}");
+
+    // Tone at zero takes the peak away; volume at half takes level away.
+    let tone = p.control_index("Guitar.Tone").unwrap();
+    p.set_control(tone, 0.0);
+    assert!(level(&mut p, 4_000.0) < 0.5 * peak);
+    p.set_control(tone, 1.0);
+    p.set_control(p.control_index("Guitar.Volume").unwrap(), 0.5);
+    assert!(level(&mut p, 200.0) < 0.5 * low);
+
+    // A source cannot be attached twice.
+    assert!(matches!(
+        circuit.with_source(Source::Guitar(guitar)),
+        Err(Error::Unsupported(_))
+    ));
 }
 
 const FUZZ: &str = "one transistor fuzz\n\
