@@ -7,7 +7,7 @@ INPUT     ?= ../robine-nam/assets/inputs/Brit - Guitar.wav
 # A checkout of https://github.com/dsharlet/LiveSPICE, for `make convert`.
 LIVESPICE ?= ../LiveSPICE
 
-.PHONY: all build test tools compare survey bench golden convert listen judge fmt clippy clean aidecl-check
+.PHONY: all build test tools peaq compare survey bench golden convert listen judge fmt clippy clean aidecl-check
 
 all: build tools
 
@@ -89,14 +89,26 @@ listen: tools
 	$(RENDER) -c $(CIRCUITS)/orange-rockerverb-50-preamp.cir -o $(LISTEN)/rockerverb-preamp.wav --volts 0.3
 	$(RENDER) -c $(CIRCUITS)/fender-5e3.cir -o $(LISTEN)/fender-5e3.wav --volts 0.3
 
+## GstPEAQ, for the perceptual grade of `spice-lab null --peaq` and `make judge`.
+## Needs GStreamer and pkg-config installed first:
+##   macOS:  brew install gstreamer pkgconf
+##   Debian: apt install libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good
+## Fetched at a pinned commit and built inside tools/peaq; nothing is installed elsewhere.
+PEAQ := tools/peaq/build/peaq
+peaq: $(PEAQ)
+$(PEAQ): tools/peaq/setup.sh
+	tools/peaq/setup.sh
+
 ## Do two circuits behave alike? make judge REF=circuits/a.cir CAND=circuits/b.cir
 ## Criteria on a probe signal (frequency response, dynamics, harmonics, attack,
-## recovery), then a null test on the guitar take: error-to-signal ratio and
-## noise-to-mask ratio (exit code != 0 if the difference rises above the mask).
+## recovery), then a null test on the guitar take: error-to-signal ratio,
+## noise-to-mask ratio and PEAQ grade (exit code != 0 if the difference rises
+## above the mask or the grade falls below MIN_ODG).
 ## For anything else than a circuit, pass target/judge/probe.wav through it and
 ## run `spice-lab judge -r reference.wav -c candidate.wav`.
 VOLTS ?= 0.5
-judge: tools
+MIN_ODG ?= -0.5
+judge: tools peaq
 	mkdir -p target/judge
 	$(SPICE_LAB) probe -o target/judge/probe.wav
 	$(SPICE_LAB) render -c "$(REF)" -i target/judge/probe.wav -o target/judge/reference.wav --volts $(VOLTS)
@@ -104,7 +116,7 @@ judge: tools
 	-$(SPICE_LAB) judge -r target/judge/reference.wav -c target/judge/candidate.wav
 	$(SPICE_LAB) render -c "$(REF)" -i "$(INPUT)" -o target/judge/reference-guitar.wav --volts $(VOLTS)
 	$(SPICE_LAB) render -c "$(CAND)" -i "$(INPUT)" -o target/judge/candidate-guitar.wav --volts $(VOLTS)
-	$(SPICE_LAB) null -r target/judge/reference-guitar.wav -c target/judge/candidate-guitar.wav --inaudible
+	$(SPICE_LAB) null -r target/judge/reference-guitar.wav -c target/judge/candidate-guitar.wav --inaudible --min-odg $(MIN_ODG)
 
 clean:
 	cargo clean

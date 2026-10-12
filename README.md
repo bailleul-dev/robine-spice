@@ -213,24 +213,37 @@ subtracts them, and rates what is left in two established ways.
   the verdict is whether it ever rises above it. Being computed on spectra,
   it ignores a pure phase difference, which the ESR does not.
 
-`--json` prints one line for scripts; `--max-esr-db`, `--max-nmr-db` and
-`--inaudible` turn it into a pass or fail. For scale, on a guitar take
-through the Distortion +:
+* **PEAQ grade** (`--peaq`): the objective difference grade of ITU-R
+  BS.1387, from 0 (imperceptible) to -4 (very annoying), computed by
+  [GstPEAQ](https://github.com/HSU-ANT/gstpeaq) on the aligned signals.
+  `make peaq` fetches and builds it inside `tools/peaq`; it needs GStreamer
+  (`brew install gstreamer pkgconf`). 48 kHz only.
 
-| difference | ESR | NMR | frames above the mask |
-|------------|----:|----:|----------------------:|
-| ideal supply against a real one, Drive at half | -81 dB | -85 dB | none |
-| Drive moved from 0.500 to 0.501 | -68 dB | -62 dB | none |
-| ideal supply against a real one, Drive at full | -55 dB | -50 dB | none |
-| Drive moved from 0.50 to 0.51 | -48 dB | -41 dB | none |
-| Drive moved from 0.50 to 0.55 | -33 dB | -26 dB | none |
-| a Rat instead | -3 dB | +22 dB | all of them |
+`--json` prints one line for scripts; `--max-esr-db`, `--max-nmr-db`,
+`--inaudible` and `--min-odg` turn it into a pass or fail. For scale, on a
+guitar take through the Distortion +:
 
-The NMR here is an implementation of the published description of the
-model (P. Kabal, "An Examination and Interpretation of ITU-R BS.1387"),
-tested for the behaviour a masking model must have, not run against the
-standard's conformance set; and PEAQ's final grade needs more than the NMR.
-Treat it as a consistent yardstick rather than a certified one.
+| difference | ESR | NMR | frames above the mask | PEAQ grade |
+|------------|----:|----:|----------------------:|-----------:|
+| none | | -121 dB | none | +0.20 |
+| ideal supply against a real one, Drive at half | -81 dB | -85 dB | none | +0.12 |
+| Drive moved from 0.500 to 0.501 | -68 dB | -62 dB | none | +0.10 |
+| ideal supply against a real one, Drive at full | -55 dB | -50 dB | none | +0.16 |
+| Drive moved from 0.50 to 0.51 | -48 dB | -41 dB | none | +0.10 |
+| Drive moved from 0.50 to 0.55 | -33 dB | -26 dB | none | +0.01 |
+| Drive moved from 0.50 to 0.60 | -26 dB | -19 dB | 0.1 % | -0.41 |
+| Drive moved from 0.50 to 0.70 | -18 dB | -9 dB | 24 % | -2.04 |
+| Drive moved from 0.50 to 0.85 | -10 dB | +5 dB | 89 % | -3.81 |
+| a Rat instead | -3 dB | +22 dB | all of them | -3.91 |
+
+Two readings of that table. The PEAQ grade says whether a difference is
+heard, but it is flat near zero: it cannot rank two small differences, so it
+is the verdict, and the ESR and NMR are the ruler to iterate with. And the
+NMR computed here, an implementation of the published description of the
+model (P. Kabal, "An Examination and Interpretation of ITU-R BS.1387") that
+has not been run against the standard's conformance set, starts to find
+frames above the mask exactly where the independent PEAQ grade leaves zero.
+GstPEAQ itself is close to the standard without being certified.
 
 `make judge REF=a.cir CAND=b.cir` runs the criteria and the null test for
 two netlists.
