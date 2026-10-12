@@ -62,16 +62,28 @@ golden: tools
 convert: tools
 	tools/convert-livespice.sh "$(LIVESPICE)" $(CIRCUITS)
 
-## WAVs to hear, in target/listen
-RENDER = $(SPICE_LAB) render -i "$(INPUT)"
+## WAVs to hear, in target/listen: one per circuit, each normalised to -1 dBFS.
+## The amplifiers come out raw (no cabinet), and the Phase 90 does not sweep
+## (see circuits/README.md).
+RENDER = $(SPICE_LAB) render -i "$(INPUT)" --normalize
+LISTEN = target/listen
 listen: tools
-	mkdir -p target/listen
-	$(RENDER) -c $(CIRCUITS)/mxr-distortion-plus.cir -o target/listen/distortion-plus.wav --volts 0.5 --set Drive=0.7 --gain-db 9
-	$(RENDER) -c $(CIRCUITS)/big-muff-pi.cir -o target/listen/big-muff.wav --volts 0.3 --set Sustain=0.7 --set Volume=1
-	$(RENDER) -c $(CIRCUITS)/pro-co-rat.cir -o target/listen/rat.wav --volts 0.3
-	$(RENDER) -c $(CIRCUITS)/fuzz-face.cir -o target/listen/fuzz-face.wav --volts 0.3 --gain-db 12
-	$(RENDER) -c $(CIRCUITS)/marshall-jcm800-2203-preamp.cir -o target/listen/jcm800-preamp.wav --volts 0.3 --gain-db -30
-	$(RENDER) -c $(CIRCUITS)/fender-5e3.cir -o target/listen/fender-5e3.wav --volts 0.3 --gain-db -30
+	mkdir -p $(LISTEN)
+	$(RENDER) -c $(CIRCUITS)/mxr-distortion-plus.cir -o $(LISTEN)/distortion-plus.wav --volts 0.5 --set Drive=0.7
+	$(RENDER) -c $(CIRCUITS)/big-muff-pi.cir -o $(LISTEN)/big-muff.wav --volts 0.3 --set Sustain=0.7
+	$(RENDER) -c $(CIRCUITS)/pro-co-rat.cir -o $(LISTEN)/rat.wav --volts 0.3
+	$(RENDER) -c $(CIRCUITS)/fuzz-face.cir -o $(LISTEN)/fuzz-face.wav --volts 0.3
+	$(RENDER) -c $(CIRCUITS)/boss-super-overdrive-sd-1.cir -o $(LISTEN)/sd-1.wav --volts 0.3
+	$(RENDER) -c $(CIRCUITS)/marshall-blues-breaker.cir -o $(LISTEN)/blues-breaker.wav --volts 0.3
+	$(RENDER) -c $(CIRCUITS)/orange-squeezer-compressor.cir -o $(LISTEN)/orange-squeezer.wav --volts 0.3
+	$(RENDER) -c $(CIRCUITS)/mxr-phase-90.cir -o $(LISTEN)/phase-90.wav --volts 0.3
+	$(RENDER) -c $(CIRCUITS)/dunlop-cry-baby-gcb-95.cir -o $(LISTEN)/cry-baby.wav --volts 0.3 --sweep Filter=0.05:0.95:1.2
+	$(RENDER) -c $(CIRCUITS)/59-bassman-preamp-plus-tone-stack.cir -o $(LISTEN)/bassman-preamp.wav --volts 0.3
+	$(RENDER) -c $(CIRCUITS)/marshall-jcm800-2203-preamp.cir -o $(LISTEN)/jcm800-preamp.wav --volts 0.3
+	$(RENDER) -c $(CIRCUITS)/marshall-jcm800-2203-preamp-modded.cir -o $(LISTEN)/jcm800-preamp-modded.wav --volts 0.3
+	$(RENDER) -c $(CIRCUITS)/marshall-jcm2000-dsl-preamp.cir -o $(LISTEN)/jcm2000-preamp.wav --volts 0.3
+	$(RENDER) -c $(CIRCUITS)/orange-rockerverb-50-preamp.cir -o $(LISTEN)/rockerverb-preamp.wav --volts 0.3
+	$(RENDER) -c $(CIRCUITS)/fender-5e3.cir -o $(LISTEN)/fender-5e3.wav --volts 0.3
 
 clean:
 	cargo clean

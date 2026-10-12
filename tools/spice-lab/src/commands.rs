@@ -177,6 +177,49 @@ pub struct RenderArgs {
     /// Gain applied to the circuit's output voltage, in dB.
     #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
     gain_db: f32,
+    /// Scale the result so that it peaks at -1 dBFS (overrides --gain-db).
+    #[arg(long)]
+    normalize: bool,
+    /// Move a control back and forth while rendering: `name=low:high:hertz`
+    /// (a wah rocked at 1.5 Hz is `Wah=0.1:0.9:1.5`). Repeatable.
+    #[arg(long = "sweep")]
+    sweeps: Vec<String>,
+}
+
+/// A control rocked sinusoidally between two positions.
+struct Sweep {
+    control: usize,
+    low: f64,
+    high: f64,
+    hertz: f64,
+}
+
+fn parse_sweep(circuit: &Circuit, text: &str) -> Result<Sweep, String> {
+    let bad = || format!("`{text}`: expected name=low:high:hertz");
+    let (name, range) = text.split_once('=').ok_or_else(bad)?;
+    let values: Vec<f64> = range
+        .split(':')
+        .map(|v| v.parse::<f64>().map_err(|_| bad()))
+        .collect::<Result<_, _>>()?;
+    let [low, high, hertz] = values[..] else {
+        return Err(bad());
+    };
+    if !(0.0..=1.0).contains(&low) || !(0.0..=1.0).contains(&high) || hertz <= 0.0 {
+        return Err(format!(
+            "`{text}`: positions go from 0 to 1 and the rate is positive"
+        ));
+    }
+    let control = circuit
+        .controls()
+        .iter()
+        .position(|c| c.name.eq_ignore_ascii_case(name))
+        .ok_or_else(|| format!("no control `{name}`"))?;
+    Ok(Sweep {
+        control,
+        low,
+        high,
+        hertz,
+    })
 }
 
 pub fn render(args: RenderArgs) -> CmdResult {
@@ -187,22 +230,47 @@ pub fn render(args: RenderArgs) -> CmdResult {
         f64::from(audio.sample_rate),
         &positions(&circuit, &args.sets)?,
     )?;
+    let sweeps: Vec<Sweep> = args
+        .sweeps
+        .iter()
+        .map(|text| parse_sweep(&circuit, text))
+        .collect::<Result<_, _>>()?;
     // Remove the output's resting voltage so the file has no DC offset.
     let rest = processor.process_sample(0.0);
     processor.reset();
-    let gain = 10f32.powf(args.gain_db / 20.0);
+    let rate = f64::from(audio.sample_rate);
     let started = Instant::now();
-    let out: Vec<f32> = audio
-        .samples
-        .iter()
-        .map(|&x| (processor.process_sample(x * args.volts) - rest) * gain)
-        .collect();
+    let mut out = Vec::with_capacity(audio.samples.len());
+    // Controls move in steps of 16 samples, as a host would do per block.
+    for (block, samples) in audio.samples.chunks(16).enumerate() {
+        let t = (block * 16) as f64 / rate;
+        for sweep in &sweeps {
+            let phase = (std::f64::consts::TAU * sweep.hertz * t).sin();
+            let middle = 0.5 * (sweep.low + sweep.high);
+            let depth = 0.5 * (sweep.high - sweep.low);
+            processor.set_control(sweep.control, middle + depth * phase);
+        }
+        out.extend(
+            samples
+                .iter()
+                .map(|&x| processor.process_sample(x * args.volts) - rest),
+        );
+    }
     let elapsed = started.elapsed().as_secs_f64();
+    let volts = out.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+    let gain = if args.normalize {
+        10f32.powf(-1.0 / 20.0) / volts.max(1e-9)
+    } else {
+        10f32.powf(args.gain_db / 20.0)
+    };
+    for v in &mut out {
+        *v *= gain;
+    }
     wav::write_mono_f32(&args.output, &out, audio.sample_rate)?;
     let stats = processor.solver_stats();
-    let peak = out.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+    let peak = volts;
     eprintln!(
-        "{}: {:.2} s at {} Hz, peak {:.3}, {:.1}x real time, {:.2} iterations/sample, {} unconverged",
+        "{}: {:.2} s at {} Hz, {:.3} V peak out of the circuit, {:.1}x real time, {:.2} iterations/sample, {} unconverged",
         args.output.display(),
         out.len() as f64 / f64::from(audio.sample_rate),
         audio.sample_rate,
