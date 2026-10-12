@@ -6,6 +6,7 @@
 //! swaps it in between two blocks.
 
 mod board;
+mod document;
 mod gui;
 mod shared;
 
@@ -120,7 +121,7 @@ impl Default for RobineSpice {
             if let Ok(xml) = std::fs::read_to_string(&path) {
                 // The controls start where the schematic has them.
                 let positions = robine_spice_schematic::Schematic::parse(&xml)
-                    .map(|s| gui::stored_positions(&s))
+                    .map(|s| document::stored_positions(&s))
                     .unwrap_or_default();
                 params = EditorParams::with_positions(&positions);
                 *params.schematic.lock().unwrap() = xml;

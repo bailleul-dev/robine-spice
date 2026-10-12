@@ -539,3 +539,96 @@ impl<Message> canvas::Program<Message> for Scope<'_> {
         vec![frame.into_geometry()]
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn board<'a>(schematic: &'a Schematic, tool: &'a Tool, pan: Vector, zoom: f32) -> Board<'a> {
+        Board {
+            schematic,
+            selected: None,
+            tool,
+            pan,
+            zoom,
+            turn: 0,
+        }
+    }
+
+    fn sample() -> Schematic {
+        let mut schematic = Schematic::default();
+        let resistor = Symbol::new("Resistor", (100, 100), &schematic).unwrap();
+        schematic.elements.push(Element::Symbol(resistor));
+        schematic
+            .elements
+            .push(Element::Wire((100, 120), (200, 120)));
+        schematic
+    }
+
+    #[test]
+    fn the_view_maps_there_and_back() {
+        let schematic = Schematic::default();
+        let b = board(&schematic, &Tool::Select, Vector::new(35.0, -20.0), 1.7);
+        for world in [(0.0, 0.0), (123.0, -45.0), (-300.0, 800.0)] {
+            let back = b.to_world(b.to_screen(world));
+            assert!((back.0 - world.0).abs() < 1e-3 && (back.1 - world.1).abs() < 1e-3);
+        }
+        // Clicks land on the grid whatever the zoom.
+        assert_eq!(b.grid(b.to_screen((103.0, 96.0))), (100, 100));
+        assert_eq!(b.grid(b.to_screen((-14.0, 5.1))), (-10, 10));
+    }
+
+    #[test]
+    fn clicks_pick_what_is_under_them() {
+        let schematic = sample();
+        for zoom in [0.5, 1.0, 3.0] {
+            let b = board(&schematic, &Tool::Select, Vector::new(40.0, 10.0), zoom);
+            let at = |x: f32, y: f32| b.hit(b.to_screen((x, y)));
+            // On the resistor's body, on its terminal, on the wire, nowhere.
+            assert_eq!(at(100.0, 100.0), Some(0), "zoom {zoom}");
+            assert_eq!(at(100.0, 82.0), Some(0), "zoom {zoom}");
+            assert_eq!(at(160.0, 121.0), Some(1), "zoom {zoom}");
+            assert_eq!(at(160.0, 150.0), None, "zoom {zoom}");
+            assert_eq!(at(300.0, 100.0), None, "zoom {zoom}");
+        }
+    }
+
+    #[test]
+    fn terminals_know_whether_a_wire_reaches_them() {
+        let schematic = sample();
+        // The resistor's lower terminal is on the wire, the upper one is not.
+        assert!(wired(&schematic, (100, 120)));
+        assert!(wired(&schematic, (150, 120)));
+        assert!(!wired(&schematic, (100, 80)));
+        assert!(!wired(&schematic, (210, 120)));
+    }
+
+    #[test]
+    fn symbols_are_drawn_where_their_terminals_are() {
+        // Whatever the turn and the flip, the floating-point mapping used for
+        // drawing agrees with the integer one used for connecting.
+        let schematic = Schematic::default();
+        for kind in [
+            "Resistor",
+            "Potentiometer",
+            "BipolarJunctionTransistor",
+            "Pentode",
+        ] {
+            for rotation in -3..=3 {
+                for flip in [false, true] {
+                    let mut symbol = Symbol::new(kind, (30, -70), &schematic).unwrap();
+                    (symbol.rotation, symbol.flip) = (rotation, flip);
+                    for local in [(0, 20), (-10, -20), (20, 5)] {
+                        let exact = symbol.global(local);
+                        let drawn = place(&symbol, (local.0 as f32, local.1 as f32));
+                        assert_eq!(
+                            (drawn.0 as i32, drawn.1 as i32),
+                            exact,
+                            "{kind} {rotation} {flip}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

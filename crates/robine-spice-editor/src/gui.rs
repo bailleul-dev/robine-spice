@@ -1,6 +1,7 @@
 //! The editor window: toolbar, palette, board, properties, controls, scope.
 
-use crate::board::{elbow, Board, BoardMessage, Scope, Tool};
+use crate::board::{Board, BoardMessage, Scope, Tool};
+use crate::document::Document;
 use crate::shared::{Report, Shared, CONTROLS};
 use crate::{EditorParams, RobineSpice, Task};
 use nice_plug::editor::dpi::LogicalSize;
@@ -16,7 +17,7 @@ use nice_plug_iced::{
     },
     IcedEditor, IcedEditorState, IcedNiceContext, IcedNiceSettings, PersistentState,
 };
-use robine_spice_schematic::{catalog::PALETTE, Element as Drawn, Schematic, Symbol};
+use robine_spice_schematic::{catalog::PALETTE, Element as Drawn, Schematic};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
@@ -24,8 +25,6 @@ pub const INITIAL_SIZE: LogicalSize<f32> = LogicalSize::new(1180.0, 760.0);
 const MINIMUM_SIZE: LogicalSize<f32> = LogicalSize::new(820.0, 520.0);
 /// Output samples shown by the oscilloscope.
 const SCOPE_SPAN: usize = 1024;
-/// Steps of history kept for undo.
-const HISTORY: usize = 100;
 
 /// What outlives the window: the editor can be closed and opened again.
 pub struct EditorState {
@@ -60,14 +59,11 @@ pub struct Gui {
     state: PersistentState<EditorState>,
     ctx: IcedNiceContext,
 
-    schematic: Schematic,
-    selected: Option<usize>,
+    doc: Document,
     tool: Tool,
     pan: Vector,
     zoom: f32,
     turn: i32,
-    undo: Vec<Schematic>,
-    redo: Vec<Schematic>,
 
     path: String,
     /// What the last file operation said.
@@ -113,21 +109,6 @@ fn db(gain: f32) -> String {
     }
 }
 
-/// Positions of a schematic's controls as it stores them (`Wipe`), in the
-/// order the circuit numbers them.
-pub fn stored_positions(schematic: &Schematic) -> Vec<f32> {
-    schematic
-        .symbols()
-        .filter(|s| matches!(s.kind.as_str(), "Potentiometer" | "VariableResistor"))
-        .map(|s| {
-            s.attrs
-                .get("Wipe")
-                .and_then(|w| w.parse().ok())
-                .unwrap_or(0.5)
-        })
-        .collect()
-}
-
 impl Gui {
     fn new(state: PersistentState<EditorState>, ctx: IcedNiceContext) -> Self {
         let lock = |m: &std::sync::Mutex<String>| m.lock().map(|s| s.clone()).unwrap_or_default();
@@ -152,14 +133,11 @@ impl Gui {
         let mut gui = Self {
             state,
             ctx,
-            schematic,
-            selected: None,
+            doc: Document::new(schematic),
             tool: Tool::Select,
             pan: Vector::new(0.0, 0.0),
             zoom: 1.0,
             turn: 0,
-            undo: Vec::new(),
-            redo: Vec::new(),
             path,
             notice,
             report,
@@ -186,6 +164,7 @@ impl Gui {
     /// Centre the view on what is drawn.
     fn frame(&mut self) {
         let points: Vec<(i32, i32)> = self
+            .doc
             .schematic
             .elements
             .iter()
@@ -224,7 +203,9 @@ impl Gui {
     /// Set the host's parameters to the schematic's own control positions.
     fn recall_positions(&mut self) {
         let setter = self.ctx.nice_context.param_setter();
-        for (index, value) in stored_positions(&self.schematic)
+        for (index, value) in self
+            .doc
+            .stored_positions()
             .into_iter()
             .enumerate()
             .take(CONTROLS)
@@ -239,10 +220,10 @@ impl Gui {
     /// Publish the schematic: it is what the host saves and what gets built.
     fn publish(&mut self, rebuild: bool) {
         if let Ok(mut xml) = self.state.params.schematic.lock() {
-            *xml = if self.schematic.elements.is_empty() {
+            *xml = if self.doc.schematic.elements.is_empty() {
                 String::new()
             } else {
-                self.schematic.to_xml()
+                self.doc.schematic.to_xml()
             };
         }
         if rebuild {
@@ -250,35 +231,23 @@ impl Gui {
         }
     }
 
-    /// Change the schematic, remembering what it was.
-    fn edit(&mut self, change: impl FnOnce(&mut Schematic)) {
-        self.undo.push(self.schematic.clone());
-        if self.undo.len() > HISTORY {
-            self.undo.remove(0);
+    /// Apply an edit and, if it changed anything, build the result.
+    fn edit(&mut self, change: impl FnOnce(&mut Document) -> bool) {
+        let controls = self.doc.stored_positions().len();
+        if change(&mut self.doc) {
+            // A control added or removed renumbers the others.
+            if self.doc.stored_positions().len() != controls {
+                self.recall_positions();
+            }
+            self.publish(true);
         }
-        self.redo.clear();
-        let controls = stored_positions(&self.schematic).len();
-        change(&mut self.schematic);
-        // A control added or removed renumbers the others.
-        if stored_positions(&self.schematic).len() != controls {
-            self.recall_positions();
-        }
-        self.publish(true);
     }
 
-    /// Replace the whole schematic (open, new, undo, redo).
-    fn replace(&mut self, schematic: Schematic) {
-        self.schematic = schematic;
-        self.selected = None;
+    /// The whole schematic changed (open, new, undo, redo): the controls
+    /// go where it has them.
+    fn replaced(&mut self) {
         self.recall_positions();
         self.publish(true);
-    }
-
-    fn selected_symbol(&self) -> Option<&Symbol> {
-        match self.schematic.elements.get(self.selected?)? {
-            Drawn::Symbol(symbol) => Some(symbol),
-            Drawn::Wire(..) => None,
-        }
     }
 
     fn update(&mut self, message: Message) {
@@ -304,9 +273,8 @@ impl Gui {
                     .and_then(|xml| Schematic::parse(&xml));
                 match read {
                     Ok(schematic) => {
-                        self.undo.push(self.schematic.clone());
-                        self.redo.clear();
-                        self.replace(schematic);
+                        self.doc.replace(schematic);
+                        self.replaced();
                         self.frame();
                         self.remember_path();
                         self.notice = format!("opened {}", self.path.trim());
@@ -314,7 +282,7 @@ impl Gui {
                     Err(e) => self.notice = format!("cannot open: {e}"),
                 }
             }
-            Message::Save => match std::fs::write(self.path.trim(), self.schematic.to_xml()) {
+            Message::Save => match std::fs::write(self.path.trim(), self.doc.schematic.to_xml()) {
                 Ok(()) => {
                     self.remember_path();
                     self.notice = format!("saved {}", self.path.trim());
@@ -322,9 +290,8 @@ impl Gui {
                 Err(e) => self.notice = format!("cannot save: {e}"),
             },
             Message::New => {
-                self.undo.push(self.schematic.clone());
-                self.redo.clear();
-                self.replace(Schematic::default());
+                self.doc.replace(Schematic::default());
+                self.replaced();
                 self.frame();
                 self.notice = "new schematic".to_string();
             }
@@ -333,84 +300,40 @@ impl Gui {
                 self.turn = 0;
             }
             Message::Undo | Message::Board(BoardMessage::Undo) => {
-                if let Some(previous) = self.undo.pop() {
-                    self.redo.push(self.schematic.clone());
-                    self.replace(previous);
+                if self.doc.undo() {
+                    self.replaced();
                 }
             }
             Message::Redo | Message::Board(BoardMessage::Redo) => {
-                if let Some(next) = self.redo.pop() {
-                    self.undo.push(self.schematic.clone());
-                    self.replace(next);
+                if self.doc.redo() {
+                    self.replaced();
                 }
             }
             Message::Rotate | Message::Board(BoardMessage::Rotate) => {
                 if matches!(self.tool, Tool::Place(_)) {
                     self.turn -= 1;
-                } else if let Some(index) = self.selected {
-                    self.edit(|s| {
-                        if let Some(Drawn::Symbol(symbol)) = s.elements.get_mut(index) {
-                            symbol.rotation -= 1;
-                        }
-                    });
+                } else {
+                    self.edit(Document::rotate);
                 }
             }
-            Message::Flip | Message::Board(BoardMessage::Flip) => {
-                if let Some(index) = self.selected {
-                    self.edit(|s| {
-                        if let Some(Drawn::Symbol(symbol)) = s.elements.get_mut(index) {
-                            symbol.flip = !symbol.flip;
-                        }
-                    });
-                }
-            }
-            Message::Delete | Message::Board(BoardMessage::Delete) => {
-                if let Some(index) = self.selected.take() {
-                    self.edit(|s| {
-                        if index < s.elements.len() {
-                            s.elements.remove(index);
-                        }
-                    });
-                }
-            }
+            Message::Flip | Message::Board(BoardMessage::Flip) => self.edit(Document::flip),
+            Message::Delete | Message::Board(BoardMessage::Delete) => self.edit(Document::delete),
             Message::Board(BoardMessage::Cancel) => {
                 self.tool = Tool::Select;
-                self.selected = None;
+                self.doc.selected = None;
             }
-            Message::Board(BoardMessage::Select(index)) => self.selected = index,
+            Message::Board(BoardMessage::Select(index)) => self.doc.selected = index,
             Message::Board(BoardMessage::MoveBy { index, by }) => {
-                self.edit(|s| match s.elements.get_mut(index) {
-                    Some(Drawn::Symbol(symbol)) => {
-                        symbol.position = (symbol.position.0 + by.0, symbol.position.1 + by.1);
-                    }
-                    Some(Drawn::Wire(a, b)) => {
-                        *a = (a.0 + by.0, a.1 + by.1);
-                        *b = (b.0 + by.0, b.1 + by.1);
-                    }
-                    None => {}
-                })
+                self.edit(|d| d.move_by(index, by))
             }
-            Message::Board(BoardMessage::Wire(from, to)) => self.edit(|s| {
-                let corner = elbow(from, to);
-                for (a, b) in [(from, corner), (corner, to)] {
-                    if a != b {
-                        s.elements.push(Drawn::Wire(a, b));
-                    }
-                }
-            }),
+            Message::Board(BoardMessage::Wire(from, to)) => self.edit(|d| d.wire(from, to)),
             Message::Board(BoardMessage::Place(at)) => {
                 if let Tool::Place(kind) = self.tool.clone() {
                     let turn = self.turn;
-                    self.edit(|s| {
-                        if let Some(mut symbol) = Symbol::new(&kind, at, s) {
-                            symbol.rotation = turn;
-                            s.elements.push(Drawn::Symbol(symbol));
-                        }
-                    });
-                    self.selected = Some(self.schematic.elements.len() - 1);
+                    self.edit(|d| d.place(&kind, at, turn));
                 }
             }
-            Message::Board(BoardMessage::Pan(by)) => self.pan = self.pan + by,
+            Message::Board(BoardMessage::Pan(by)) => self.pan += by,
             Message::Board(BoardMessage::Zoom { factor, around }) => {
                 // Keep the point under the cursor where it is.
                 let zoom = (self.zoom * factor).clamp(0.2, 6.0);
@@ -420,15 +343,7 @@ impl Gui {
                 );
                 self.zoom = zoom;
             }
-            Message::Property(key, value) => {
-                if let Some(index) = self.selected {
-                    self.edit(|s| {
-                        if let Some(Drawn::Symbol(symbol)) = s.elements.get_mut(index) {
-                            symbol.attrs.set(&key, value);
-                        }
-                    });
-                }
-            }
+            Message::Property(key, value) => self.edit(|d| d.set_property(&key, value)),
             Message::Control(index, value) => {
                 let setter = self.ctx.nice_context.param_setter();
                 let param = &self.state.params.controls[index].value;
@@ -437,16 +352,8 @@ impl Gui {
                 setter.end_set_parameter(param);
                 // Keep the schematic's own record of the position. The
                 // audio thread follows the parameter: nothing to rebuild.
-                let name = self.report.controls.get(index).map(|c| c.name.clone());
-                let wipe = format!("{}", (value * 1000.0).round() / 1000.0);
-                for element in &mut self.schematic.elements {
-                    if let Drawn::Symbol(symbol) = element {
-                        if Some(symbol.name()) == name.as_deref()
-                            && symbol.attrs.contains_key("Wipe")
-                        {
-                            symbol.attrs.set("Wipe", wipe.clone());
-                        }
-                    }
+                if let Some(control) = self.report.controls.get(index) {
+                    self.doc.set_wipe(&control.name.clone(), value);
                 }
                 self.publish(false);
             }
@@ -472,7 +379,7 @@ impl Gui {
     fn status(&self) -> String {
         let circuit = match &self.report.error {
             Some(error) => format!("not running: {error}"),
-            None if self.schematic.elements.is_empty() => {
+            None if self.doc.schematic.elements.is_empty() => {
                 "empty schematic: the signal passes through".to_string()
             }
             None => format!(
@@ -519,15 +426,15 @@ impl Gui {
             tool("Select", Tool::Select),
             tool("Wire", Tool::Wire),
             text("   "),
-            act("Undo", Message::Undo, !self.undo.is_empty()),
-            act("Redo", Message::Redo, !self.redo.is_empty()),
+            act("Undo", Message::Undo, self.doc.can_undo()),
+            act("Redo", Message::Redo, self.doc.can_redo()),
             act(
                 "Rotate",
                 Message::Rotate,
-                self.selected.is_some() || matches!(self.tool, Tool::Place(_))
+                self.doc.selected.is_some() || matches!(self.tool, Tool::Place(_))
             ),
-            act("Flip", Message::Flip, self.selected_symbol().is_some()),
-            act("Delete", Message::Delete, self.selected.is_some()),
+            act("Flip", Message::Flip, self.doc.selected_symbol().is_some()),
+            act("Delete", Message::Delete, self.doc.selected.is_some()),
         ]
         .spacing(6)
         .align_y(iced::Center);
@@ -551,8 +458,8 @@ impl Gui {
 
         let board = Element::from(
             canvas(Board {
-                schematic: &self.schematic,
-                selected: self.selected,
+                schematic: &self.doc.schematic,
+                selected: self.doc.selected,
                 tool: &self.tool,
                 pan: self.pan,
                 zoom: self.zoom,
@@ -565,7 +472,7 @@ impl Gui {
 
         let mut side = Column::new().spacing(6);
         side = side.push(text("Properties").size(13));
-        match self.selected_symbol() {
+        match self.doc.selected_symbol() {
             Some(symbol) => {
                 side = side.push(text(symbol.kind.clone()).size(12));
                 for (key, value) in symbol.attrs.iter().filter(|(key, _)| *key != "Description") {

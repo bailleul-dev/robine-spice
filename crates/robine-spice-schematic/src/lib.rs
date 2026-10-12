@@ -680,13 +680,13 @@ impl Schematic {
                         (_, false) => (a.clone(), a, c),
                         (_, true) => (a, c.clone(), c),
                     };
+                    // Always prefixed, so that the control's name (the
+                    // element's without its letter) is the component's,
+                    // whatever it starts with.
                     let _ = writeln!(
                         w,
-                        "{} {high} {wiper} {low} {r:e} taper={taper} pos={wipe}",
-                        // Always prefixed, so that the control's name (the element's
-                        // without its letter) is the component's whatever it
-                        // starts with.
-                        format!("P{}", sanitize(s.name()))
+                        "P{} {high} {wiper} {low} {r:e} taper={taper} pos={wipe}",
+                        sanitize(s.name())
                     );
                 }
                 "IdealOpAmp" => {
@@ -892,7 +892,7 @@ impl Schematic {
         let _ = writeln!(out, "{}", if title.is_empty() { source } else { &title });
         let _ = writeln!(
             out,
-            "* Converted by `spice-lab convert` from the LiveSPICE schematic"
+            "* Converted from the LiveSPICE schematic"
         );
         let _ = writeln!(
             out,

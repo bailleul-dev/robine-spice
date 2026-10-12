@@ -5,7 +5,7 @@
 #   make -C ../robine-wavelab spice-compare | spice-survey | spice-bench |
 #                             spice-golden | spice-convert | spice-listen | judge
 
-.PHONY: all build test fmt clippy clean aidecl-check
+.PHONY: all build test fmt clippy clean aidecl-check editor editor-test plugins validate
 
 all: build
 
@@ -24,6 +24,29 @@ fmt:
 
 clippy:
 	cargo clippy --release --all-targets -- -D warnings
+
+## The schematic editor (crates/robine-spice-editor), which is not part of
+## `make build` and `make test`: it brings a GUI toolkit and a plugin framework.
+## Run it standalone, on the schematic SCHEMATIC if given:
+##   make editor SCHEMATIC="crates/robine-spice-schematic/tests/fixtures/Big Muff Pi.schx"
+editor:
+	ROBINE_SPICE_SCHEMATIC="$(SCHEMATIC)" cargo run --release -p robine-spice-editor
+
+editor-test:
+	cargo clippy --release -p robine-spice-editor --all-targets -- -D warnings
+	cargo test --release -p robine-spice-editor
+
+## CLAP and VST3 bundles in target/bundled (needs `cargo install cargo-nice-plug`)
+plugins:
+	cargo nice-plug bundle robine-spice-editor --release
+
+## Validate the bundles: clap-validator for the CLAP
+## (`cargo install --git https://github.com/free-audio/clap-validator clap-validator`),
+## pluginval for the VST3 (`brew install --cask pluginval`), editor window included.
+PLUGINVAL ?= /Applications/pluginval.app/Contents/MacOS/pluginval
+validate: plugins
+	clap-validator validate target/bundled/robine-spice-editor.clap
+	$(PLUGINVAL) --validate "$(CURDIR)/target/bundled/robine-spice-editor.vst3" --strictness-level 5
 
 clean:
 	cargo clean

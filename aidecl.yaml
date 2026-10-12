@@ -69,6 +69,14 @@ ai_usage:
       description: Netlist parser, circuit reduction, device models (semiconductors and tubes), real-time solver, tests
       ai_involvement: written by the AI agent, directed by the maintainer, verified against ngspice
       tools_used: [Claude Code]
+    - name: crates/robine-spice-schematic, crates/robine-spice-editor
+      description: LiveSPICE schematic model and conversion; schematic editor (standalone, CLAP, VST3)
+      ai_involvement: written by the AI agent, directed by the maintainer
+      tools_used: [Claude Code]
+      notes: >-
+        The editor was checked by automated plugin validators and by tests of
+        its editing logic, and looked at through window captures; nobody has
+        yet drawn a circuit in it by hand.
     - name: circuits
       description: Netlists, most converted from LiveSPICE example schematics (MIT, Dillon Sharlet), four written by hand
       ai_involvement: third-party designs converted by a tool written by the AI agent (in robine-wavelab); the hand-written ones are by the AI agent

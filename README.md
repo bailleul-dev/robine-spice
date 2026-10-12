@@ -177,6 +177,47 @@ of the number of ports, and for tubes by the power laws of their models.
 * **Large circuits.** The solve is dense. The whole 5E3 (12 ports) takes a
   fifth of a core at 48 kHz, before any oversampling.
 
+## Schematic editor
+
+`crates/robine-spice-editor` is a visual editor in the spirit of LiveSPICE:
+draw a circuit, and play through it while drawing. It is one program in
+three forms, a standalone application, a CLAP plugin and a VST3 plugin, built
+with [iced](https://iced.rs) on [nice-plug](https://codeberg.org/RustAudio/nice-plug).
+
+```sh
+make editor SCHEMATIC="crates/robine-spice-schematic/tests/fixtures/Big Muff Pi.schx"
+make plugins        # target/bundled/robine-spice-editor.clap and .vst3
+make validate       # clap-validator and pluginval on the bundles
+```
+
+* **Files** are LiveSPICE's `.schx`, read and written back byte for byte
+  (`crates/robine-spice-schematic`), so schematics go both ways between the
+  two programs.
+* **Drawing**: pick a component in the palette and click to drop it (`R`
+  turns it); `W` draws wires, bent once at most; in `Select` (`S`), click to
+  pick, drag to move, `R` and `F` turn and mirror, `Delete` removes; drag the
+  background or use the right button to move the view, the wheel to zoom;
+  undo and redo with the usual keys. A terminal no wire reaches is red.
+* **Playing**: every edit converts the schematic to a netlist and builds the
+  circuit off the audio thread, which swaps it in between two blocks; a
+  schematic that does not build leaves the last good circuit playing and
+  says why in the status line. The circuit's potentiometers appear as
+  sliders, with input and output levels and an oscilloscope of the output.
+* **In a host**: the schematic is saved with the project. Twelve generic
+  parameters, `Control 1` to `Control 12`, move the circuit's first twelve
+  controls and can be automated; which control each one moves depends on the
+  circuit, since a host wants a fixed list.
+
+Checked: clap-validator passes the CLAP (34 tests, none failed, with circuits
+up to the Fender 5E3 loaded) and pluginval passes the VST3 at strictness 5,
+including opening the editor while audio runs. The editing operations and
+the mouse hit-testing are covered by tests. Not checked: a session in an
+actual DAW, and the drawing gestures by hand.
+
+Known gaps: no file dialog (the path is typed), one element selected at a
+time, labels that overlap in dense schematics, no oversampling, and the
+components the engine does not have (see Limits) are not in the palette.
+
 ## Tools
 
 The schematic converter, the comparison with ngspice, the benchmarks and the
@@ -200,8 +241,10 @@ needs the tools, ngspice included, to build or to pass its tests.
 ## Repository layout
 
 ```
-crates/robine-spice/    the library (root Cargo workspace)
-  tests/fixtures/       test signals and ngspice output for the reference circuits
+crates/robine-spice/            the engine (no dependencies)
+  tests/fixtures/               test signals and ngspice output for the reference circuits
+crates/robine-spice-schematic/  LiveSPICE schematics: model, reading, writing, symbols, netlist
+crates/robine-spice-editor/     the schematic editor: standalone, CLAP, VST3
 circuits/               47 netlists, 43 of them converted from LiveSPICE, with their measurements (circuits/README.md)
 ```
 
