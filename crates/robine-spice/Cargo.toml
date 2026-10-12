@@ -1,0 +1,16 @@
+[package]
+name = "robine-spice"
+version = "0.1.0"
+description = "Allocation-free, audio-driver-agnostic real-time simulation of analog circuits described by a SPICE netlist"
+keywords = ["audio", "dsp", "spice", "circuit", "guitar"]
+categories = ["multimedia::audio", "simulation"]
+readme = "../../README.md"
+rust-version = "1.88"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+
+[dev-dependencies]

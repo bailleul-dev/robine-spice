@@ -1,0 +1,36 @@
+MXR Distortion +
+* Converted by `spice-lab convert` from the LiveSPICE schematic
+* "MXR Distortion +.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+V1 in 0 DC 0
+C1 in 0 1e-9
+R1 n1 in 1e4
+R2 n2 n3 1e6
+C2 n3 n1 1e-8
+R3 n4 n5 1e6
+R4 n6 n7 4.7e3
+PDrive n4 n7 n7 1e6 taper=antilog pos=0.5
+C3 n6 0 4.7e-8
+C4 n8 n5 1e-6
+R5 n9 n8 1e4
+C5 0 n9 1e-9
+PLevel n9 out 0 1e4 taper=lin pos=1
+V2 n2 0 DC 4.5e0
+X1 n3 n4 n5 n10 0 opamp_ua741
+V3 n10 0 DC 9e0
+D1 0 n9 d_1n34a
+D2 n9 0 d_1n34a
+.subckt opamp_ua741 inp inn out vcc vee
+Rin inp inn 2e6
+Ggain 0 stage inp inn 2e2
+Rstage stage 0 1e3
+Cstage stage 0 3.1830988618379074e-5
+Vhigh vcc top DC 2
+Dhigh stage top opamp_clamp
+Vlow bottom vee DC 2
+Dlow bottom stage opamp_clamp
+Gout 0 out stage out 1.3333333333333334e-2
+.ends
+.model d_1n34a D(IS=2e-7 N=1.3e0)
+.model opamp_clamp D(IS=8e-16 N=1)
+.input V1
+.output out

@@ -1,0 +1,11 @@
+# Measurement tooling for robine-spice. This is a standalone workspace: the
+# only link to the library is the path dependency in spice-lab/Cargo.toml.
+[workspace]
+resolver = "2"
+members = ["spice-lab"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = 1

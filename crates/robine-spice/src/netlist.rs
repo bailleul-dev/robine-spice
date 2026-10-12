@@ -1,0 +1,969 @@
+//! SPICE netlist reader: text in, a flat list of primitive elements out.
+//!
+//! Subcircuits are expanded here, so the rest of the crate only ever sees
+//! primitives connected to numbered nodes (node 0 is ground).
+
+use crate::error::Error;
+use std::collections::HashMap;
+
+pub(crate) const GROUND: usize = 0;
+
+/// How a potentiometer's wiper position maps to the resistance split.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Taper {
+    /// Resistance proportional to the position ("B" pots).
+    Linear,
+    /// Slow start, fast finish ("A" / audio pots).
+    Log,
+    /// Fast start, slow finish ("C" pots).
+    AntiLog,
+}
+
+impl Taper {
+    /// Fraction of the total resistance between the low end and the wiper
+    /// for a position in `0..=1`.
+    ///
+    /// The position is kept away from the end stops (0.001 and 0.999) so
+    /// that neither half of the track ever becomes a dead short. The curves
+    /// are the ones LiveSPICE uses.
+    pub fn fraction(self, position: f64) -> f64 {
+        let x = position.clamp(1e-3, 1.0 - 1e-3);
+        let e2 = 2.0f64.exp();
+        match self {
+            Taper::Linear => x,
+            Taper::Log => (e2.powf(x) - 1.0) / (e2 - 1.0),
+            Taper::AntiLog => 1.0 - (e2.powf(1.0 - x) - 1.0) / (e2 - 1.0),
+        }
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Taper::Linear => "lin",
+            Taper::Log => "log",
+            Taper::AntiLog => "antilog",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Kind {
+    /// Nodes `[a, b]`.
+    Resistor { r: f64 },
+    /// Nodes `[a, b]`.
+    Capacitor { c: f64 },
+    /// Nodes `[a, b]`.
+    Inductor { l: f64 },
+    /// Nodes `[plus, minus]`.
+    VSource { dc: f64 },
+    /// Nodes `[plus, minus]`; the current flows from plus to minus through
+    /// the source.
+    ISource { dc: f64 },
+    /// Nodes `[plus, minus, control plus, control minus]`.
+    Vccs { g: f64 },
+    /// Nodes `[plus, minus, control plus, control minus]`.
+    Vcvs { gain: f64 },
+    /// Nodes `[anode, cathode]`.
+    Diode { is: f64, n: f64 },
+    /// Nodes `[collector, base, emitter]`.
+    Bjt {
+        pnp: bool,
+        is: f64,
+        bf: f64,
+        br: f64,
+    },
+    /// Nodes `[high, wiper, low]`.
+    Pot { r: f64, taper: Taper, pos: f64 },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Element {
+    pub name: String,
+    pub nodes: Vec<usize>,
+    pub kind: Kind,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct Netlist {
+    pub title: String,
+    /// Node names; index 0 is ground.
+    pub nodes: Vec<String>,
+    pub elements: Vec<Element>,
+    /// Index in `elements` of the voltage source driven by the audio input.
+    pub input: usize,
+    /// The output is the voltage of the first node relative to the second.
+    pub output: (usize, usize),
+    pub warnings: Vec<String>,
+}
+
+/// Resistances of the two halves of a potentiometer track, `(low to wiper,
+/// high to wiper)`.
+pub(crate) fn pot_halves(r: f64, taper: Taper, pos: f64) -> (f64, f64) {
+    let f = taper.fraction(pos);
+    (r * f, r * (1.0 - f))
+}
+
+/// Parse a SPICE number: a float followed by an optional scale suffix and
+/// optional unit letters (`4.7k`, `100n`, `1Meg`, `10uF`, `1e-12`).
+pub(crate) fn parse_value(token: &str) -> Option<f64> {
+    let t = token.trim();
+    let bytes = t.as_bytes();
+    let mut end = 0;
+    let mut seen_digit = false;
+    while end < bytes.len() {
+        let c = bytes[end];
+        let ok = match c {
+            b'0'..=b'9' => {
+                seen_digit = true;
+                true
+            }
+            b'.' => true,
+            b'+' | b'-' => end == 0 || matches!(bytes[end - 1], b'e' | b'E'),
+            // An exponent only if digits (or a sign then digits) follow.
+            b'e' | b'E' => {
+                seen_digit
+                    && match bytes.get(end + 1) {
+                        Some(b'0'..=b'9') => true,
+                        Some(b'+' | b'-') => matches!(bytes.get(end + 2), Some(b'0'..=b'9')),
+                        _ => false,
+                    }
+            }
+            _ => false,
+        };
+        if !ok {
+            break;
+        }
+        end += 1;
+    }
+    if !seen_digit {
+        return None;
+    }
+    let digits = &t[..end];
+    let suffix = t[end..].to_ascii_lowercase();
+    // "µ" and "μ" are both in the wild.
+    let suffix = suffix.replace(['µ', 'μ'], "u");
+    let exponent = if suffix.starts_with("meg") {
+        Some(6)
+    } else if suffix.starts_with("mil") {
+        None
+    } else {
+        match suffix.chars().next() {
+            None => Some(0),
+            Some('t') => Some(12),
+            Some('g') => Some(9),
+            Some('k') => Some(3),
+            Some('m') => Some(-3),
+            Some('u') => Some(-6),
+            Some('n') => Some(-9),
+            Some('p') => Some(-12),
+            Some('f') => Some(-15),
+            // Bare unit letters ("10V", "5A", "1Ohm").
+            Some(c) if c.is_ascii_alphabetic() => Some(0),
+            Some(_) => return None,
+        }
+    };
+    // Let the decimal parser apply the scale, so that `200n` is exactly the
+    // float nearest to 200e-9 rather than a product rounded twice.
+    let v: f64 = match exponent {
+        Some(e) if !digits.contains(['e', 'E']) => format!("{digits}e{e}").parse().ok()?,
+        Some(e) => digits.parse::<f64>().ok()? * 10f64.powi(e),
+        None => digits.parse::<f64>().ok()? * 25.4e-6,
+    };
+    v.is_finite().then_some(v)
+}
+
+#[derive(Clone)]
+struct Line {
+    no: usize,
+    tokens: Vec<String>,
+}
+
+fn err<T>(line: usize, message: impl Into<String>) -> Result<T, Error> {
+    Err(Error::Parse {
+        line,
+        message: message.into(),
+    })
+}
+
+/// Join continuation lines, drop comments and split into tokens. The first
+/// line of a SPICE deck is its title, whatever it contains.
+fn logical_lines(text: &str) -> (String, Vec<Line>) {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let mut lines: Vec<Line> = Vec::new();
+    let mut raw = text.lines().enumerate();
+    let title = raw
+        .next()
+        .map(|(_, l)| l.trim().trim_start_matches('*').trim().to_string())
+        .unwrap_or_default();
+    for (i, line) in raw {
+        let line = line.split(';').next().unwrap_or("").trim();
+        if line.is_empty() || line.starts_with('*') {
+            continue;
+        }
+        let spaced: String = line
+            .chars()
+            .flat_map(|c| match c {
+                '(' | ')' | ',' => vec![' '],
+                '=' => vec![' ', '=', ' '],
+                c => vec![c],
+            })
+            .collect();
+        let mut tokens: Vec<String> = spaced.split_whitespace().map(str::to_string).collect();
+        if let Some(rest) = line.strip_prefix('+') {
+            if let Some(prev) = lines.last_mut() {
+                if tokens.first().map(String::as_str) == Some("+") {
+                    tokens.remove(0);
+                } else if !rest.is_empty() {
+                    tokens[0] = tokens[0][1..].to_string();
+                }
+                prev.tokens.extend(tokens);
+                continue;
+            }
+        }
+        lines.push(Line { no: i + 1, tokens });
+    }
+    (title, lines)
+}
+
+#[derive(Clone, Copy)]
+enum Model {
+    Diode {
+        is: f64,
+        n: f64,
+    },
+    Bjt {
+        pnp: bool,
+        is: f64,
+        bf: f64,
+        br: f64,
+    },
+}
+
+struct Subckt {
+    ports: Vec<String>,
+    body: Vec<Line>,
+}
+
+/// `key = value` pairs starting at `tokens[from]`.
+fn params(line: &Line, from: usize) -> Result<Vec<(String, String)>, Error> {
+    let t = &line.tokens[from.min(line.tokens.len())..];
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < t.len() {
+        if i + 2 < t.len() && t[i + 1] == "=" {
+            out.push((t[i].to_ascii_lowercase(), t[i + 2].clone()));
+            i += 3;
+        } else {
+            return err(line.no, format!("expected `name=value`, found `{}`", t[i]));
+        }
+    }
+    Ok(out)
+}
+
+fn number(line: &Line, token: &str) -> Result<f64, Error> {
+    match parse_value(token) {
+        Some(v) => Ok(v),
+        None if token.starts_with('{') => err(
+            line.no,
+            format!("parameter expressions such as `{token}` are not supported"),
+        ),
+        None => err(line.no, format!("`{token}` is not a number")),
+    }
+}
+
+fn parse_model(line: &Line, warnings: &mut Vec<String>) -> Result<(String, Model), Error> {
+    let t = &line.tokens;
+    if t.len() < 3 {
+        return err(line.no, ".model needs a name and a type");
+    }
+    let name = t[1].to_ascii_lowercase();
+    let kind = t[2].to_ascii_lowercase();
+    let mut model = match kind.as_str() {
+        "d" => Model::Diode { is: 1e-14, n: 1.0 },
+        "npn" | "pnp" => Model::Bjt {
+            pnp: kind == "pnp",
+            is: 1e-16,
+            bf: 100.0,
+            br: 1.0,
+        },
+        other => {
+            return err(
+                line.no,
+                format!("model type `{other}` is not supported (D, NPN and PNP are)"),
+            )
+        }
+    };
+    let mut ignored = Vec::new();
+    for (key, value) in params(line, 3)? {
+        let v = number(line, &value)?;
+        let known = match (&mut model, key.as_str()) {
+            (Model::Diode { is, .. }, "is") | (Model::Bjt { is, .. }, "is") => {
+                *is = v;
+                true
+            }
+            (Model::Diode { n, .. }, "n") => {
+                *n = v;
+                true
+            }
+            (Model::Bjt { bf, .. }, "bf") => {
+                *bf = v;
+                true
+            }
+            (Model::Bjt { br, .. }, "br") => {
+                *br = v;
+                true
+            }
+            _ => false,
+        };
+        if !known {
+            ignored.push(key);
+        }
+    }
+    let positive = match model {
+        Model::Diode { is, n } => is > 0.0 && n > 0.0,
+        Model::Bjt { is, bf, br, .. } => is > 0.0 && bf > 0.0 && br > 0.0,
+    };
+    if !positive {
+        return err(
+            line.no,
+            format!("model `{name}` has a non-positive parameter"),
+        );
+    }
+    if !ignored.is_empty() {
+        warnings.push(format!(
+            "line {}: model `{name}`: parameter(s) {} ignored; only IS, N (diode) and IS, BF, BR (BJT) are simulated",
+            line.no,
+            ignored.join(", ")
+        ));
+    }
+    Ok((name, model))
+}
+
+struct Builder {
+    nodes: Vec<String>,
+    node_index: HashMap<String, usize>,
+    elements: Vec<Element>,
+    names: HashMap<String, usize>,
+    warnings: Vec<String>,
+    models: HashMap<String, Model>,
+    subckts: HashMap<String, Subckt>,
+    input: Option<(usize, String)>,
+    output: Option<(usize, String, Option<String>)>,
+}
+
+/// Where a line is being expanded: the instance path (`""` at top level)
+/// and what the enclosing subcircuit's port names are bound to.
+struct Scope<'a> {
+    path: &'a str,
+    ports: &'a HashMap<String, usize>,
+    depth: usize,
+}
+
+impl Builder {
+    fn node(&mut self, name: &str, scope: &Scope) -> usize {
+        let lower = name.to_ascii_lowercase();
+        if lower == "0" || lower == "gnd" {
+            return GROUND;
+        }
+        if let Some(&ix) = scope.ports.get(&lower) {
+            return ix;
+        }
+        let full = if scope.path.is_empty() {
+            name.to_string()
+        } else {
+            format!("{}.{}", scope.path, name)
+        };
+        let key = full.to_ascii_lowercase();
+        if let Some(&ix) = self.node_index.get(&key) {
+            return ix;
+        }
+        self.nodes.push(full);
+        self.node_index.insert(key, self.nodes.len() - 1);
+        self.nodes.len() - 1
+    }
+
+    fn push(
+        &mut self,
+        line: &Line,
+        scope: &Scope,
+        nodes: Vec<usize>,
+        kind: Kind,
+    ) -> Result<(), Error> {
+        let local = &line.tokens[0];
+        let name = if scope.path.is_empty() {
+            local.clone()
+        } else {
+            format!("{}.{}", local, scope.path)
+        };
+        if self
+            .names
+            .insert(name.to_ascii_lowercase(), line.no)
+            .is_some()
+        {
+            return err(line.no, format!("`{name}` is defined twice"));
+        }
+        self.elements.push(Element { name, nodes, kind });
+        Ok(())
+    }
+
+    fn nodes(&mut self, line: &Line, scope: &Scope, count: usize) -> Result<Vec<usize>, Error> {
+        if line.tokens.len() < 1 + count {
+            return err(line.no, format!("`{}` needs {count} nodes", line.tokens[0]));
+        }
+        Ok((1..=count)
+            .map(|i| self.node(&line.tokens[i], scope))
+            .collect())
+    }
+
+    /// Value of a two-terminal passive, plus a warning for anything after it.
+    fn passive(&mut self, line: &Line, what: &str) -> Result<f64, Error> {
+        let t = &line.tokens;
+        if t.len() < 4 {
+            return err(line.no, format!("`{}` needs two nodes and a {what}", t[0]));
+        }
+        let v = number(line, &t[3])?;
+        if v <= 0.0 {
+            return err(line.no, format!("`{}`: {what} must be positive", t[0]));
+        }
+        if t.len() > 4 {
+            self.warnings.push(format!(
+                "line {}: `{}`: `{}` ignored",
+                line.no,
+                t[0],
+                t[4..].join(" ")
+            ));
+        }
+        Ok(v)
+    }
+
+    /// DC value of an independent source: `<value>`, `DC <value>` or nothing.
+    fn source_dc(&mut self, line: &Line) -> Result<f64, Error> {
+        let t = &line.tokens;
+        let mut rest = &t[3..];
+        if rest.first().is_some_and(|s| s.eq_ignore_ascii_case("dc")) {
+            rest = &rest[1..];
+        }
+        let mut dc = 0.0;
+        if let Some(v) = rest.first().and_then(|s| parse_value(s)) {
+            dc = v;
+            rest = &rest[1..];
+        }
+        if !rest.is_empty() {
+            self.warnings.push(format!(
+                "line {}: `{}`: `{}` ignored, only the DC value is simulated",
+                line.no,
+                t[0],
+                rest.join(" ")
+            ));
+        }
+        Ok(dc)
+    }
+
+    fn element(&mut self, line: &Line, scope: &Scope) -> Result<(), Error> {
+        let t = &line.tokens;
+        let letter = t[0].chars().next().unwrap().to_ascii_lowercase();
+        match letter {
+            'r' | 'c' | 'l' => {
+                let (what, make): (&str, fn(f64) -> Kind) = match letter {
+                    'r' => ("resistance", |r| Kind::Resistor { r }),
+                    'c' => ("capacitance", |c| Kind::Capacitor { c }),
+                    _ => ("inductance", |l| Kind::Inductor { l }),
+                };
+                let v = self.passive(line, what)?;
+                let nodes = self.nodes(line, scope, 2)?;
+                if nodes[0] == nodes[1] {
+                    self.warnings.push(format!(
+                        "line {}: `{}` has both ends on the same node, dropped",
+                        line.no, t[0]
+                    ));
+                    return Ok(());
+                }
+                self.push(line, scope, nodes, make(v))
+            }
+            'v' | 'i' => {
+                let nodes = self.nodes(line, scope, 2)?;
+                let dc = self.source_dc(line)?;
+                let kind = if letter == 'v' {
+                    Kind::VSource { dc }
+                } else {
+                    Kind::ISource { dc }
+                };
+                self.push(line, scope, nodes, kind)
+            }
+            'g' | 'e' => {
+                let nodes = self.nodes(line, scope, 4)?;
+                if t.len() != 6 {
+                    return err(line.no, format!("`{}` needs four nodes and a gain", t[0]));
+                }
+                let v = number(line, &t[5])?;
+                let kind = if letter == 'g' {
+                    Kind::Vccs { g: v }
+                } else {
+                    Kind::Vcvs { gain: v }
+                };
+                self.push(line, scope, nodes, kind)
+            }
+            'd' => {
+                let nodes = self.nodes(line, scope, 2)?;
+                let Some(model) = t.get(3) else {
+                    return err(line.no, format!("`{}` needs a model name", t[0]));
+                };
+                let Some(Model::Diode { is, n }) =
+                    self.models.get(&model.to_ascii_lowercase()).copied()
+                else {
+                    return err(line.no, format!("`{model}` is not a known diode model"));
+                };
+                if t.len() > 4 {
+                    return err(
+                        line.no,
+                        format!("`{}`: `{}` is not supported", t[0], t[4..].join(" ")),
+                    );
+                }
+                self.push(line, scope, nodes, Kind::Diode { is, n })
+            }
+            'q' => {
+                // Q c b e [substrate] model
+                let model_at = match t.len() {
+                    5 => 4,
+                    6 => 5,
+                    _ => {
+                        return err(
+                            line.no,
+                            format!("`{}` needs collector, base, emitter and a model", t[0]),
+                        )
+                    }
+                };
+                let nodes = self.nodes(line, scope, 3)?;
+                let model = &t[model_at];
+                let Some(Model::Bjt { pnp, is, bf, br }) =
+                    self.models.get(&model.to_ascii_lowercase()).copied()
+                else {
+                    return err(line.no, format!("`{model}` is not a known BJT model"));
+                };
+                self.push(line, scope, nodes, Kind::Bjt { pnp, is, bf, br })
+            }
+            'p' => {
+                // P high wiper low <resistance> [taper=lin|log|antilog] [pos=0..1]
+                let nodes = self.nodes(line, scope, 3)?;
+                if t.len() < 5 {
+                    return err(
+                        line.no,
+                        format!("`{}` needs high, wiper, low and a resistance", t[0]),
+                    );
+                }
+                let r = number(line, &t[4])?;
+                if r <= 0.0 {
+                    return err(line.no, format!("`{}`: resistance must be positive", t[0]));
+                }
+                let (mut taper, mut pos) = (Taper::Linear, 0.5);
+                for (key, value) in params(line, 5)? {
+                    match key.as_str() {
+                        "taper" => {
+                            taper = match value.to_ascii_lowercase().as_str() {
+                                "lin" | "linear" | "b" => Taper::Linear,
+                                "log" | "audio" | "a" => Taper::Log,
+                                "antilog" | "revlog" | "c" => Taper::AntiLog,
+                                other => {
+                                    return err(
+                                        line.no,
+                                        format!("unknown taper `{other}` (lin, log, antilog)"),
+                                    )
+                                }
+                            }
+                        }
+                        "pos" => {
+                            pos = number(line, &value)?;
+                            if !(0.0..=1.0).contains(&pos) {
+                                return err(line.no, "pos must be between 0 and 1");
+                            }
+                        }
+                        other => {
+                            return err(
+                                line.no,
+                                format!("unknown potentiometer parameter `{other}`"),
+                            )
+                        }
+                    }
+                }
+                if nodes[0] == nodes[1] && nodes[1] == nodes[2] {
+                    return err(
+                        line.no,
+                        format!("`{}` has all three terminals on one node", t[0]),
+                    );
+                }
+                self.push(line, scope, nodes, Kind::Pot { r, taper, pos })
+            }
+            'x' => self.instance(line, scope),
+            other => err(
+                line.no,
+                format!(
+                    "element type `{}` is not supported (R C L V I G E D Q P X are)",
+                    other.to_ascii_uppercase()
+                ),
+            ),
+        }
+    }
+
+    fn instance(&mut self, line: &Line, scope: &Scope) -> Result<(), Error> {
+        let t = &line.tokens;
+        if t.len() < 2 {
+            return err(line.no, format!("`{}` needs a subcircuit name", t[0]));
+        }
+        if t.iter().any(|s| s == "=") {
+            return err(line.no, "subcircuit parameters are not supported");
+        }
+        if scope.depth >= 16 {
+            return err(
+                line.no,
+                "subcircuits nested too deeply (recursive definition?)",
+            );
+        }
+        let sub_name = t[t.len() - 1].to_ascii_lowercase();
+        let actual: Vec<usize> = t[1..t.len() - 1]
+            .iter()
+            .map(|n| self.node(n, scope))
+            .collect();
+        let Some(sub) = self.subckts.get(&sub_name) else {
+            return err(line.no, format!("unknown subcircuit `{sub_name}`"));
+        };
+        if sub.ports.len() != actual.len() {
+            return err(
+                line.no,
+                format!(
+                    "subcircuit `{sub_name}` has {} ports, {} given",
+                    sub.ports.len(),
+                    actual.len()
+                ),
+            );
+        }
+        let ports: HashMap<String, usize> = sub.ports.iter().cloned().zip(actual).collect();
+        let body = sub.body.clone();
+        let path = if scope.path.is_empty() {
+            t[0].clone()
+        } else {
+            format!("{}.{}", scope.path, t[0])
+        };
+        let inner = Scope {
+            path: &path,
+            ports: &ports,
+            depth: scope.depth + 1,
+        };
+        for l in &body {
+            self.element(l, &inner)?;
+        }
+        Ok(())
+    }
+}
+
+pub(crate) fn parse(text: &str) -> Result<Netlist, Error> {
+    let (title, lines) = logical_lines(text);
+    let mut b = Builder {
+        nodes: vec!["0".to_string()],
+        node_index: HashMap::new(),
+        elements: Vec::new(),
+        names: HashMap::new(),
+        warnings: Vec::new(),
+        models: HashMap::new(),
+        subckts: HashMap::new(),
+        input: None,
+        output: None,
+    };
+
+    // First pass: models and subcircuit definitions, which may come after
+    // their uses.
+    let mut top: Vec<Line> = Vec::new();
+    let mut open: Option<(String, Subckt, usize)> = None;
+    for line in lines {
+        let head = line.tokens[0].to_ascii_lowercase();
+        match head.as_str() {
+            ".end" => break,
+            ".model" => {
+                let (name, model) = parse_model(&line, &mut b.warnings)?;
+                b.models.insert(name, model);
+            }
+            ".subckt" => {
+                if open.is_some() {
+                    return err(line.no, "nested .subckt definitions are not supported");
+                }
+                if line.tokens.len() < 2 {
+                    return err(line.no, ".subckt needs a name");
+                }
+                if line
+                    .tokens
+                    .iter()
+                    .any(|s| s == "=" || s.eq_ignore_ascii_case("params:"))
+                {
+                    return err(line.no, "subcircuit parameters are not supported");
+                }
+                let ports = line.tokens[2..]
+                    .iter()
+                    .map(|s| s.to_ascii_lowercase())
+                    .collect();
+                open = Some((
+                    line.tokens[1].to_ascii_lowercase(),
+                    Subckt {
+                        ports,
+                        body: Vec::new(),
+                    },
+                    line.no,
+                ));
+            }
+            ".ends" => match open.take() {
+                Some((name, sub, _)) => {
+                    b.subckts.insert(name, sub);
+                }
+                None => return err(line.no, ".ends without .subckt"),
+            },
+            _ => {
+                if let Some((_, sub, _)) = open.as_mut() {
+                    if head.starts_with('.') {
+                        return err(
+                            line.no,
+                            format!("`{head}` is not supported inside a subcircuit"),
+                        );
+                    }
+                    sub.body.push(line);
+                } else {
+                    top.push(line);
+                }
+            }
+        }
+    }
+    if let Some((name, _, no)) = open {
+        return err(no, format!("subcircuit `{name}` is never closed by .ends"));
+    }
+
+    let no_ports = HashMap::new();
+    let scope = Scope {
+        path: "",
+        ports: &no_ports,
+        depth: 0,
+    };
+    for line in &top {
+        let head = line.tokens[0].to_ascii_lowercase();
+        match head.as_str() {
+            ".input" => {
+                let Some(name) = line.tokens.get(1) else {
+                    return err(line.no, ".input needs the name of a voltage source");
+                };
+                b.input = Some((line.no, name.clone()));
+            }
+            ".output" => {
+                let Some(node) = line.tokens.get(1) else {
+                    return err(line.no, ".output needs a node");
+                };
+                b.output = Some((line.no, node.clone(), line.tokens.get(2).cloned()));
+            }
+            h if h.starts_with('.') => b.warnings.push(format!("line {}: `{h}` ignored", line.no)),
+            _ => b.element(line, &scope)?,
+        }
+    }
+
+    let (input_line, input_name) = b.input.clone().unwrap_or((0, "Vin".to_string()));
+    let input = b
+        .elements
+        .iter()
+        .position(|e| e.name.eq_ignore_ascii_case(&input_name));
+    let input = match input {
+        Some(ix) if matches!(b.elements[ix].kind, Kind::VSource { .. }) => ix,
+        Some(_) => {
+            return err(
+                input_line,
+                format!("the input `{input_name}` must be a voltage source"),
+            )
+        }
+        None => {
+            return Err(Error::Unsupported(format!(
+                "no input: add a voltage source and name it with `.input <name>` (looked for `{input_name}`)"
+            )))
+        }
+    };
+
+    let (output_line, out_name, ref_name) =
+        b.output.clone().unwrap_or((0, "out".to_string(), None));
+    let find = |name: &str| -> Result<usize, Error> {
+        let lower = name.to_ascii_lowercase();
+        if lower == "0" || lower == "gnd" {
+            return Ok(GROUND);
+        }
+        b.node_index.get(&lower).copied().ok_or_else(|| {
+            if output_line == 0 {
+                Error::Unsupported(format!(
+                    "no output: name the output node with `.output <node>` (looked for `{name}`)"
+                ))
+            } else {
+                Error::Parse {
+                    line: output_line,
+                    message: format!("output node `{name}` does not exist"),
+                }
+            }
+        })
+    };
+    let out = find(&out_name)?;
+    let reference = match &ref_name {
+        Some(r) => find(r)?,
+        None => GROUND,
+    };
+    if out == reference {
+        return Err(Error::Unsupported(
+            "the output is measured between a node and itself".to_string(),
+        ));
+    }
+
+    Ok(Netlist {
+        title,
+        nodes: b.nodes,
+        elements: b.elements,
+        input,
+        output: (out, reference),
+        warnings: b.warnings,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_with_spice_suffixes() {
+        let cases = [
+            ("4.7k", 4.7e3),
+            ("100n", 100e-9),
+            ("1Meg", 1e6),
+            ("1MEG", 1e6),
+            ("10uF", 10e-6),
+            ("10µF", 10e-6),
+            ("1m", 1e-3),
+            ("2.52e-9", 2.52e-9),
+            ("1e3k", 1e6),
+            ("-5", -5.0),
+            ("9V", 9.0),
+            ("470pF", 470e-12),
+            (".5", 0.5),
+            ("1f", 1e-15),
+        ];
+        for (text, want) in cases {
+            let got = parse_value(text).unwrap_or_else(|| panic!("{text} did not parse"));
+            assert!((got - want).abs() <= 1e-12 * want.abs(), "{text}: {got}");
+        }
+        for bad in ["", "k", "abc", "{r1}", "-"] {
+            assert_eq!(parse_value(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn title_comments_and_continuations() {
+        let n = parse(
+            "R1 this is the title, not a resistor\n\
+             * a comment\n\
+             Vin in 0 ; trailing comment\n\
+             R1 in out\n\
+             + 10k\n\
+             C1 out 0 10n\n\
+             .end\n\
+             R2 out 0 1k\n",
+        )
+        .unwrap();
+        assert_eq!(n.title, "R1 this is the title, not a resistor");
+        assert_eq!(n.elements.len(), 3);
+        assert_eq!(n.elements[1].kind, Kind::Resistor { r: 10e3 });
+        assert_eq!(n.nodes, ["0", "in", "out"]);
+        assert_eq!(n.output, (2, 0));
+        assert_eq!(n.input, 0);
+    }
+
+    #[test]
+    fn subcircuits_are_flattened_with_private_nodes() {
+        let n = parse(
+            "t\n\
+             Vin in 0\n\
+             X1 in mid half\n\
+             X2 mid out half\n\
+             .subckt half a b\n\
+             R1 a x 1k\n\
+             R2 x b 1k\n\
+             .ends\n",
+        )
+        .unwrap();
+        let names: Vec<&str> = n.elements.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["Vin", "R1.X1", "R2.X1", "R1.X2", "R2.X2"]);
+        assert_eq!(n.nodes, ["0", "in", "mid", "X1.x", "out", "X2.x"]);
+        // R2.X1 goes from X1's private node to `mid`.
+        assert_eq!(n.elements[2].nodes, [3, 2]);
+    }
+
+    #[test]
+    fn models_and_devices() {
+        let n = parse(
+            "t\n\
+             Vin in 0\n\
+             D1 in out ge\n\
+             Q1 out in 0 bc\n\
+             .model ge D (IS=200n N=1.3)\n\
+             .model bc NPN IS = 10f BF=590 BR=1 VAF=100\n",
+        )
+        .unwrap();
+        assert_eq!(n.elements[1].kind, Kind::Diode { is: 200e-9, n: 1.3 });
+        assert_eq!(
+            n.elements[2].kind,
+            Kind::Bjt {
+                pnp: false,
+                is: 10e-15,
+                bf: 590.0,
+                br: 1.0
+            }
+        );
+        assert_eq!(n.warnings.len(), 1);
+        assert!(n.warnings[0].contains("vaf"), "{:?}", n.warnings);
+    }
+
+    #[test]
+    fn potentiometer_card() {
+        let n = parse("t\nVin in 0\nPVol in out 0 100k taper=log pos=0.25\n").unwrap();
+        assert_eq!(
+            n.elements[1].kind,
+            Kind::Pot {
+                r: 100e3,
+                taper: Taper::Log,
+                pos: 0.25
+            }
+        );
+        assert_eq!(n.elements[1].nodes, [1, 2, 0]);
+    }
+
+    #[test]
+    fn errors_carry_the_line() {
+        let cases = [
+            ("t\nVin in 0\nR1 in out\n", 3),
+            ("t\nVin in 0\nR1 in out abc\n", 3),
+            ("t\nVin in 0\nD1 in out nomodel\n", 3),
+            ("t\nVin in 0\nM1 a b c d nmos\n", 3),
+            ("t\nVin in 0\nR1 in out {rval}\n", 3),
+            ("t\nVin in 0\nR1 in out 1k\nR1 out 0 1k\n", 4),
+            ("t\nVin in 0\nX1 in out nothing\n", 3),
+        ];
+        for (text, line) in cases {
+            match parse(text) {
+                Err(Error::Parse { line: l, .. }) => assert_eq!(l, line, "{text}"),
+                other => panic!("{text}: {other:?}"),
+            }
+        }
+        assert!(matches!(
+            parse("t\nR1 a out 1k\n"),
+            Err(Error::Unsupported(_))
+        ));
+        assert!(matches!(
+            parse("t\nVin in 0\nR1 in b 1k\n"),
+            Err(Error::Unsupported(_))
+        ));
+    }
+
+    #[test]
+    fn tapers_meet_at_the_ends_and_differ_in_the_middle() {
+        for t in [Taper::Linear, Taper::Log, Taper::AntiLog] {
+            assert!(t.fraction(0.0) < 5e-3 && t.fraction(0.0) > 0.0);
+            assert!(t.fraction(1.0) > 1.0 - 5e-3 && t.fraction(1.0) < 1.0);
+        }
+        assert!(Taper::Log.fraction(0.5) < 0.5);
+        assert!(Taper::AntiLog.fraction(0.5) > 0.5);
+    }
+}

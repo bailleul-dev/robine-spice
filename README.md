@@ -1,0 +1,186 @@
+# robine-spice
+
+![AI Declaration Format](https://img.shields.io/badge/AI_Declaration_Format-validated-blue)
+
+Real-time simulation of analog audio circuits described by a SPICE netlist,
+as a small Rust library: allocation-free on the audio path,
+audio-driver-agnostic, no dependencies. It is the counterpart of
+[robine-nam](https://github.com/bailleul-dev/robine-nam): where a NAM model
+is a capture of one device at one setting, a netlist is the circuit itself,
+knobs included.
+
+It comes with the tools used to prove it against
+[ngspice](https://ngspice.sourceforge.io) and to import schematics from
+[LiveSPICE](https://www.livespice.org).
+
+## Library
+
+```toml
+[dependencies]
+robine-spice = { path = "crates/robine-spice" }   # no dependencies
+```
+
+```rust
+use robine_spice::Circuit;
+
+let circuit = Circuit::read("circuits/big-muff-pi.cir")?;  // parse once, off the audio thread
+let mut fx = circuit.build(48_000.0)?;                     // reduce the equations, find the operating point
+
+// Real-time safe from here: no allocation, no locks, any slice length.
+let input = vec![0.0f32; 128];
+let mut output = vec![0.0f32; 128];
+fx.process(&input, &mut output);                           // 1.0 is one volt, in and out
+let y = fx.process_sample(0.1);
+
+let sustain = fx.control_index("Sustain").unwrap();
+fx.set_control(sustain, 0.8);                              // potentiometers are controls, 0..=1
+fx.reset();                                                // back to the operating point
+```
+
+What the library does:
+
+* parses a SPICE netlist: `R C L V I G E D Q X`, `.model`, `.subckt`, plus
+  three extensions (`P` potentiometer, `.input`, `.output`); the dialect is
+  tabulated in the crate documentation (`cargo doc --open`);
+* reduces the circuit once, at build time, to a small state-space system
+  and solves the nonlinear part of it with Newton's method for every sample;
+* exposes every potentiometer as a control that can be moved on the audio
+  thread without refactoring the circuit matrix;
+* allocates nothing once built: `process`, `process_in_place`,
+  `process_sample`, `set_control` and `reset` are enforced allocation-free
+  by a test with a counting allocator (`tests/no_alloc.rs`);
+* bounds the work per sample: Newton is capped at 50 iterations, and
+  `solver_stats()` reports how many it took and whether any sample hit the
+  cap.
+
+What it does not do: resampling, gain staging, parameter smoothing, audio
+I/O. Those belong to the host. See [Limits](#limits) for what that means for
+aliasing.
+
+### How it works
+
+The circuit is written as modified nodal analysis and discretised with the
+trapezoidal rule (BDF2 is available through `build_with`). All of the linear
+algebra that does not depend on the signal is done when the processor is
+built, leaving, per sample:
+
+1. one matrix product from the states (capacitor voltages, inductor
+   currents) and the input sample;
+2. a Newton solve whose size is the number of *nonlinear ports* (one per
+   diode or back-to-back diode pair, two per transistor), not the number of
+   nodes;
+3. the state update and the output, another matrix product.
+
+Potentiometers are kept outside the factored matrix as extra linear ports,
+so a control move is a low-rank correction of the reduced matrices (about a
+microsecond) rather than a new factorisation.
+
+Devices follow SPICE: Shockley diodes with SPICE's reverse-bias tail, the
+transport form of the Ebers-Moll transistor, `GMIN` across every junction,
+27 °C. That is what makes ngspice usable as a reference. Only `IS`, `N`
+(diode) and `IS`, `BF`, `BR` (transistor) are simulated; other model
+parameters are reported by `Circuit::warnings()`.
+
+### Accuracy
+
+`spice-lab compare` gives ngspice the same flattened circuit and the same
+samples, lets it solve with a time step at least eight times finer, and
+compares at every sample time. The difference is this library's
+discretisation error: it must shrink as the sample rate rises, by about
+12 dB per octave for a second-order rule.
+
+RMS error relative to the output signal, ngspice 46, 50 ms test signal:
+
+| rate | MXR Distortion + (1 V peak in) | Big Muff Pi (0.2 V peak in) |
+|-----:|-------------------------------:|----------------------------:|
+| 48 kHz  | -51.2 dB | -42.6 dB |
+| 96 kHz  | -62.1 dB | -52.9 dB |
+| 192 kHz | -73.9 dB | -64.9 dB |
+| 384 kHz | -86.1 dB | -76.7 dB |
+
+The numbers are worse when the circuit switches hard. With the Distortion +
+at full drive and 2 V in, the op-amp slams between its rails in less than a
+sample; at 48 kHz the edges then land a fraction of a sample off (-19 dB),
+and it takes 384 kHz to get back to -51 dB. That is aliasing rather than a
+solver fault, and BDF2 measures about the same.
+
+`cargo test` checks both circuits against committed ngspice output at
+192 kHz, so a regression in the solver or the device equations fails the
+build without ngspice installed.
+
+### Speed
+
+Apple M1, one core, release build, `spice-lab bench` ([`BENCH.md`](BENCH.md)):
+
+| circuit | ports | states | ns/sample at 48 kHz | CPU at 48 kHz |
+|---------|------:|-------:|--------------------:|--------------:|
+| MXR Distortion + | 3 | 6 | 335 | 1.6 % |
+| Big Muff Pi | 10 | 13 | 1836 | 8.8 % |
+
+The cost is dominated by the dense Newton solve, which grows with the cube
+of the number of ports.
+
+## Limits
+
+* **Aliasing.** A nonlinear circuit creates harmonics above half the sample
+  rate and the library does not resample. Run the processor at 2x to 8x and
+  filter in the host; it accepts any rate.
+* **Components.** No JFETs, MOSFETs, vacuum tubes, transformers, switches or
+  ideal op-amps yet. Op-amps are subcircuits (gain stage with one pole,
+  diode clamps to the rails, output resistance), as converted from
+  LiveSPICE's model.
+* **Controls step.** `set_control` changes the circuit instantly; ramp the
+  value from the host to avoid zipper noise.
+* **One input, one output**, both voltages.
+* **Large circuits.** A multi-stage tube preamp would have twenty or more
+  ports; the dense solve is not designed for that yet.
+
+## Tools
+
+`tools/` is a separate workspace:
+
+```sh
+spice-lab convert "Big Muff Pi.schx" -o circuits/big-muff-pi.cir   # LiveSPICE schematic -> netlist
+spice-lab inspect circuits/big-muff-pi.cir                         # size, controls, operating point
+spice-lab render  -c circuits/big-muff-pi.cir -i di.wav -o out.wav --set Sustain=0.7
+spice-lab compare -c circuits/big-muff-pi.cir --peak 0.2           # against ngspice
+spice-lab bench   -c circuits/big-muff-pi.cir
+```
+
+The converter handles the LiveSPICE components the two reference circuits
+need (resistors, capacitors, inductors, diodes, bipolar transistors,
+potentiometers, variable resistors, op-amps, rails, sources) and refuses the
+rest by name.
+
+## Repository layout
+
+```
+crates/robine-spice/    the library (root Cargo workspace)
+  tests/fixtures/       test signals and ngspice output for the reference circuits
+circuits/               netlists converted from LiveSPICE examples (see circuits/README.md)
+tools/spice-lab/        CLI: convert, inspect, render, compare, bench, golden
+```
+
+## Getting started
+
+```sh
+make test       # format, lint, unit + analytic + golden + allocation tests, docs
+make tools      # builds spice-lab
+make compare    # robine-spice vs ngspice (needs ngspice on PATH), exit code != 0 on mismatch
+make bench      # throughput table
+make listen     # WAVs to hear in target/listen (INPUT=path/to/di.wav)
+```
+
+## AI usage
+
+This project was built with intensive use of an AI coding agent (Claude
+Code), directed and reviewed by the maintainer, and verified against
+ngspice. The details are recorded in [`aidecl.yaml`](aidecl.yaml) following
+the [AI Declaration Format](https://ai-declaration.org/); `make
+aidecl-check` validates it.
+
+## License
+
+MIT. The netlists in `circuits/` are converted from LiveSPICE's example
+schematics (MIT, Dillon Sharlet). ngspice is used as an external program and
+is not distributed here.
