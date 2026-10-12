@@ -1,4 +1,4 @@
-use crate::{ngspice, schx, signal, wav};
+use crate::{judge as judging, ngspice, schx, signal, wav};
 use clap::Args;
 use robine_spice::{Circuit, Guitar, Integration, Processor, Source};
 use std::path::{Path, PathBuf};
@@ -773,4 +773,85 @@ pub fn survey(args: SurveyArgs) -> CmdResult {
         println!("{row}");
     }
     Ok(clean)
+}
+
+#[derive(Args)]
+pub struct ProbeArgs {
+    /// WAV to write (mono 32-bit float).
+    #[arg(short, long)]
+    output: PathBuf,
+    /// Sample rate.
+    #[arg(long, default_value_t = 48_000)]
+    rate: u32,
+}
+
+pub fn probe(args: ProbeArgs) -> CmdResult {
+    let samples = judging::probe(args.rate);
+    wav::write_mono_f32(&args.output, &samples, args.rate)?;
+    eprintln!(
+        "{}: {:.1} s at {} Hz, loudest tone at {:.1} dBFS. Pass it through each device, then `spice-lab judge`.",
+        args.output.display(),
+        samples.len() as f64 / f64::from(args.rate),
+        args.rate,
+        20.0 * samples.iter().fold(0.0f32, |m, v| m.max(v.abs())).log10()
+    );
+    Ok(true)
+}
+
+#[derive(Args)]
+pub struct JudgeArgs {
+    /// The probe as rendered by the device taken as the truth.
+    #[arg(short, long)]
+    reference: PathBuf,
+    /// The probe as rendered by the device being judged.
+    #[arg(short, long)]
+    candidate: PathBuf,
+    /// Tolerance on the frequency response, dB.
+    #[arg(long, default_value_t = 1.0)]
+    response_db: f64,
+    /// Tolerance on the output level at each input level, dB.
+    #[arg(long, default_value_t = 1.0)]
+    dynamics_db: f64,
+    /// Tolerance on each harmonic, dB.
+    #[arg(long, default_value_t = 2.0)]
+    harmonics_db: f64,
+    /// Tolerance on the attack, dB.
+    #[arg(long, default_value_t = 1.5)]
+    attack_db: f64,
+    /// Tolerance on the gain after a burst, dB.
+    #[arg(long, default_value_t = 1.5)]
+    recovery_db: f64,
+}
+
+pub fn judge(args: JudgeArgs) -> CmdResult {
+    let reference = wav::read_mono(&args.reference)?;
+    let candidate = wav::read_mono(&args.candidate)?;
+    if reference.sample_rate != candidate.sample_rate {
+        return Err(format!(
+            "the two files have different sample rates ({} and {} Hz)",
+            reference.sample_rate, candidate.sample_rate
+        ));
+    }
+    let measure = |audio: &wav::Audio, path: &Path| {
+        judging::measure(&audio.samples, audio.sample_rate)
+            .map_err(|e| format!("{}: {e}", path.display()))
+    };
+    let tolerance = judging::Tolerance {
+        response_db: args.response_db,
+        dynamics_db: args.dynamics_db,
+        harmonics_db: args.harmonics_db,
+        attack_db: args.attack_db,
+        recovery_db: args.recovery_db,
+        ..Default::default()
+    };
+    println!(
+        "reference: {}\ncandidate: {}\n",
+        args.reference.display(),
+        args.candidate.display()
+    );
+    Ok(judging::report(
+        &measure(&reference, &args.reference)?,
+        &measure(&candidate, &args.candidate)?,
+        &tolerance,
+    ))
 }

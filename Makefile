@@ -7,7 +7,7 @@ INPUT     ?= ../robine-nam/assets/inputs/Brit - Guitar.wav
 # A checkout of https://github.com/dsharlet/LiveSPICE, for `make convert`.
 LIVESPICE ?= ../LiveSPICE
 
-.PHONY: all build test tools compare survey bench golden convert listen fmt clippy clean aidecl-check
+.PHONY: all build test tools compare survey bench golden convert listen judge fmt clippy clean aidecl-check
 
 all: build tools
 
@@ -88,6 +88,18 @@ listen: tools
 	$(RENDER) -c $(CIRCUITS)/marshall-jcm2000-dsl-preamp.cir -o $(LISTEN)/jcm2000-preamp.wav --volts 0.3
 	$(RENDER) -c $(CIRCUITS)/orange-rockerverb-50-preamp.cir -o $(LISTEN)/rockerverb-preamp.wav --volts 0.3
 	$(RENDER) -c $(CIRCUITS)/fender-5e3.cir -o $(LISTEN)/fender-5e3.wav --volts 0.3
+
+## Do two circuits behave alike? make judge REF=circuits/a.cir CAND=circuits/b.cir
+## (frequency response, dynamics, harmonics, attack, recovery; exit code != 0 if not).
+## For anything else than a circuit, pass target/judge/probe.wav through it and
+## run `spice-lab judge -r reference.wav -c candidate.wav`.
+VOLTS ?= 0.5
+judge: tools
+	mkdir -p target/judge
+	$(SPICE_LAB) probe -o target/judge/probe.wav
+	$(SPICE_LAB) render -c "$(REF)" -i target/judge/probe.wav -o target/judge/reference.wav --volts $(VOLTS)
+	$(SPICE_LAB) render -c "$(CAND)" -i target/judge/probe.wav -o target/judge/candidate.wav --volts $(VOLTS)
+	$(SPICE_LAB) judge -r target/judge/reference.wav -c target/judge/candidate.wav
 
 clean:
 	cargo clean

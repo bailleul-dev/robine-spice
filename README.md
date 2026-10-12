@@ -183,6 +183,24 @@ spice-lab compare -c circuits/big-muff-pi.cir --peak 0.2           # against ngs
 spice-lab bench   -c circuits/big-muff-pi.cir
 ```
 
+`spice-lab probe` and `spice-lab judge` answer "do these two devices behave
+alike?" for anything that turns a WAV into a WAV: a circuit, a NAM capture,
+a real pedal reamped. The probe is 22 seconds of steady tones at known
+frequencies and levels; pass it through both devices and `judge` compares
+what came out, criterion by criterion, with a tolerance on each:
+
+| criterion | what is compared |
+|-----------|------------------|
+| frequency response | level of twelve small tones from 80 Hz to 7 kHz |
+| dynamics | output level against input level, over 36 dB, at 220 and 880 Hz |
+| harmonics | harmonics 2 to 8 of each of those tones |
+| attack | the first 10 ms and the next 40 ms of a loud tone, against the settled tone |
+| recovery | gain of a quiet tone 20, 100 and 500 ms after a loud burst |
+
+Overall level is removed first and reported separately. `make judge
+REF=a.cir CAND=b.cir` does the whole round for two netlists. It measures;
+it does not listen.
+
 `spice-lab survey circuits` runs every netlist of a directory and compares
 each with ngspice; `tools/convert-livespice.sh` converts a whole LiveSPICE
 checkout. The converter handles resistors, capacitors, inductors, diodes,
@@ -197,7 +215,7 @@ the list is in `circuits/README.md`).
 crates/robine-spice/    the library (root Cargo workspace)
   tests/fixtures/       test signals and ngspice output for the reference circuits
 circuits/               45 netlists, 43 of them converted from LiveSPICE, with their measurements (circuits/README.md)
-tools/spice-lab/        CLI: convert, inspect, render, compare, survey, bench, golden
+tools/spice-lab/        CLI: convert, inspect, render, compare, probe, judge, survey, bench, golden
 ```
 
 ## Getting started

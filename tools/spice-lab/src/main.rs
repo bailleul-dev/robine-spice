@@ -1,4 +1,5 @@
 mod commands;
+mod judge;
 mod ngspice;
 mod schx;
 mod signal;
@@ -28,6 +29,10 @@ enum Command {
     Compare(commands::CompareArgs),
     /// Throughput of a circuit and cost of moving a control.
     Bench(commands::BenchArgs),
+    /// Write the probe signal that `judge` knows how to read.
+    Probe(commands::ProbeArgs),
+    /// Judge whether two renders of the probe come from devices that behave alike.
+    Judge(commands::JudgeArgs),
     /// Run every circuit of a directory and compare each with ngspice.
     Survey(commands::SurveyArgs),
     /// Write golden fixtures (input and ngspice output) for `cargo test`.
@@ -46,6 +51,8 @@ fn main() -> ExitCode {
         Command::Render(a) => commands::render(a),
         Command::Compare(a) => commands::compare(a),
         Command::Bench(a) => commands::bench(a),
+        Command::Probe(a) => commands::probe(a),
+        Command::Judge(a) => commands::judge(a),
         Command::Survey(a) => commands::survey(a),
         Command::Golden(a) => commands::golden(a),
     };
