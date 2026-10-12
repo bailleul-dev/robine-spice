@@ -163,6 +163,7 @@ of the number of ports, and for tubes by the power laws of their models.
 spice-lab convert "Big Muff Pi.schx" -o circuits/big-muff-pi.cir   # LiveSPICE schematic -> netlist
 spice-lab inspect circuits/big-muff-pi.cir                         # size, controls, operating point
 spice-lab render  -c circuits/big-muff-pi.cir -i di.wav -o out.wav --set Sustain=0.7
+spice-lab render  -c circuits/dunlop-cry-baby-gcb-95.cir -i di.wav -o wah.wav --normalize --sweep Filter=0.05:0.95:1.2
 spice-lab compare -c circuits/big-muff-pi.cir --peak 0.2           # against ngspice
 spice-lab bench   -c circuits/big-muff-pi.cir
 ```
@@ -192,7 +193,7 @@ make tools      # builds spice-lab
 make compare    # robine-spice vs ngspice (needs ngspice on PATH), exit code != 0 on mismatch
 make survey     # every circuit: speed, solver health, distance from ngspice (minutes)
 make bench      # throughput table
-make listen     # WAVs to hear in target/listen (INPUT=path/to/di.wav)
+make listen     # 15 circuits rendered to target/listen (INPUT=path/to/di.wav)
 ```
 
 ## AI usage
