@@ -1,7 +1,7 @@
 //! LiveSPICE's own example schematics: read, written back, and converted.
 
 use robine_spice::Circuit;
-use robine_spice_schematic::{Element, Schematic};
+use robine_spice_schematic::{catalog::PALETTE, shape, Element, Schematic, Symbol};
 use std::path::PathBuf;
 
 /// `(schematic, the netlist of it kept in circuits/)`.
@@ -89,4 +89,71 @@ fn what_is_not_a_schematic_is_refused() {
         "<Schematic><Element Type=\"Circuit.Wire\" A=\"1\" B=\"2,3\" /></Schematic>"
     )
     .is_err());
+}
+
+#[test]
+fn every_palette_component_can_be_placed_drawn_and_read_back() {
+    let mut schematic = Schematic::default();
+    for (k, (kind, label)) in PALETTE.iter().enumerate() {
+        let symbol =
+            Symbol::new(kind, (k as i32 * 60, 0), &schematic).unwrap_or_else(|| panic!("{kind}"));
+        assert!(!label.is_empty() && !symbol.name().is_empty(), "{kind}");
+        // It has terminals where the converter expects them, and a drawing.
+        let terminals = symbol.terminals().unwrap_or_else(|e| panic!("{kind}: {e}"));
+        assert_eq!(terminals.is_empty(), *kind == "Label", "{kind}");
+        assert_eq!(
+            shape::strokes(&symbol).is_empty(),
+            *kind == "Label",
+            "{kind}"
+        );
+        schematic.elements.push(Element::Symbol(symbol));
+    }
+    // Names are unique, per prefix.
+    let mut names: Vec<&str> = schematic.symbols().map(Symbol::name).collect();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), PALETTE.len());
+    assert_eq!(Schematic::parse(&schematic.to_xml()).unwrap(), schematic);
+    assert!(Symbol::new("Flux capacitor", (0, 0), &schematic).is_none());
+}
+
+#[test]
+fn a_schematic_drawn_from_the_palette_simulates() {
+    // Input, a resistor, a diode to ground, output across the diode.
+    let mut schematic = Schematic::default();
+    let mut place = |kind: &str, at: (i32, i32), schematic: &mut Schematic| {
+        let symbol = Symbol::new(kind, at, schematic).unwrap();
+        schematic.elements.push(Element::Symbol(symbol));
+    };
+    place("Input", (0, 0), &mut schematic);
+    place("Ground", (0, 40), &mut schematic);
+    place("Diode", (100, 0), &mut schematic);
+    place("Ground", (100, 40), &mut schematic);
+    place("Speaker", (160, 0), &mut schematic);
+    place("Ground", (160, 40), &mut schematic);
+    // A resistor laid flat between the input and the diode.
+    let mut resistor = Symbol::new("Resistor", (50, -40), &schematic).unwrap();
+    resistor.rotation = -1;
+    schematic.elements.push(Element::Symbol(resistor));
+    for (a, b) in [
+        ((0, -20), (0, -40)),
+        ((0, -40), (30, -40)),
+        ((70, -40), (160, -40)),
+        ((100, -40), (100, -20)),
+        ((160, -40), (160, -20)),
+        ((0, 20), (0, 40)),
+        ((100, 20), (100, 40)),
+        ((160, 20), (160, 40)),
+    ] {
+        schematic.elements.push(Element::Wire(a, b));
+    }
+    let netlist = schematic.to_netlist("drawn").unwrap();
+    assert!(!netlist.contains("open"), "{netlist}");
+    let mut processor = Circuit::parse(&netlist).unwrap().build(48_000.0).unwrap();
+    // The diode conducts for positive input and clips it.
+    let clipped = (0..200)
+        .map(|_| processor.process_sample(5.0))
+        .last()
+        .unwrap();
+    assert!(clipped > 0.3 && clipped < 1.0, "{clipped}");
 }

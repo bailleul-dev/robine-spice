@@ -6,6 +6,9 @@
 //! of a wire it lies on, and two wires share a net when an end of one lies
 //! on the other. Terminals that merely touch each other are not connected.
 
+pub mod catalog;
+pub mod shape;
+
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 
