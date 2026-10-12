@@ -1,6 +1,8 @@
 mod commands;
 mod judge;
 mod ngspice;
+mod null;
+mod perceptual;
 mod schx;
 mod signal;
 mod wav;
@@ -33,6 +35,8 @@ enum Command {
     Probe(commands::ProbeArgs),
     /// Judge whether two renders of the probe come from devices that behave alike.
     Judge(commands::JudgeArgs),
+    /// Subtract one render from another and describe what is left.
+    Null(commands::NullArgs),
     /// Run every circuit of a directory and compare each with ngspice.
     Survey(commands::SurveyArgs),
     /// Write golden fixtures (input and ngspice output) for `cargo test`.
@@ -53,6 +57,7 @@ fn main() -> ExitCode {
         Command::Bench(a) => commands::bench(a),
         Command::Probe(a) => commands::probe(a),
         Command::Judge(a) => commands::judge(a),
+        Command::Null(a) => commands::null(a),
         Command::Survey(a) => commands::survey(a),
         Command::Golden(a) => commands::golden(a),
     };

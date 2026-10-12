@@ -855,3 +855,131 @@ pub fn judge(args: JudgeArgs) -> CmdResult {
         &tolerance,
     ))
 }
+
+#[derive(Args)]
+pub struct NullArgs {
+    /// The render taken as the truth.
+    #[arg(short, long)]
+    reference: PathBuf,
+    /// The render compared with it.
+    #[arg(short, long)]
+    candidate: PathBuf,
+    /// Write the residual here, at its true level relative to the reference
+    /// (mono 32-bit float).
+    #[arg(short, long)]
+    output: Option<PathBuf>,
+    /// Fail if the error-to-signal ratio is above this, dB.
+    #[arg(long, allow_negative_numbers = true)]
+    max_esr_db: Option<f64>,
+    /// Fail if the noise-to-mask ratio is above this, dB.
+    #[arg(long, allow_negative_numbers = true)]
+    max_nmr_db: Option<f64>,
+    /// Fail if the difference rises above the masking threshold in any
+    /// band of any frame.
+    #[arg(long)]
+    inaudible: bool,
+    /// Print one line of JSON instead of the tables.
+    #[arg(long)]
+    json: bool,
+}
+
+pub fn null(args: NullArgs) -> CmdResult {
+    let reference = wav::read_mono(&args.reference)?;
+    let candidate = wav::read_mono(&args.candidate)?;
+    if reference.sample_rate != candidate.sample_rate {
+        return Err(format!(
+            "the two files have different sample rates ({} and {} Hz)",
+            reference.sample_rate, candidate.sample_rate
+        ));
+    }
+    let n = crate::null::null(
+        &reference.samples,
+        &candidate.samples,
+        reference.sample_rate,
+    );
+    let pass = args.max_esr_db.is_none_or(|limit| n.overall_db <= limit)
+        && args.max_nmr_db.is_none_or(|limit| n.nmr.total_db <= limit)
+        && (!args.inaudible || n.nmr.disturbed == 0.0);
+    if let Some(path) = &args.output {
+        wav::write_mono_f32(path, &n.residual, reference.sample_rate)?;
+    }
+    if args.json {
+        println!(
+            "{{\"esr_db\":{:.2},\"esr_preemphasis_db\":{:.2},\"nmr_db\":{:.2},\"nmr_worst_db\":{:.2},\"disturbed_frames\":{:.4},\"gain_db\":{:.3},\"lag_samples\":{},\"pass\":{pass}}}",
+            n.overall_db,
+            n.esr_preemphasis_db,
+            n.nmr.total_db,
+            n.nmr.worst_db,
+            n.nmr.disturbed,
+            n.gain_db,
+            n.lag
+        );
+        return Ok(pass);
+    }
+    println!(
+        "reference: {}\ncandidate: {}\n",
+        args.reference.display(),
+        args.candidate.display()
+    );
+    println!(
+        "Aligned by {:+.2} dB and {} sample(s), then subtracted.\n",
+        n.gain_db, n.lag
+    );
+    println!("Error-to-signal ratio (what is left, relative to the reference):\n");
+    println!("| over | |");
+    println!("|------|---:|");
+    println!("| the whole file | {:.1} dB |", n.overall_db);
+    println!(
+        "| the whole file, treble pre-emphasised | {:.1} dB |",
+        n.esr_preemphasis_db
+    );
+    println!(
+        "| half of the 10 ms frames, at most | {:.1} dB |",
+        n.frames_db[0]
+    );
+    println!(
+        "| 95 % of the 10 ms frames, at most | {:.1} dB |",
+        n.frames_db[1]
+    );
+    println!(
+        "| the worst 10 ms frame (at {:.2} s) | {:.1} dB |",
+        n.worst_at, n.frames_db[2]
+    );
+    println!("\n| octave around | |");
+    println!("|--------------:|---:|");
+    for (hz, level) in &n.bands_db {
+        match level {
+            Some(level) => println!("| {hz:.0} Hz | {level:.1} dB |"),
+            None => println!("| {hz:.0} Hz | nothing there |"),
+        }
+    }
+    println!(
+        "\nNoise-to-mask ratio (what is left, against what the reference masks in the ear):\n"
+    );
+    println!("| | |");
+    println!("|---|---:|");
+    println!(
+        "| average over frames and bands | {:.1} dB |",
+        n.nmr.total_db
+    );
+    println!(
+        "| worst band of the worst frame (at {:.2} s) | {:.1} dB |",
+        n.nmr.worst_at, n.nmr.worst_db
+    );
+    println!(
+        "| frames where it rises above the mask | {:.1} % |",
+        100.0 * n.nmr.disturbed
+    );
+    println!(
+        "\nVerdict: {}",
+        if n.nmr.disturbed == 0.0 {
+            "the difference stays under the masking threshold in every band of every frame."
+        } else {
+            "the difference rises above the masking threshold."
+        }
+    );
+    if let Some(path) = &args.output {
+        println!("residual written to {}", path.display());
+    }
+    Ok(pass)
+}

@@ -90,7 +90,9 @@ listen: tools
 	$(RENDER) -c $(CIRCUITS)/fender-5e3.cir -o $(LISTEN)/fender-5e3.wav --volts 0.3
 
 ## Do two circuits behave alike? make judge REF=circuits/a.cir CAND=circuits/b.cir
-## (frequency response, dynamics, harmonics, attack, recovery; exit code != 0 if not).
+## Criteria on a probe signal (frequency response, dynamics, harmonics, attack,
+## recovery), then a null test on the guitar take: error-to-signal ratio and
+## noise-to-mask ratio (exit code != 0 if the difference rises above the mask).
 ## For anything else than a circuit, pass target/judge/probe.wav through it and
 ## run `spice-lab judge -r reference.wav -c candidate.wav`.
 VOLTS ?= 0.5
@@ -99,7 +101,10 @@ judge: tools
 	$(SPICE_LAB) probe -o target/judge/probe.wav
 	$(SPICE_LAB) render -c "$(REF)" -i target/judge/probe.wav -o target/judge/reference.wav --volts $(VOLTS)
 	$(SPICE_LAB) render -c "$(CAND)" -i target/judge/probe.wav -o target/judge/candidate.wav --volts $(VOLTS)
-	$(SPICE_LAB) judge -r target/judge/reference.wav -c target/judge/candidate.wav
+	-$(SPICE_LAB) judge -r target/judge/reference.wav -c target/judge/candidate.wav
+	$(SPICE_LAB) render -c "$(REF)" -i "$(INPUT)" -o target/judge/reference-guitar.wav --volts $(VOLTS)
+	$(SPICE_LAB) render -c "$(CAND)" -i "$(INPUT)" -o target/judge/candidate-guitar.wav --volts $(VOLTS)
+	$(SPICE_LAB) null -r target/judge/reference-guitar.wav -c target/judge/candidate-guitar.wav --inaudible
 
 clean:
 	cargo clean

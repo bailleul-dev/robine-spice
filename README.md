@@ -197,9 +197,43 @@ what came out, criterion by criterion, with a tolerance on each:
 | attack | the first 10 ms and the next 40 ms of a loud tone, against the settled tone |
 | recovery | gain of a quiet tone 20, 100 and 500 ms after a loud burst |
 
-Overall level is removed first and reported separately. `make judge
-REF=a.cir CAND=b.cir` does the whole round for two netlists. It measures;
-it does not listen.
+Overall level is removed first and reported separately.
+
+Those criteria only look at levels of steady tones. `spice-lab null` is the
+measure that cannot miss a kind of difference, and the one meant for
+iterating: it aligns two renders of the same material in time and level,
+subtracts them, and rates what is left in two established ways.
+
+* **Error-to-signal ratio (ESR)**, plain and with the `1 - 0.95 z^-1`
+  pre-emphasis: the figure neural amp models are trained and reported with.
+* **Noise-to-mask ratio (NMR)**: the residual set against the masking
+  threshold the reference itself produces in the ear, per quarter-Bark band
+  and per frame, with the ear model of the basic version of PEAQ (ITU-R
+  BS.1387). Below 0 dB the difference is under the model's threshold, and
+  the verdict is whether it ever rises above it. Being computed on spectra,
+  it ignores a pure phase difference, which the ESR does not.
+
+`--json` prints one line for scripts; `--max-esr-db`, `--max-nmr-db` and
+`--inaudible` turn it into a pass or fail. For scale, on a guitar take
+through the Distortion +:
+
+| difference | ESR | NMR | frames above the mask |
+|------------|----:|----:|----------------------:|
+| ideal supply against a real one, Drive at half | -81 dB | -85 dB | none |
+| Drive moved from 0.500 to 0.501 | -68 dB | -62 dB | none |
+| ideal supply against a real one, Drive at full | -55 dB | -50 dB | none |
+| Drive moved from 0.50 to 0.51 | -48 dB | -41 dB | none |
+| Drive moved from 0.50 to 0.55 | -33 dB | -26 dB | none |
+| a Rat instead | -3 dB | +22 dB | all of them |
+
+The NMR here is an implementation of the published description of the
+model (P. Kabal, "An Examination and Interpretation of ITU-R BS.1387"),
+tested for the behaviour a masking model must have, not run against the
+standard's conformance set; and PEAQ's final grade needs more than the NMR.
+Treat it as a consistent yardstick rather than a certified one.
+
+`make judge REF=a.cir CAND=b.cir` runs the criteria and the null test for
+two netlists.
 
 `spice-lab survey circuits` runs every netlist of a directory and compares
 each with ngspice; `tools/convert-livespice.sh` converts a whole LiveSPICE
@@ -215,7 +249,7 @@ the list is in `circuits/README.md`).
 crates/robine-spice/    the library (root Cargo workspace)
   tests/fixtures/       test signals and ngspice output for the reference circuits
 circuits/               45 netlists, 43 of them converted from LiveSPICE, with their measurements (circuits/README.md)
-tools/spice-lab/        CLI: convert, inspect, render, compare, probe, judge, survey, bench, golden
+tools/spice-lab/        CLI: convert, inspect, render, compare, probe, judge, null, survey, bench, golden
 ```
 
 ## Getting started
