@@ -121,7 +121,7 @@ fn every_palette_component_can_be_placed_drawn_and_read_back() {
 fn a_schematic_drawn_from_the_palette_simulates() {
     // Input, a resistor, a diode to ground, output across the diode.
     let mut schematic = Schematic::default();
-    let mut place = |kind: &str, at: (i32, i32), schematic: &mut Schematic| {
+    let place = |kind: &str, at: (i32, i32), schematic: &mut Schematic| {
         let symbol = Symbol::new(kind, at, schematic).unwrap();
         schematic.elements.push(Element::Symbol(symbol));
     };
