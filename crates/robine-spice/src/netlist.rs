@@ -83,10 +83,22 @@ pub(crate) enum Kind {
     Cccs { gain: f64, control: usize },
     /// Nodes `[high, wiper, low]`.
     Pot { r: f64, taper: Taper, pos: f64 },
+    /// Nodes `[plus, minus, control plus, control minus]`: a voltage
+    /// source that repeats the control voltage `seconds` later. With a
+    /// `range`, the delay is a control instead, running from the first
+    /// value to the second as `pos` goes from 0 to 1.
+    Delay {
+        seconds: f64,
+        range: Option<(f64, f64)>,
+        pos: f64,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Element {
+    /// Controls that move together share a gang name, which is then the
+    /// name of the one control they form.
+    pub gang: Option<String>,
     pub name: String,
     pub nodes: Vec<usize>,
     pub kind: Kind,
@@ -110,6 +122,15 @@ pub(crate) struct Netlist {
 pub(crate) fn pot_halves(r: f64, taper: Taper, pos: f64) -> (f64, f64) {
     let f = taper.fraction(pos);
     (r * f, r * (1.0 - f))
+}
+
+/// Delay time of a delay element for a control position: geometric between
+/// the two ends of its range, as the ear hears time ratios.
+pub(crate) fn delay_seconds(seconds: f64, range: Option<(f64, f64)>, pos: f64) -> f64 {
+    match range {
+        Some((min, max)) => min * (max / min).powf(pos.clamp(0.0, 1.0)),
+        None => seconds,
+    }
 }
 
 /// Parse a SPICE number: a float followed by an optional scale suffix and
@@ -487,7 +508,12 @@ impl Builder {
         {
             return err(line.no, format!("`{name}` is defined twice"));
         }
-        self.elements.push(Element { name, nodes, kind });
+        self.elements.push(Element {
+            gang: None,
+            name,
+            nodes,
+            kind,
+        });
         Ok(())
     }
 
@@ -640,9 +666,10 @@ impl Builder {
                 if r <= 0.0 {
                     return err(line.no, format!("`{}`: resistance must be positive", t[0]));
                 }
-                let (mut taper, mut pos) = (Taper::Linear, 0.5);
+                let (mut taper, mut pos, mut gang) = (Taper::Linear, 0.5, None);
                 for (key, value) in params(line, 5)? {
                     match key.as_str() {
+                        "gang" => gang = Some(value),
                         "taper" => {
                             taper = match value.to_ascii_lowercase().as_str() {
                                 "lin" | "linear" | "b" => Taper::Linear,
@@ -676,7 +703,9 @@ impl Builder {
                         format!("`{}` has all three terminals on one node", t[0]),
                     );
                 }
-                self.push(line, scope, nodes, Kind::Pot { r, taper, pos })
+                self.push(line, scope, nodes, Kind::Pot { r, taper, pos })?;
+                self.elements.last_mut().unwrap().gang = gang;
+                Ok(())
             }
             'j' => {
                 let nodes = self.nodes(line, scope, 3)?;
@@ -751,11 +780,60 @@ impl Builder {
                     },
                 )
             }
+            'a' => {
+                // A out+ out- in+ in- delay=<seconds>
+                // A out+ out- in+ in- min=<seconds> max=<seconds> [pos=0..1]
+                let nodes = self.nodes(line, scope, 4)?;
+                let (mut seconds, mut min, mut max, mut pos) = (None, None, None, 0.5);
+                let mut gang = None;
+                for (key, value) in params(line, 5)? {
+                    if key == "gang" {
+                        gang = Some(value);
+                        continue;
+                    }
+                    let v = number(line, &value)?;
+                    match key.as_str() {
+                        "delay" => seconds = Some(v),
+                        "min" => min = Some(v),
+                        "max" => max = Some(v),
+                        "pos" if (0.0..=1.0).contains(&v) => pos = v,
+                        "pos" => return err(line.no, "pos must be between 0 and 1"),
+                        other => return err(line.no, format!("unknown delay parameter `{other}`")),
+                    }
+                }
+                let kind = match (seconds, min, max) {
+                    (Some(seconds), None, None) if seconds > 0.0 => Kind::Delay {
+                        seconds,
+                        range: None,
+                        pos,
+                    },
+                    (None, Some(min), Some(max)) if min > 0.0 && max > min => Kind::Delay {
+                        seconds: delay_seconds(0.0, Some((min, max)), pos),
+                        range: Some((min, max)),
+                        pos,
+                    },
+                    _ => {
+                        return err(
+                            line.no,
+                            format!(
+                                "`{}` needs either `delay=<seconds>` or `min=<seconds> max=<seconds>`, positive, min below max",
+                                t[0]
+                            ),
+                        )
+                    }
+                };
+                if gang.is_some() && !matches!(kind, Kind::Delay { range: Some(_), .. }) {
+                    return err(line.no, "only a delay with `min` and `max` can be ganged");
+                }
+                self.push(line, scope, nodes, kind)?;
+                self.elements.last_mut().unwrap().gang = gang;
+                Ok(())
+            }
             'x' => self.instance(line, scope),
             other => err(
                 line.no,
                 format!(
-                    "element type `{}` is not supported (R C L V I G E F D Q J U P X are)",
+                    "element type `{}` is not supported (R C L V I G E F D Q J U P A X are)",
                     other.to_ascii_uppercase()
                 ),
             ),
@@ -931,6 +1009,24 @@ pub(crate) fn parse(text: &str) -> Result<Netlist, Error> {
                     line,
                     format!("`{control}` is not a voltage source this element can sense"),
                 )
+            }
+        }
+    }
+
+    // A gang is one control: its members must be of one kind.
+    for (i, e) in b.elements.iter().enumerate() {
+        let Some(gang) = &e.gang else { continue };
+        let first = b.elements[..i].iter().find(|o| {
+            o.gang
+                .as_ref()
+                .is_some_and(|g| g.eq_ignore_ascii_case(gang))
+        });
+        if let Some(first) = first {
+            if std::mem::discriminant(&first.kind) != std::mem::discriminant(&e.kind) {
+                return Err(Error::Unsupported(format!(
+                    "gang `{gang}` mixes potentiometers and delay times (`{}` and `{}`)",
+                    first.name, e.name
+                )));
             }
         }
     }
@@ -1140,6 +1236,37 @@ mod tests {
     }
 
     #[test]
+    fn delay_card() {
+        let n = parse(
+            "t\nVin in 0\nAfixed out 0 in 0 delay=350m\nAknob wet 0 in 0 min=20m max=600m pos=0.25\n",
+        )
+        .unwrap();
+        assert_eq!(
+            n.elements[1].kind,
+            Kind::Delay {
+                seconds: 0.35,
+                range: None,
+                pos: 0.5
+            }
+        );
+        assert_eq!(n.elements[1].nodes, [2, 0, 1, 0]);
+        let Kind::Delay { seconds, range, .. } = n.elements[2].kind else {
+            panic!("{:?}", n.elements[2]);
+        };
+        assert_eq!(range, Some((0.02, 0.6)));
+        // A quarter of the way, geometrically, from 20 ms to 600 ms.
+        assert!((seconds - 0.02 * 30f64.powf(0.25)).abs() < 1e-12);
+        for bad in [
+            "t\nVin in 0\nA1 out 0 in 0\n",
+            "t\nVin in 0\nA1 out 0 in 0 delay=0\n",
+            "t\nVin in 0\nA1 out 0 in 0 min=1 max=0.5\n",
+            "t\nVin in 0\nA1 out 0 in 0 delay=1 max=2\n",
+        ] {
+            assert!(matches!(parse(bad), Err(Error::Parse { .. })), "{bad}");
+        }
+    }
+
+    #[test]
     fn potentiometer_card() {
         let n = parse("t\nVin in 0\nPVol in out 0 100k taper=log pos=0.25\n").unwrap();
         assert_eq!(
@@ -1151,6 +1278,16 @@ mod tests {
             }
         );
         assert_eq!(n.elements[1].nodes, [1, 2, 0]);
+        assert_eq!(n.elements[1].gang, None);
+
+        let n =
+            parse("t\nVin in 0\nP1 in a 0 10k gang=Decay\nP2 a out 0 10k taper=log gang=decay\n")
+                .unwrap();
+        assert_eq!(n.elements[2].gang.as_deref(), Some("decay"));
+        assert!(matches!(
+            parse("t\nVin in 0\nP1 in out 0 10k gang=x\nA1 d 0 in 0 min=1m max=2m gang=x\n"),
+            Err(Error::Unsupported(_))
+        ));
     }
 
     #[test]

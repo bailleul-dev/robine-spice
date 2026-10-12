@@ -1,9 +1,6 @@
 [workspace]
 resolver = "2"
 members = ["crates/robine-spice"]
-# `tools/` is its own workspace: it carries the ngspice oracle harness, the
-# LiveSPICE schematic converter and the measurement CLI.
-exclude = ["tools"]
 
 [workspace.package]
 edition = "2021"

@@ -1,0 +1,109 @@
+Robine plate reverb
+* Written for robine-spice, after J. Dattorro, "Effect Design, Part 1: Reverberator
+* and Other Filters" (JAES, 1997): four allpass diffusers, then a ring of four
+* allpasses and four delay lines, with his lengths, his coefficients and the
+* seven output taps of his left channel. It is his figure-of-eight tank drawn
+* as the single loop it is. Differences: nothing is modulated, the input enters
+* the ring at one point instead of two, and it is mono.
+* A plate is a mechanical object; nothing here is a circuit one could build. It
+* is in the library because a reverberator is delay lines and filters wired in
+* a loop, which the delay element makes expressible, and as a usable effect.
+* Controls: Predelay (1 to 100 ms), Damping (0 bright, 1 dark), Decay, Mix.
+* Decay and Damping each move several potentiometers at once (gang=).
+Vin in 0 DC 0
+Rin in 0 1e6
+Ebuffer dry 0 in 0 1
+APredelay early 0 dry 0 min=1m max=100m pos=0.3
+* Input bandwidth, 10 kHz.
+Rband early band 1.6e3
+Cband band 0 1e-8
+Eband x0 0 band 0 1
+
+* Input diffusion.
+Ein1a in1.t 0 x0 0 1
+Ein1b in1.v in1.t in1.d 0 -0.75
+Ain1 in1.d 0 in1.v 0 delay=4.771345e-03
+Ein1c in1.u 0 in1.d 0 1
+Ein1d in1 in1.u in1.v 0 0.75
+Ein2a in2.t 0 in1 0 1
+Ein2b in2.v in2.t in2.d 0 -0.75
+Ain2 in2.d 0 in2.v 0 delay=3.595309e-03
+Ein2c in2.u 0 in2.d 0 1
+Ein2d in2 in2.u in2.v 0 0.75
+Ein3a in3.t 0 in2 0 1
+Ein3b in3.v in3.t in3.d 0 -0.625
+Ain3 in3.d 0 in3.v 0 delay=1.273479e-02
+Ein3c in3.u 0 in3.d 0 1
+Ein3d in3 in3.u in3.v 0 0.625
+Ein4a in4.t 0 in3 0 1
+Ein4b in4.v in4.t in4.d 0 -0.625
+Ain4 in4.d 0 in4.v 0 delay=9.307483e-03
+Ein4c in4.u 0 in4.d 0 1
+Ein4d in4 in4.u in4.v 0 0.625
+
+* The ring: what comes back from its end is added to the diffused input.
+* Each quarter is an allpass, a delay line, a low-pass on two of them, and
+* the Decay attenuator (0.98 at most).
+Ering1 ring.t 0 in4 0 1
+Ering2 ring ring.t return 0 1
+Etank1a tank1.t 0 ring 0 1
+Etank1b tank1.v tank1.t tank1.d 0 -0.7
+Atank1 tank1.d 0 tank1.v 0 delay=2.257989e-02
+Etank1c tank1.u 0 tank1.d 0 1
+Etank1d tank1 tank1.u tank1.v 0 0.7
+Aline1 line1 0 tank1 0 delay=1.496253e-01
+Rdamp1 line1 damp1.a 1e3
+PDamping1 damp1.b damp1.b damp1.a 1e4 taper=lin pos=0.3 gang=Damping
+Cdamp1 damp1.b 0 1e-8
+Edamp1 damped1 0 damp1.b 0 1
+PDecay1 damped1 decay1 0 1e5 taper=lin pos=0.5 gang=Decay
+Edecay1 q1 0 decay1 0 0.98
+Etank2a tank2.t 0 q1 0 1
+Etank2b tank2.v tank2.t tank2.d 0 -0.5
+Atank2 tank2.d 0 tank2.v 0 delay=6.048184e-02
+Etank2c tank2.u 0 tank2.d 0 1
+Etank2d tank2 tank2.u tank2.v 0 0.5
+Aline2 line2 0 tank2 0 delay=1.249958e-01
+PDecay2 line2 decay2 0 1e5 taper=lin pos=0.5 gang=Decay
+Edecay2 q2 0 decay2 0 0.98
+Etank3a tank3.t 0 q2 0 1
+Etank3b tank3.v tank3.t tank3.d 0 -0.7
+Atank3 tank3.d 0 tank3.v 0 delay=3.050973e-02
+Etank3c tank3.u 0 tank3.d 0 1
+Etank3d tank3 tank3.u tank3.v 0 0.7
+Aline3 line3 0 tank3 0 delay=1.416955e-01
+Rdamp3 line3 damp3.a 1e3
+PDamping3 damp3.b damp3.b damp3.a 1e4 taper=lin pos=0.3 gang=Damping
+Cdamp3 damp3.b 0 1e-8
+Edamp3 damped3 0 damp3.b 0 1
+PDecay3 damped3 decay3 0 1e5 taper=lin pos=0.5 gang=Decay
+Edecay3 q3 0 decay3 0 0.98
+Etank4a tank4.t 0 q3 0 1
+Etank4b tank4.v tank4.t tank4.d 0 -0.5
+Atank4 tank4.d 0 tank4.v 0 delay=8.924431e-02
+Etank4c tank4.u 0 tank4.d 0 1
+Etank4d tank4 tank4.u tank4.v 0 0.5
+Aline4 line4 0 tank4 0 delay=1.062800e-01
+PDecay4 line4 decay4 0 1e5 taper=lin pos=0.5 gang=Decay
+Edecay4 return 0 decay4 0 0.98
+
+* Wet signal: seven taps, each a short delay line fed like the long one it
+* taps (a line's input, or the inside of an allpass).
+Atap1 tap1 0 tank3 0 delay=8.937872e-03
+Ewet1 wet1 0 tap1 0 0.6
+Atap2 tap2 0 tank3 0 delay=9.992944e-02
+Ewet2 wet2 wet1 tap2 0 0.6
+Atap3 tap3 0 tank4.v 0 delay=6.427875e-02
+Ewet3 wet3 wet2 tap3 0 -0.6
+Atap4 tap4 0 tank4 0 delay=6.706764e-02
+Ewet4 wet4 wet3 tap4 0 0.6
+Atap5 tap5 0 tank1 0 delay=6.686603e-02
+Ewet5 wet5 wet4 tap5 0 -0.6
+Atap6 tap6 0 tank2.v 0 delay=6.283391e-03
+Ewet6 wet6 wet5 tap6 0 -0.6
+Atap7 tap7 0 tank2 0 delay=3.581869e-02
+Ewet7 wet7 wet6 tap7 0 -0.6
+PMix wet7 out dry 5e4 taper=lin pos=0.35
+Rload out 0 1e6
+.input Vin
+.output out

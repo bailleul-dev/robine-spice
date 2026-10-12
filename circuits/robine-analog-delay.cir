@@ -1,0 +1,57 @@
+Robine analog delay
+* Written for robine-spice. Not a model of a particular pedal: the
+* architecture every bucket-brigade delay shares, with an ideal delay line
+* where the chip would be. What gives those pedals their sound is around the
+* chip, and that is circuit here:
+*   - a second-order low-pass before the line and another after it (3.4 kHz),
+*     so every repeat is darker than the one before;
+*   - a diode limiter on what comes out of the line (about +/-2 V), so
+*     repeats pushed past unity saturate and self-oscillate instead of
+*     growing without end;
+*   - Repeat feeds the limited, filtered signal back to the input of the line,
+*     up to a loop gain of 1.1.
+* Controls: Time (30 to 600 ms), Repeat, Mix (0 dry, 1 wet).
+* Not modelled: the chip's clock noise and aliasing, and the compander.
+* Buffers and the summing stage are ideal and run around 0 V.
+Vin in 0 DC 0
+Rin in 0 1e6
+Ebuffer dry 0 in 0 1
+
+* Inverting sum of the dry signal and the feedback.
+Rdry dry sumin 1e4
+Rfeedback feedback sumin 1e4
+Rsum sum sumin 1e4
+Esum sum 0 0 sumin 1e6
+
+* Low-pass before the line (Sallen-Key, Butterworth, 3.4 kHz).
+R1 sum f1 1e4
+R2 f1 f2 1e4
+C1 f1 pre 6.8e-9
+C2 f2 0 3.3e-9
+Epre pre 0 f2 0 1
+
+ATime line 0 pre 0 min=30m max=600m pos=0.6
+
+* Low-pass after the line, same again.
+R3 line g1 1e4
+R4 g1 g2 1e4
+C3 g1 post 6.8e-9
+C4 g2 0 3.3e-9
+Epost post 0 g2 0 1
+
+* Limiter: a quarter of the signal across a diode pair, then four times back,
+* inverted to undo the inversion of the summing stage.
+Epad pad 0 post 0 0.25
+Rlimit pad limited 4.7e3
+D1 limited 0 d1n914
+D2 0 limited d1n914
+Ewet wet 0 limited 0 -4
+
+PRepeat wet repeat 0 1e5 taper=lin pos=0.45
+Efeedback feedback 0 repeat 0 1.1
+
+PMix wet out dry 5e4 taper=lin pos=0.4
+Rload out 0 1e6
+.model d1n914 D(IS=2.52n N=1.752)
+.input Vin
+.output out

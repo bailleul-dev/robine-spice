@@ -22,12 +22,16 @@
 use crate::device::{Device, GMIN};
 use crate::error::Error;
 use crate::linalg::{lu_factor, lu_solve, solve_augmented};
-use crate::netlist::{pot_halves, Element, Kind, Netlist, Taper};
+use crate::netlist::{delay_seconds, pot_halves, Element, Kind, Netlist, Taper};
 
 /// Newton stops once a step moves no port voltage by more than this
 /// (volts). That last step is still taken, and convergence is quadratic, so
 /// the solution is far closer than this to the exact one.
 const TOLERANCE: f64 = 1e-6;
+/// Time constant with which a delay line moves to a new delay time, seconds.
+/// A delay that jumped would click; one that glides bends the pitch of what
+/// is in the line, as a tape or a bucket-brigade chip does.
+const DELAY_GLIDE_SECONDS: f64 = 0.05;
 /// Iteration cap per sample: bounds the worst case on the audio thread.
 const MAX_ITERATIONS: usize = 50;
 /// Iteration cap for the operating point, which runs off the hot path.
@@ -64,17 +68,35 @@ impl Integration {
     }
 }
 
-/// A potentiometer of the circuit, exposed as a control.
+/// Something on the circuit that can be turned while it runs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Control {
-    /// Name of the potentiometer (the netlist name without its `P`).
+    /// Name of the control (the netlist name of its element without the
+    /// leading letter).
     pub name: String,
-    /// Wiper position, `0..=1`.
+    /// Position, `0..=1`.
     pub value: f64,
-    /// Total track resistance in ohms.
-    pub resistance: f64,
-    /// How the position maps to the resistance split.
-    pub taper: Taper,
+    /// What the position sets.
+    pub kind: ControlKind,
+}
+
+/// What a [`Control`] acts on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ControlKind {
+    /// The wiper of a potentiometer.
+    Potentiometer {
+        /// Total track resistance in ohms.
+        resistance: f64,
+        /// How the position maps to the resistance split.
+        taper: Taper,
+    },
+    /// The time of a delay line, geometric between its two ends.
+    DelayTime {
+        /// Delay at position 0, seconds.
+        min_seconds: f64,
+        /// Delay at position 1, seconds.
+        max_seconds: f64,
+    },
 }
 
 /// Counters describing how the nonlinear solver has behaved since the
@@ -118,8 +140,11 @@ struct Layout {
     states: Vec<(usize, Probe)>,
     /// Potentiometer track halves.
     sections: Vec<Probe>,
-    /// For each control, its `(section, is the low half)` entries.
-    control_sections: Vec<Vec<(usize, bool)>>,
+    /// Element index and input (the voltage that gets delayed) of each delay
+    /// line.
+    delays: Vec<(usize, Probe)>,
+    /// What each element lets a control act on, if anything.
+    targets: Vec<Option<Target>>,
     output: Probe,
 }
 
@@ -133,7 +158,8 @@ impl Layout {
             ports: Vec::new(),
             states: Vec::new(),
             sections: Vec::new(),
-            control_sections: Vec::new(),
+            delays: Vec::new(),
+            targets: vec![None; net.elements.len()],
             output: Probe::between(net.output.0, net.output.1),
         };
         for (ei, e) in net.elements.iter().enumerate() {
@@ -214,7 +240,15 @@ impl Layout {
                         mine.push((l.sections.len(), false));
                         l.sections.push(Probe::between(hi, wiper));
                     }
-                    l.control_sections.push(mine);
+                    l.targets[ei] = Some(Target::Pot(mine));
+                }
+                Kind::Delay { range, .. } => {
+                    l.branch[ei] = Some(n);
+                    n += 1;
+                    if range.is_some() {
+                        l.targets[ei] = Some(Target::Delay(l.delays.len()));
+                    }
+                    l.delays.push((ei, Probe::between(nd[2], nd[3])));
                 }
                 Kind::Resistor { .. }
                 | Kind::ISource { .. }
@@ -236,6 +270,15 @@ impl Layout {
             None => format!("unknown {k}"),
         }
     }
+}
+
+/// What a control acts on.
+#[derive(Debug, Clone)]
+enum Target {
+    /// Potentiometer track halves: `(section, is the low half)`.
+    Pot(Vec<(usize, bool)>),
+    /// A delay line, by index.
+    Delay(usize),
 }
 
 /// Dense `n x cols` matrix being assembled.
@@ -280,9 +323,10 @@ impl Stamp<'_> {
 struct Reduced {
     /// Nonlinear ports.
     m: usize,
-    /// Width of the linear drive `z`: states (transient only), input, 1.
+    /// Width of the linear drive `z`: states (transient only), input, 1,
+    /// then what comes out of each delay line.
     zc: usize,
-    /// Kept rows: ports, state readouts, output.
+    /// Kept rows: ports, state readouts, output, delay line inputs.
     nr: usize,
     /// Kept columns: `zc` then the port currents.
     nc: usize,
@@ -312,8 +356,9 @@ impl Reduced {
         let n = l.n;
         let (m, p) = (l.ports.len(), l.sections.len());
         let state_cols = if step.is_some() { l.states.len() } else { 0 };
-        let zc = state_cols + 2;
-        let (input_col, one_col) = (state_cols, state_cols + 1);
+        let zc = state_cols + 2 + l.delays.len();
+        let (input_col, one_col, delay_col) = (state_cols, state_cols + 1, state_cols + 2);
+        let mut delay = 0;
         let cols = zc + m + p;
 
         let mut a = vec![0.0; n * n];
@@ -400,6 +445,20 @@ impl Reduced {
                         a.conductance(node(1), node(2), GMIN);
                         a.conductance(node(1), node(0), GMIN);
                     }
+                    Kind::Delay { .. } => {
+                        let k = l.branch[ei].unwrap();
+                        a.branch(node(0), node(1), k);
+                        match step {
+                            // A source whose value comes out of the line.
+                            Some(_) => rhs.add(Some(k), delay_col + delay, 1.0),
+                            // At rest the line holds what it is fed.
+                            None => {
+                                a.add2(Some(k), node(2), -1.0);
+                                a.add2(Some(k), node(3), 1.0);
+                            }
+                        }
+                        delay += 1;
+                    }
                     // Stamped below, one conductance per track half.
                     Kind::Pot { .. } => {}
                 }
@@ -429,13 +488,14 @@ impl Reduced {
         })?;
         lu_solve(&a, n, &piv, &mut rhs, cols);
 
-        let nr = m + l.states.len() + 1;
+        let nr = m + l.states.len() + 1 + l.delays.len();
         let probes: Vec<Probe> = l
             .ports
             .iter()
             .copied()
             .chain(l.states.iter().map(|s| s.1))
             .chain([l.output])
+            .chain(l.delays.iter().map(|d| d.1))
             .chain(l.sections.iter().copied())
             .collect();
         let mut base = vec![0.0; (nr + p) * cols];
@@ -648,8 +708,77 @@ fn newton(
 #[derive(Debug, Clone)]
 struct ControlState {
     public: Control,
-    /// `(section index, is the low half)`.
-    sections: Vec<(usize, bool)>,
+    /// One member, or several for a gang.
+    members: Vec<(ControlKind, Target)>,
+}
+
+/// A delay line: a ring of past samples read a fractional number of
+/// samples back.
+#[derive(Debug, Clone)]
+struct DelayLine {
+    ring: Vec<f64>,
+    /// Where the next sample goes.
+    write: usize,
+    /// Delay being glided to and delay in effect, in samples.
+    target: f64,
+    current: f64,
+}
+
+impl DelayLine {
+    fn new(longest_seconds: f64, seconds: f64, rate: f64) -> DelayLine {
+        let ring = ((longest_seconds * rate).ceil() as usize + 8).next_power_of_two();
+        let mut line = DelayLine {
+            ring: vec![0.0; ring],
+            write: 0,
+            target: 0.0,
+            current: 0.0,
+        };
+        line.set(seconds, rate);
+        line.current = line.target;
+        line
+    }
+
+    /// Ask for a delay. It cannot be shorter than one sample: the circuit
+    /// is solved with what the line gives before the line is fed.
+    fn set(&mut self, seconds: f64, rate: f64) {
+        self.target = (seconds * rate).clamp(1.0, (self.ring.len() - 4) as f64);
+    }
+
+    fn fill(&mut self, value: f64) {
+        self.ring.fill(value);
+        self.current = self.target;
+    }
+
+    #[inline]
+    fn read(&mut self, glide: f64) -> f64 {
+        self.current += glide * (self.target - self.current);
+        let whole = self.current.floor();
+        let (i, f) = (whole as usize, self.current - whole);
+        let mask = self.ring.len() - 1;
+        // `write` is the newest sample, which is one sample old by now.
+        let back = |k: usize| self.ring[self.write.wrapping_add(1).wrapping_sub(k) & mask];
+        if f == 0.0 {
+            back(i)
+        } else if i >= 2 {
+            // Third-order Lagrange through the four samples around the
+            // point: flat to well above the audio band, unlike a straight
+            // line between two samples.
+            let d = 1.0 + f;
+            let (a, b, c) = (d - 1.0, d - 2.0, d - 3.0);
+            -a * b * c / 6.0 * back(i - 1) + d * b * c / 2.0 * back(i)
+                - d * a * c / 2.0 * back(i + 1)
+                + d * a * b / 6.0 * back(i + 2)
+        } else {
+            (1.0 - f) * back(i) + f * back(i + 1)
+        }
+    }
+
+    #[inline]
+    fn write(&mut self, value: f64) {
+        let mask = self.ring.len() - 1;
+        self.write = (self.write + 1) & mask;
+        self.ring[self.write] = value;
+    }
 }
 
 /// A circuit ready to process audio at one sample rate.
@@ -665,8 +794,14 @@ pub struct Processor {
     devices: Vec<(Device, usize)>,
     transient: Reduced,
     dc: Reduced,
-    /// Linear drive: the states, the input sample, 1.
+    /// Linear drive: the states, the input sample, 1, the delay outputs.
     z: Vec<f64>,
+    delays: Vec<DelayLine>,
+    glide: f64,
+    /// The drive of the DC system: input, supplies, unused delay outputs.
+    dc_drive: Vec<f64>,
+    /// What each delay line is fed at rest.
+    rest_tap: Vec<f64>,
     next: Vec<f64>,
     integration: Integration,
     /// Companion conductance of each capacitor, resistance of each inductor.
@@ -702,21 +837,48 @@ impl Processor {
 
         let mut controls = Vec::new();
         let mut nominal = vec![0.0; l.sections.len()];
-        let pots = net.elements.iter().filter_map(pot_of);
-        for ((name, r, taper, pos), sections) in pots.zip(&l.control_sections) {
-            let (low, high) = pot_halves(r, taper, pos);
-            for &(section, is_low) in sections {
-                nominal[section] = 1.0 / if is_low { low } else { high };
+        let mut delays: Vec<DelayLine> = l
+            .delays
+            .iter()
+            .map(|&(ei, _)| match net.elements[ei].kind {
+                Kind::Delay { seconds, range, .. } => {
+                    DelayLine::new(range.map_or(seconds, |r| r.1), seconds, sample_rate)
+                }
+                _ => unreachable!("only delay elements own a delay line"),
+            })
+            .collect();
+        for (public, elements) in controls_of(net) {
+            let members: Vec<(ControlKind, Target)> = elements
+                .iter()
+                .filter_map(|&ei| {
+                    Some((control_of(&net.elements[ei])?.kind, l.targets[ei].clone()?))
+                })
+                .collect();
+            // Every member of a gang starts at the gang's position.
+            for (kind, target) in &members {
+                match (*kind, target) {
+                    (ControlKind::Potentiometer { resistance, taper }, Target::Pot(sections)) => {
+                        let (low, high) = pot_halves(resistance, taper, public.value);
+                        for &(section, is_low) in sections {
+                            nominal[section] = 1.0 / if is_low { low } else { high };
+                        }
+                    }
+                    (
+                        ControlKind::DelayTime {
+                            min_seconds,
+                            max_seconds,
+                        },
+                        Target::Delay(line),
+                    ) => {
+                        let seconds =
+                            delay_seconds(0.0, Some((min_seconds, max_seconds)), public.value);
+                        delays[*line].set(seconds, sample_rate);
+                        delays[*line].current = delays[*line].target;
+                    }
+                    _ => unreachable!("a control's kind and target are made together"),
+                }
             }
-            controls.push(ControlState {
-                public: Control {
-                    name,
-                    value: pos,
-                    resistance: r,
-                    taper,
-                },
-                sections: sections.clone(),
-            });
+            controls.push(ControlState { public, members });
         }
 
         let transient = Reduced::assemble(net, &l, Some(companion), &nominal)?;
@@ -733,7 +895,7 @@ impl Processor {
             .collect();
 
         let (m, s) = (l.ports.len(), l.states.len());
-        let mut z = vec![0.0; s + 2];
+        let mut z = vec![0.0; s + 2 + delays.len()];
         z[s + 1] = 1.0;
         let mut processor = Processor {
             sample_rate,
@@ -745,6 +907,10 @@ impl Processor {
             dc,
             rest_z: z.clone(),
             z,
+            glide: 1.0 - (-1.0 / (DELAY_GLIDE_SECONDS * sample_rate)).exp(),
+            dc_drive: vec![0.0; 2 + delays.len()],
+            rest_tap: vec![0.0; delays.len()],
+            delays,
             next: vec![0.0; s],
             integration,
             gain,
@@ -775,11 +941,12 @@ impl Processor {
             return false;
         }
         let iterations = self.newton.iterations;
-        let mut drive = [0.0, 1.0];
+        self.dc_drive.fill(0.0);
+        self.dc_drive[1] = 1.0;
         self.rest_v.fill(0.0);
         let mut ok = newton(
             &self.dc,
-            &drive,
+            &self.dc_drive,
             &self.devices,
             &mut self.rest_v,
             &mut self.rest_cur,
@@ -791,10 +958,10 @@ impl Processor {
             // starting from the previous solution.
             self.rest_v.fill(0.0);
             for k in 1..=DC_STEPS {
-                drive[1] = k as f64 / DC_STEPS as f64;
+                self.dc_drive[1] = k as f64 / DC_STEPS as f64;
                 ok = newton(
                     &self.dc,
-                    &drive,
+                    &self.dc_drive,
                     &self.devices,
                     &mut self.rest_v,
                     &mut self.rest_cur,
@@ -812,11 +979,21 @@ impl Processor {
         }
         // At rest a capacitor carries no current and an inductor no
         // voltage, which for both means: history = gain * readout.
+        let zc = self.dc.zc;
+        let readout = |r: usize| {
+            let row = self.dc.row(r);
+            dot(&row[..zc], &self.dc_drive) + dot(&row[zc..], &self.rest_cur)
+        };
         for k in 0..self.s {
-            let row = self.dc.row(self.m + k);
-            let readout = dot(&row[..2], &drive) + dot(&row[2..], &self.rest_cur);
-            self.rest_z[k] = self.gain[k] * readout;
-            self.rest_aux[k] = readout;
+            let at_rest = readout(self.m + k);
+            self.rest_z[k] = self.gain[k] * at_rest;
+            self.rest_aux[k] = at_rest;
+        }
+        // A delay line at rest holds, and gives back, what it is fed.
+        for d in 0..self.delays.len() {
+            let at_rest = readout(self.m + self.s + 1 + d);
+            self.rest_tap[d] = at_rest;
+            self.rest_z[self.s + 2 + d] = at_rest;
         }
         self.rest_valid = true;
         true
@@ -837,13 +1014,19 @@ impl Processor {
         self.s
     }
 
+    /// Number of delay lines.
+    pub fn delay_line_count(&self) -> usize {
+        self.delays.len()
+    }
+
     /// Size of the nonlinear system solved for every sample: one per diode,
     /// two per transistor.
     pub fn nonlinear_port_count(&self) -> usize {
         self.m
     }
 
-    /// The circuit's potentiometers and their current positions.
+    /// The circuit's controls (potentiometers, delay times) and their
+    /// current positions.
     pub fn controls(&self) -> impl ExactSizeIterator<Item = &Control> {
         self.controls.iter().map(|c| &c.public)
     }
@@ -885,11 +1068,12 @@ impl Processor {
             .any(|(a, b)| (a - b).abs() > 1e-9 * scale)
     }
 
-    /// Move a potentiometer. `value` is clamped to `0..=1`.
+    /// Move a control. `value` is clamped to `0..=1`.
     ///
-    /// Real-time safe and cheap (a solve the size of the number of
-    /// potentiometer halves), but it is a step change: ramp the value
-    /// yourself if the circuit passes DC through the control.
+    /// Real-time safe and cheap. A potentiometer costs a solve the size of
+    /// the number of potentiometer halves and is a step change: ramp the
+    /// value yourself if the circuit passes DC through it. A delay time
+    /// glides to its new value by itself.
     ///
     /// # Panics
     /// If `index` is out of range.
@@ -905,6 +1089,27 @@ impl Processor {
         }
         let previous = control.public.value;
         control.public.value = value;
+        let mut touches_circuit = false;
+        for (kind, target) in &control.members {
+            match (*kind, target) {
+                (
+                    ControlKind::DelayTime {
+                        min_seconds,
+                        max_seconds,
+                    },
+                    Target::Delay(line),
+                ) => {
+                    // The circuit is untouched: only where the line is read
+                    // moves.
+                    let seconds = delay_seconds(0.0, Some((min_seconds, max_seconds)), value);
+                    self.delays[*line].set(seconds, self.sample_rate);
+                }
+                _ => touches_circuit = true,
+            }
+        }
+        if !touches_circuit {
+            return;
+        }
         Self::apply(control, &self.nominal, &mut self.dg);
         if !self.transient.update(&self.dg) {
             // Cannot happen for a circuit that was solvable when built, but
@@ -917,10 +1122,16 @@ impl Processor {
     }
 
     fn apply(control: &ControlState, nominal: &[f64], dg: &mut [f64]) {
-        let c = &control.public;
-        let (low, high) = pot_halves(c.resistance, c.taper, c.value);
-        for &(section, is_low) in &control.sections {
-            dg[section] = 1.0 / if is_low { low } else { high } - nominal[section];
+        for (kind, target) in &control.members {
+            let (ControlKind::Potentiometer { resistance, taper }, Target::Pot(sections)) =
+                (*kind, target)
+            else {
+                continue;
+            };
+            let (low, high) = pot_halves(resistance, taper, control.public.value);
+            for &(section, is_low) in sections {
+                dg[section] = 1.0 / if is_low { low } else { high } - nominal[section];
+            }
         }
     }
 
@@ -933,6 +1144,9 @@ impl Processor {
             self.failures += 1;
         }
         self.z.copy_from_slice(&self.rest_z);
+        for (line, &tap) in self.delays.iter_mut().zip(&self.rest_tap) {
+            line.fill(tap);
+        }
         self.aux.copy_from_slice(&self.rest_aux);
         self.v.copy_from_slice(&self.rest_v);
         self.cur.copy_from_slice(&self.rest_cur);
@@ -943,8 +1157,11 @@ impl Processor {
     #[inline]
     pub fn process_sample(&mut self, input: f32) -> f32 {
         let (m, s) = (self.m, self.s);
-        let zc = s + 2;
+        let zc = self.transient.zc;
         self.z[s] = f64::from(input);
+        for (out, line) in self.z[s + 2..].iter_mut().zip(&mut self.delays) {
+            *out = line.read(self.glide);
+        }
         if !newton(
             &self.transient,
             &self.z,
@@ -969,6 +1186,10 @@ impl Processor {
         }
         let row = self.transient.row(m + s);
         let output = dot(&row[..zc], &self.z) + dot(&row[zc..], &self.cur);
+        for (d, line) in self.delays.iter_mut().enumerate() {
+            let row = self.transient.row(m + s + 1 + d);
+            line.write(dot(&row[..zc], &self.z) + dot(&row[zc..], &self.cur));
+        }
         self.z[..s].copy_from_slice(&self.next);
         output as f32
     }
@@ -1001,16 +1222,56 @@ impl Processor {
     }
 }
 
-/// `(control name, resistance, taper, position)` of a potentiometer.
-pub(crate) fn pot_of(e: &Element) -> Option<(String, f64, Taper, f64)> {
-    match e.kind {
-        Kind::Pot { r, taper, pos } => {
-            let name = match e.name.chars().next() {
-                Some(c) if e.name.len() > 1 => e.name[c.len_utf8()..].to_string(),
-                _ => e.name.clone(),
-            };
-            Some((name, r, taper, pos))
+/// The control an element gives the circuit, if any: every potentiometer,
+/// and every delay line with a range.
+pub(crate) fn control_of(e: &Element) -> Option<Control> {
+    let (value, kind) = match e.kind {
+        Kind::Pot { r, taper, pos } => (
+            pos,
+            ControlKind::Potentiometer {
+                resistance: r,
+                taper,
+            },
+        ),
+        Kind::Delay {
+            range: Some((min_seconds, max_seconds)),
+            pos,
+            ..
+        } => (
+            pos,
+            ControlKind::DelayTime {
+                min_seconds,
+                max_seconds,
+            },
+        ),
+        _ => return None,
+    };
+    let name = match (&e.gang, e.name.chars().next()) {
+        (Some(gang), _) => gang.clone(),
+        (None, Some(c)) if e.name.len() > 1 => e.name[c.len_utf8()..].to_string(),
+        _ => e.name.clone(),
+    };
+    Some(Control { name, value, kind })
+}
+
+/// The circuit's controls in netlist order, each with the elements it
+/// moves: one, or the members of a gang. A gang takes the position and the
+/// description of its first member.
+pub(crate) fn controls_of(net: &Netlist) -> Vec<(Control, Vec<usize>)> {
+    let mut controls: Vec<(Control, Vec<usize>)> = Vec::new();
+    for (ei, e) in net.elements.iter().enumerate() {
+        let Some(control) = control_of(e) else {
+            continue;
+        };
+        let gang = e.gang.as_ref().and_then(|_| {
+            controls
+                .iter_mut()
+                .find(|c| c.0.name.eq_ignore_ascii_case(&control.name))
+        });
+        match gang {
+            Some(existing) => existing.1.push(ei),
+            None => controls.push((control, vec![ei])),
         }
-        _ => None,
     }
+    controls
 }

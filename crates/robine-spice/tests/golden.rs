@@ -1,7 +1,7 @@
 //! The reference circuits against ngspice.
 //!
 //! The fixtures hold a test signal and what ngspice 46 returns for the same
-//! flattened circuit (`spice-lab golden`, see the Makefile). ngspice solves
+//! flattened circuit (`make spice-golden` in robine-wavelab). ngspice solves
 //! with a much finer time step, so the difference is this crate's
 //! discretisation error at the fixture's 192 kHz: it must stay where it was
 //! measured when the fixtures were made.

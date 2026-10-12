@@ -37,15 +37,3 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - run: cargo check --release --target wasm32-unknown-unknown
-
-  tools:
-    name: tools + ngspice comparison
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - run: sudo apt-get update && sudo apt-get install -y ngspice
-      - run: make tools
-      - run: cd tools && cargo test --release
-      - run: tools/target/release/spice-lab compare -c circuits/mxr-distortion-plus.cir --rates 48000,96000,192000
-      - run: tools/target/release/spice-lab bench -c circuits/big-muff-pi.cir --peak 0.3 --rates 48000 --seconds 1 --iters 1

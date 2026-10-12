@@ -284,6 +284,163 @@ fn controls_know_whether_they_touch_the_nonlinear_solve() {
     assert!(!p.control_shapes_nonlinear_solve(p.control_index("Volume").unwrap()));
 }
 
+#[test]
+fn a_delay_line_gives_back_what_it_was_fed() {
+    // 48 samples exactly: the impulse comes out untouched, 48 samples on.
+    let mut p = build("delay\nVin in 0\nRin in 0 1k\nA1 out 0 in 0 delay=1m\nRl out 0 1k\n");
+    let mut input = vec![0.0f32; 200];
+    input[3] = 0.7;
+    let output = run(&mut p, &input);
+    for (n, &y) in output.iter().enumerate() {
+        let want = if n == 51 { 0.7 } else { 0.0 };
+        assert!((y - want).abs() < 1e-7, "sample {n}: {y}");
+    }
+
+    // 100.5 samples: between two samples the line interpolates, and a 1 kHz
+    // tone comes out at full level, 100.5 samples late.
+    let mut p = build("delay\nVin in 0\nRin in 0 1k\nA1 out 0 in 0 delay=2.09375m\nRl out 0 1k\n");
+    let output = run(&mut p, &sine(1_000.0, 1.0, 4_800));
+    for n in [2_000usize, 2_013, 3_777] {
+        let want = (TAU * 1_000.0 * (n as f64 - 100.5) / RATE).sin();
+        assert!(
+            (f64::from(output[n]) - want).abs() < 1e-4,
+            "sample {n}: {} vs {want}",
+            output[n]
+        );
+    }
+}
+
+/// An echo: the line is fed the input plus half of its own output.
+const ECHO: &str = "echo\n\
+     Vin in 0\n\
+     Rin in 0 1k\n\
+     E1 a 0 in 0 1\n\
+     E2 sum a wet 0 0.5\n\
+     ATime wet 0 sum 0 min=1m max=4m pos=0\n\
+     Rl wet 0 1k\n\
+     .output wet\n";
+
+#[test]
+fn feedback_around_a_delay_line_makes_decaying_repeats() {
+    let mut p = build(ECHO);
+    let mut input = vec![0.0f32; 300];
+    input[0] = 1.0;
+    let output = run(&mut p, &input);
+    for (n, &y) in output.iter().enumerate() {
+        // Repeats every 48 samples, each half the one before.
+        let want = if n > 0 && n % 48 == 0 {
+            0.5f32.powi(n as i32 / 48 - 1)
+        } else {
+            0.0
+        };
+        assert!((y - want).abs() < 1e-6, "sample {n}: {y} vs {want}");
+    }
+}
+
+#[test]
+fn a_delay_time_is_a_control_that_glides() {
+    let mut p = build(ECHO);
+    let time = p.control_index("Time").unwrap();
+    assert!(matches!(
+        p.controls().next().unwrap().kind,
+        robine_spice::ControlKind::DelayTime { min_seconds, max_seconds }
+            if min_seconds == 1e-3 && max_seconds == 4e-3
+    ));
+    // The delay time is not part of the circuit's equations.
+    assert!(!p.control_shapes_nonlinear_solve(time));
+
+    // Halfway is geometric: 2 ms. While the line glides there a steady tone
+    // is bent in pitch; once it has arrived, the repeats are 96 samples
+    // apart.
+    p.set_control(time, 0.5);
+    run(&mut p, &sine(440.0, 0.2, 48_000));
+    let mut input = vec![0.0f32; 48_000];
+    let quiet = run(&mut p, &input);
+    assert!(
+        quiet[40_000..].iter().all(|v| v.abs() < 1e-6),
+        "the echo has not died away"
+    );
+    input[0] = 1.0;
+    let output = run(&mut p, &input[..400]);
+    let peak = (1..400)
+        .max_by(|&a, &b| output[a].abs().total_cmp(&output[b].abs()))
+        .unwrap();
+    assert_eq!(peak, 96, "first repeat at sample {peak}");
+    assert!((output[192] - 0.5 * output[96]).abs() < 1e-3);
+
+    // Reset empties the line and lands on the new time at once.
+    run(&mut p, &sine(440.0, 0.2, 1_000));
+    p.set_control(time, 1.0);
+    p.reset();
+    let output = run(&mut p, &input[..400]);
+    assert!(output[..192].iter().all(|v| v.abs() < 1e-7));
+    assert!((output[192] - 1.0).abs() < 1e-6, "{}", output[192]);
+    assert_eq!(p.solver_stats().failures, 0);
+}
+
+#[test]
+fn ganged_potentiometers_are_one_control() {
+    // Two dividers in a row, each buffered, moved by one control: the level
+    // is the square of what one would give.
+    let p = |positions: &str| {
+        build(&format!(
+            "gang\n\
+             Vin in 0\n\
+             Rin in 0 1k\n\
+             PLevel1 in a 0 10k {positions} gang=Level\n\
+             E1 b 0 a 0 1\n\
+             PLevel2 b c 0 10k gang=Level\n\
+             E2 out 0 c 0 1\n\
+             Rl out 0 1k\n"
+        ))
+    };
+    let mut moved = p("pos=0.5");
+    assert_eq!(moved.controls().len(), 1);
+    assert_eq!(moved.controls().next().unwrap().name, "Level");
+    // The second member starts where the first one is, whatever it says.
+    assert!((moved.process_sample(1.0) - 0.25).abs() < 1e-6);
+    moved.set_control(0, 0.8);
+    assert!((moved.process_sample(1.0) - 0.64).abs() < 1e-6);
+    assert!((p("pos=0.8").process_sample(1.0) - 0.64).abs() < 1e-6);
+    // And the deck given to the reference simulator says the same.
+    let deck = Circuit::parse(
+        "gang\nVin in 0\nPLevel1 in a 0 10k gang=Level\nE1 b 0 a 0 1\nPLevel2 b out 0 10k gang=Level\n",
+    )
+    .unwrap()
+    .to_spice(&[0.8]);
+    assert_eq!(deck.matches("8e3").count(), 2, "{deck}");
+}
+
+#[test]
+fn a_delay_line_rests_at_what_it_is_fed() {
+    // The line sits on a 4.5 V bias: at rest it must already hold it, or
+    // the circuit would start with a thump one delay long.
+    let mut p = build(
+        "biased delay\n\
+         Vin in 0\n\
+         C1 in a 100n\n\
+         R1 bias a 1Meg\n\
+         Vbias bias 0 4.5\n\
+         A1 d 0 a 0 delay=5m\n\
+         D1 d out dd\n\
+         R2 out 0 10k\n\
+         .model dd D(IS=2.52n N=1.752)\n",
+    );
+    let quiet = run(&mut p, &vec![0.0; 1_000]);
+    assert!(quiet[0] > 3.5, "{}", quiet[0]);
+    let spread = quiet
+        .iter()
+        .fold(0.0f32, |m, v| m.max((v - quiet[0]).abs()));
+    assert!(spread < 1e-6, "{spread}");
+
+    // Repeats that do not decay have no resting state.
+    let runaway = Circuit::parse(
+        "t\nVin in 0\nE1 a 0 in 0 1\nE2 s a w 0 1\nA1 w 0 s 0 delay=1m\n.output w\n",
+    )
+    .unwrap();
+    assert!(matches!(runaway.build(RATE), Err(Error::Singular(_))));
+}
+
 /// A 1 MOhm input, the load a pedal or a DI presents to a guitar.
 const HIGH_Z_INPUT: &str = "input\nVin in 0\nRin in 0 1Meg\n.output in\n";
 
@@ -465,6 +622,11 @@ fn exported_deck_is_plain_spice() {
     assert!(deck.contains("RPVol.low 0 w"), "{deck}");
     assert!(deck.contains("RPVol.high out w 7.5e4"), "{deck}");
     assert!(deck.contains("NPN(IS=1e-14 BF=3e2 BR=2e0)"), "{deck}");
+    let echo = Circuit::parse(ECHO).unwrap().to_spice(&[1.0]);
+    assert!(
+        echo.contains("TATime ATime.b 0 ATime.c 0 Z0=50 TD=4e-3"),
+        "{echo}"
+    );
     assert!(
         !deck
             .lines()

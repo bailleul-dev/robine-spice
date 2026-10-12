@@ -205,6 +205,7 @@ pub(crate) fn attach(net: &Netlist, source: Source) -> Result<Netlist, Error> {
             .map(|n| node(n, &mut net))
             .collect::<Result<Vec<_>, _>>()?;
         net.elements.push(Element {
+            gang: None,
             name: name.to_string(),
             nodes,
             kind,

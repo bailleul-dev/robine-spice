@@ -1,10 +1,12 @@
 # Circuits
 
-45 netlists in the dialect documented in the `robine-spice` crate. Two are
-written by hand (see [the Phase 90](#the-phase-90-and-its-oscillator) and
-[the powered Distortion +](#the-distortion--on-a-real-supply)); the other 43
-are converted by `spice-lab convert` (`make convert`) from the test
-schematics of
+47 netlists in the dialect documented in the `robine-spice` crate. Four are
+written by hand (see [the Phase 90](#the-phase-90-and-its-oscillator),
+[the powered Distortion +](#the-distortion--on-a-real-supply) and
+[the delay and the reverb](#a-delay-and-a-reverb)); the other 43 are
+converted by `spice-lab convert` (`make spice-convert` in
+[robine-wavelab](https://github.com/bailleul-dev/robine-wavelab)) from the
+test schematics of
 [LiveSPICE](https://github.com/dsharlet/LiveSPICE) at commit `b2a4bb0`:
 `Tests/Examples` and `Tests/Unstable` at the top level, the small building
 blocks of `Tests/Circuits` in `basics/`. LiveSPICE is MIT licensed, copyright
@@ -13,7 +15,7 @@ its work.
 
 ## What was measured
 
-`spice-lab survey circuits` (`make survey`), Apple M1, 2026-10-12, netlist
+`spice-lab survey circuits` (`make spice-survey` in robine-wavelab), Apple M1, 2026-10-12, netlist
 control positions, 0.5 V peak test signal:
 
 * `ns/sample`, `CPU %`: one second at 48 kHz, one core;
@@ -47,6 +49,8 @@ control positions, 0.5 V peak test signal:
 | orange-squeezer-compressor | 5 | 8 | 2 | 525 | 2.52 | 0 | 0.2685 | -68.5 dB | -69.9 dB |
 | passive-1storder-lowpass-rc | 0 | 1 | 0 | 11 | 0.05 | 0 | 0.0859 | -88.8 dB | -111.8 dB |
 | pro-co-rat | 5 | 10 | 3 | 875 | 4.20 | 0 | 0.1177 | -31.3 dB | -60.7 dB |
+| robine-analog-delay | 1 | 4 | 3 | 180 | 0.87 | 0 | 0.1070 | -67.8 dB | -91.8 dB |
+| robine-plate-reverb | 0 | 3 | 4 | 210 | 1.01 | 0 | 0.0723 | -70.7 dB | timeout |
 | triode-stage | 2 | 4 | 1 | 469 | 2.25 | 0 | 2.1098 | -54.5 dB | -75.7 dB |
 | basics/59-bassman-preamp | 6 | 3 | 1 | 1526 | 7.33 | 0 | 53.4515 | -89.2 dB | -89.1 dB |
 | basics/59-bassman-tone-stack | 0 | 3 | 3 | 19 | 0.09 | 0 | 0.0751 | -60.2 dB | -84.2 dB |
@@ -155,3 +159,35 @@ couple of milliamps whatever it plays. The netlist is there as the pattern
 for circuits where the supply does matter, and for starving it on purpose
 (raise `Rsupply`). It costs 2.4 times the ideal version, for two more
 nonlinear ports.
+
+## A delay and a reverb
+
+No LiveSPICE schematic is a delay or a reverb, for a reason: their heart is
+not a circuit a simulator can draw. It is a bucket-brigade chip clocked a
+thousand times a millisecond, a tape, a spring, a plate. The delay element
+(`A` in the netlist) stands for that heart, as an ideal line that reads a
+voltage and gives it back later. Both netlists are written by hand around it.
+
+`robine-analog-delay.cir` is the architecture bucket-brigade delays share,
+not a particular pedal: a second-order low-pass before the line and one
+after it, so that each repeat is darker than the last; a diode limiter on
+what comes back, so that repeats pushed past unity saturate and
+self-oscillate instead of growing without end; `Time` from 30 to 600 ms,
+gliding when turned. Measured on an impulse at the netlist settings: repeats
+181 ms apart, each 8 dB under the one before; with `Repeat` at full they
+hold their level and build up to the limiter. Not modelled: the chip's clock
+noise and aliasing, and the compander.
+
+`robine-plate-reverb.cir` is J. Dattorro's plate reverberator ("Effect
+Design, Part 1", JAES 1997) written as a netlist: four allpass diffusers, a
+ring of four allpasses and four delay lines with his lengths and
+coefficients, his seven left-channel output taps. Nothing is modulated and
+it is mono. `Decay` and `Damping` are ganged controls (`gang=`), each moving
+several potentiometers. Measured reverberation time at the netlist damping:
+1.1 s with `Decay` at 0.3, 1.7 s at 0.5, 3.2 s at 0.7, about 9 s at 0.9.
+
+Both are compared with ngspice in the table above, the line being given to it
+as a matched transmission line between two buffers. The reverb's 192 kHz run
+does not finish within the survey's time limit. Neither has been listened
+to by the author of the netlists; the measurements say they do what the
+design says, not that they sound good.

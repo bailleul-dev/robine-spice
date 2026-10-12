@@ -55,10 +55,14 @@
 //! | `U<name> plate grid screen cathode <model>` | pentode, `.model <m> PENTODE(MU= EX= KG1= KG2= KP= KVB= RGK= VG= KN=)` |
 //! | `X<name> nodes... <subckt>` | subcircuit instance, `.subckt <s> ports...` / `.ends` |
 //! | `P<name> high wiper low <ohms> [taper=lin\|log\|antilog] [pos=0..1]` | potentiometer |
+//! | `A<name> + - c+ c- delay=<seconds>` | delay line: a source repeating the control voltage later |
+//! | `A<name> + - c+ c- min=<s> max=<s> [pos=0..1]` | the same, its delay time being a control |
 //! | `.input <vsource>` | the source the audio drives (default `Vin`) |
 //! | `.output <node> [<ref>]` | where the output is read (default `out`) |
 //!
-//! `P`, `U`, `.input` and `.output` are the extensions. A variable
+//! `P`, `U`, `A`, `.input` and `.output` are the extensions. Potentiometers
+//! (or delay times) given the same `gang=<name>` form one control of that
+//! name, as the sections of a multi-gang pot do. A variable
 //! resistor is a potentiometer with its wiper tied to one end. An ideal
 //! transformer is an `E` and an `F` around a zero-volt sense source, and
 //! op-amps are subcircuits built from the cards above (see `circuits/` in
@@ -74,6 +78,15 @@
 //! * `CLTRIODE`: the Child-Langmuir three-halves law, no grid current;
 //! * `PENTODE`: Koren's pentode, with a grid that conducts through `RGK`
 //!   above `VG` after a knee `KN` volts wide; the defaults are a 6V6.
+//!
+//! A delay line (`A`) is what a circuit simulator cannot draw: the bucket
+//! brigade of an analog delay, a tape loop, the path through a spring or a
+//! plate. It is ideal and takes nothing from the circuit: it reads a
+//! voltage and gives it back later, at least one sample later. Everything
+//! around it, the filters, the feedback, the stage that saturates when the
+//! repeats run away, is circuit like the rest. A delay time that is a
+//! control glides to its new value, bending the pitch of what is in the
+//! line as tape and bucket brigades do.
 //!
 //! [`Circuit::to_spice`] writes tubes as behavioural sources, so that a
 //! netlist with tubes can still be checked against a SPICE simulator.
@@ -106,5 +119,5 @@ mod source;
 pub use circuit::Circuit;
 pub use error::Error;
 pub use netlist::Taper;
-pub use solver::{Control, Integration, Processor, SolverStats};
+pub use solver::{Control, ControlKind, Integration, Processor, SolverStats};
 pub use source::{Guitar, Source};

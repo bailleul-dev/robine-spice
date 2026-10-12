@@ -1,7 +1,7 @@
 use crate::device::TriodeModel;
 use crate::error::Error;
-use crate::netlist::{self, pot_halves, Kind, Netlist};
-use crate::solver::{pot_of, Control, Integration, Processor};
+use crate::netlist::{self, delay_seconds, pot_halves, Kind, Netlist};
+use crate::solver::{controls_of, Control, Integration, Processor};
 use crate::source::{self, Source};
 use std::fmt::Write as _;
 use std::path::Path;
@@ -23,17 +23,7 @@ impl Circuit {
     }
 
     fn from_netlist(net: Netlist) -> Circuit {
-        let controls = net
-            .elements
-            .iter()
-            .filter_map(pot_of)
-            .map(|(name, resistance, taper, value)| Control {
-                name,
-                value,
-                resistance,
-                taper,
-            })
-            .collect();
+        let controls = controls_of(&net).into_iter().map(|c| c.0).collect();
         Circuit { net, controls }
     }
 
@@ -63,8 +53,8 @@ impl Circuit {
         &self.net.title
     }
 
-    /// The circuit's potentiometers at their netlist positions, in netlist
-    /// order. A [`Processor`] numbers its controls the same way.
+    /// The circuit's controls (potentiometers, delay times) at their
+    /// netlist positions, in netlist order. A [`Processor`] numbers its controls the same way.
     pub fn controls(&self) -> &[Control] {
         &self.controls
     }
@@ -125,7 +115,13 @@ impl Circuit {
         let net = &self.net;
         let mut out = format!("* {}\n", net.title);
         let mut models = String::new();
-        let mut control = 0;
+        // Position of the control each element belongs to, if any.
+        let mut position = vec![None; net.elements.len()];
+        for (index, (control, members)) in controls_of(net).into_iter().enumerate() {
+            for ei in members {
+                position[ei] = Some(positions.get(index).copied().unwrap_or(control.value));
+            }
+        }
         for (ei, e) in net.elements.iter().enumerate() {
             let node = |i: usize| net.nodes[e.nodes[i]].as_str();
             let name = &e.name;
@@ -239,9 +235,23 @@ impl Circuit {
                         kvb = m.kvb
                     )
                 }
+                // An ideal delay, the SPICE way: a matched transmission
+                // line between two buffers. The line halves the voltage,
+                // the second buffer gives it back.
+                Kind::Delay {
+                    seconds,
+                    range,
+                    pos,
+                } => {
+                    let seconds = delay_seconds(seconds, range, position[ei].unwrap_or(pos));
+                    let _ = writeln!(out, "E{name}.in {name}.a 0 {} {} 1", node(2), node(3));
+                    let _ = writeln!(out, "R{name}.in {name}.a {name}.b 50");
+                    let _ = writeln!(out, "T{name} {name}.b 0 {name}.c 0 Z0=50 TD={seconds:e}");
+                    let _ = writeln!(out, "R{name}.out {name}.c 0 50");
+                    writeln!(out, "E{name} {} {} {name}.c 0 2", node(0), node(1))
+                }
                 Kind::Pot { r, taper, pos } => {
-                    let pos = positions.get(control).copied().unwrap_or(pos);
-                    control += 1;
+                    let pos = position[ei].unwrap_or(pos);
                     let (low, high) = pot_halves(r, taper, pos.clamp(0.0, 1.0));
                     let _ = writeln!(
                         out,
