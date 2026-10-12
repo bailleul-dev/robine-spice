@@ -1,6 +1,13 @@
 [workspace]
 resolver = "2"
-members = ["crates/robine-spice", "crates/robine-spice-schematic"]
+members = [
+    "crates/robine-spice",
+    "crates/robine-spice-schematic",
+    "crates/robine-spice-editor",
+]
+# The editor pulls in a GUI toolkit and the plugin framework: build it on
+# purpose (`cargo build -p robine-spice-editor`), not with the libraries.
+default-members = ["crates/robine-spice", "crates/robine-spice-schematic"]
 
 [workspace.package]
 edition = "2021"

@@ -1,0 +1,21 @@
+[package]
+name = "robine-spice-editor"
+version = "0.1.0"
+description = "Schematic editor and live player for robine-spice circuits: standalone, CLAP and VST3"
+publish = false
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lib]
+# `cdylib` is the plugin, `lib` is what the standalone binary links.
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+robine-spice = { path = "../robine-spice" }
+robine-spice-schematic = { path = "../robine-spice-schematic" }
+nice-plug = { version = "0.4.2", features = ["standalone", "assert_process_allocs"] }
+nice-plug-iced = { version = "0.4.1", features = ["canvas"] }
+atomic_float = "1.1"
+crossbeam-queue = "0.3"
