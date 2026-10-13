@@ -1,0 +1,45 @@
+Robine chorus
+* Written for robine-spice. Not a model of a particular pedal: the
+* architecture every bucket-brigade chorus shares, with an ideal delay line
+* where the chip would be. The line's time is swept by an oscillator, which
+* bends the pitch of what is in it up and down, and the result is mixed
+* with the dry signal.
+*   - Delay is the time the sweep moves around, 2.5 to 10 ms.
+*   - Rate is the oscillator's frequency, 0.1 to 8 Hz. The oscillator is a
+*     source, not a circuit.
+*   - Depth is how much of the oscillator reaches the line's sweep input,
+*     where one volt would cover the whole range: up to a quarter of a volt,
+*     the time then moving by a factor of 1.4 either way.
+*   - Mix: 0 dry, 1 wet (a vibrato); a chorus is in the middle.
+*   - A second-order low-pass before the line and another after it (7 kHz),
+*     as around the chip.
+* Not modelled: the chip's clock noise and aliasing, and the compander.
+* Buffers are ideal and run around 0 V.
+Vin in 0 DC 0
+Rin in 0 1e6
+Ebuffer dry 0 in 0 1
+
+* Low-pass before the line (Sallen-Key, Butterworth, 7 kHz).
+R1 dry f1 1e4
+R2 f1 f2 1e4
+C1 f1 pre 3.3e-9
+C2 f2 0 1.5e-9
+Epre pre 0 f2 0 1
+
+ADelay line 0 pre 0 min=2.5m max=10m pos=0.5 sweep=mod
+
+* Low-pass after the line, same again.
+R3 line g1 1e4
+R4 g1 g2 1e4
+C3 g1 wet 3.3e-9
+C4 g2 0 1.5e-9
+Ewet wet 0 g2 0 1
+
+VRate lfo 0 SIN(0 1 0.8) min=0.1 max=8
+Rlfo lfo top 3e5
+PDepth top mod 0 1e5 taper=lin pos=0.5
+
+PMix wet out dry 5e4 taper=lin pos=0.5
+Rload out 0 1e6
+.input Vin
+.output out

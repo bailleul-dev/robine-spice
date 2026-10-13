@@ -1,6 +1,6 @@
 use crate::device::TriodeModel;
 use crate::error::Error;
-use crate::netlist::{self, delay_seconds, pot_halves, Kind, Netlist};
+use crate::netlist::{self, delay_seconds, pot_halves, wave_hertz, Kind, Netlist, Shape};
 use crate::solver::{controls_of, Control, Integration, Processor};
 use crate::source::{self, Source};
 use std::fmt::Write as _;
@@ -141,8 +141,41 @@ impl Circuit {
                         crate::solver::DC_WINDING_RESISTANCE
                     )
                 }
-                Kind::VSource { dc } | Kind::ISource { dc } => {
+                Kind::VSource { dc, wave: None } | Kind::ISource { dc, wave: None } => {
                     writeln!(out, "{name} {} {} DC {dc:e}", node(0), node(1))
+                }
+                Kind::VSource {
+                    wave: Some(wave), ..
+                }
+                | Kind::ISource {
+                    wave: Some(wave), ..
+                } => {
+                    let hertz =
+                        wave_hertz(wave.hertz, wave.range, position[ei].unwrap_or(wave.pos));
+                    let function = match wave.shape {
+                        Shape::Sine {
+                            offset,
+                            amplitude,
+                            phase,
+                        } => format!(
+                            "SIN({offset:e} {amplitude:e} {hertz:e} 0 0 {:e})",
+                            phase * 360.0
+                        ),
+                        Shape::Pulse {
+                            low,
+                            high,
+                            rise,
+                            width,
+                            fall,
+                        } => format!(
+                            "PULSE({low:e} {high:e} 0 {:e} {:e} {:e} {:e})",
+                            rise / hertz,
+                            fall / hertz,
+                            width / hertz,
+                            1.0 / hertz
+                        ),
+                    };
+                    writeln!(out, "{name} {} {} {function}", node(0), node(1))
                 }
                 Kind::Vccs { g: v } | Kind::Vcvs { gain: v } => writeln!(
                     out,
@@ -152,17 +185,75 @@ impl Circuit {
                     node(2),
                     node(3)
                 ),
-                Kind::Diode { is, n } => {
-                    let _ = writeln!(models, ".model m{ei} D(IS={is:e} N={n:e})");
+                Kind::Diode(m) => {
+                    let _ = write!(models, ".model m{ei} D(IS={:e} N={:e}", m.is, m.n);
+                    if m.tt > 0.0 {
+                        let _ = write!(models, " TT={:e}", m.tt);
+                    }
+                    let d = m.depletion;
+                    if d.cj0 > 0.0 {
+                        let _ = write!(
+                            models,
+                            " CJO={:e} VJ={:e} M={:e} FC={:e}",
+                            d.cj0, d.vj, d.m, d.fc
+                        );
+                    }
+                    models.push_str(")\n");
                     writeln!(out, "{name} {} {} m{ei}", node(0), node(1))
                 }
-                Kind::Bjt { pnp, is, bf, br } => {
-                    let polarity = if pnp { "PNP" } else { "NPN" };
+                Kind::Bjt(m) => {
+                    let polarity = if m.pnp { "PNP" } else { "NPN" };
+                    let _ = write!(
+                        models,
+                        ".model m{ei} {polarity}(IS={:e} BF={:e} BR={:e}",
+                        m.is, m.bf, m.br
+                    );
+                    // Only what departs from SPICE's defaults is written.
+                    let extras = [
+                        ("VAF", m.inv_vaf, m.inv_vaf > 0.0, true),
+                        ("VAR", m.inv_var, m.inv_var > 0.0, true),
+                        ("TF", m.tf, m.tf > 0.0, false),
+                        ("TR", m.tr, m.tr > 0.0, false),
+                    ];
+                    for (key, value, given, inverted) in extras {
+                        if given {
+                            let value = if inverted { 1.0 / value } else { value };
+                            let _ = write!(models, " {key}={value:e}");
+                        }
+                    }
+                    for (c, v, grading, layer) in
+                        [("CJE", "VJE", "MJE", m.be), ("CJC", "VJC", "MJC", m.bc)]
+                    {
+                        if layer.cj0 > 0.0 {
+                            let _ = write!(
+                                models,
+                                " {c}={:e} {v}={:e} {grading}={:e} FC={:e}",
+                                layer.cj0, layer.vj, layer.m, layer.fc
+                            );
+                        }
+                    }
+                    models.push_str(")\n");
+                    writeln!(out, "{name} {} {} {} m{ei}", node(0), node(1), node(2))
+                }
+                // The channel's width and length are folded into KP.
+                Kind::Mosfet(m) => {
+                    let polarity = if m.p_channel { "PMOS" } else { "NMOS" };
                     let _ = writeln!(
                         models,
-                        ".model m{ei} {polarity}(IS={is:e} BF={bf:e} BR={br:e})"
+                        ".model m{ei} {polarity}(LEVEL=1 VTO={:e} KP={:e} LAMBDA={:e} IS={:e})",
+                        m.vto,
+                        2.0 * m.beta,
+                        m.lambda,
+                        m.is
                     );
-                    writeln!(out, "{name} {} {} {} m{ei}", node(0), node(1), node(2))
+                    writeln!(
+                        out,
+                        "{name} {} {} {} {} m{ei}",
+                        node(0),
+                        node(1),
+                        node(2),
+                        node(3)
+                    )
                 }
                 Kind::Cccs { gain, control } => writeln!(
                     out,
@@ -173,11 +264,19 @@ impl Circuit {
                 ),
                 Kind::Jfet(m) => {
                     let polarity = if m.p_channel { "PJF" } else { "NJF" };
-                    let _ = writeln!(
+                    let _ = write!(
                         models,
-                        ".model m{ei} {polarity}(VTO={:e} BETA={:e} LAMBDA={:e} IS={:e})",
+                        ".model m{ei} {polarity}(VTO={:e} BETA={:e} LAMBDA={:e} IS={:e}",
                         m.vto, m.beta, m.lambda, m.is
                     );
+                    if m.gs.cj0 > 0.0 || m.gd.cj0 > 0.0 {
+                        let _ = write!(
+                            models,
+                            " CGS={:e} CGD={:e} PB={:e} FC={:e}",
+                            m.gs.cj0, m.gd.cj0, m.gs.vj, m.gs.fc
+                        );
+                    }
+                    models.push_str(")\n");
                     writeln!(out, "{name} {} {} {} m{ei}", node(0), node(1), node(2))
                 }
                 // SPICE has no tubes: their currents are written out as
@@ -242,8 +341,14 @@ impl Circuit {
                     seconds,
                     range,
                     pos,
+                    swept,
                 } => {
                     let seconds = delay_seconds(seconds, range, position[ei].unwrap_or(pos));
+                    if swept {
+                        // SPICE's line has one length: the sweep is left out.
+                        let _ =
+                            writeln!(out, "* {name}: its sweep by v({}) is not written", node(4));
+                    }
                     let _ = writeln!(out, "E{name}.in {name}.a 0 {} {} 1", node(2), node(3));
                     let _ = writeln!(out, "R{name}.in {name}.a {name}.b 50");
                     let _ = writeln!(out, "T{name} {name}.b 0 {name}.c 0 Z0=50 TD={seconds:e}");

@@ -87,7 +87,7 @@ fn every_circuit_exports_a_deck_without_extensions() {
         for line in deck.lines().skip(1) {
             let first = line.chars().next().unwrap_or('*').to_ascii_uppercase();
             assert!(
-                "*.RCLVIGEFDQJBT".contains(first),
+                "*.RCLVIGEFDQJMBT".contains(first),
                 "{}: `{line}` is not plain SPICE",
                 path.display()
             );

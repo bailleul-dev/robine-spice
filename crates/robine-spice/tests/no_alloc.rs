@@ -59,6 +59,10 @@ fn the_audio_path_never_allocates() {
         "fender-5e3.cir",
         "robine-analog-delay.cir",
         "robine-plate-reverb.cir",
+        "robine-tremolo.cir",
+        "robine-chorus.cir",
+        "robine-mosfet-overdrive.cir",
+        "robine-treble-booster.cir",
     ] {
         let mut p: Processor = circuit(name).build(48_000.0).unwrap();
         let input: Vec<f32> = (0..1_000).map(|i| (i as f32 * 0.01).sin() * 0.5).collect();

@@ -3,7 +3,9 @@
 //! Subcircuits are expanded here, so the rest of the crate only ever sees
 //! primitives connected to numbered nodes (node 0 is ground).
 
-use crate::device::{JfetModel, PentodeModel, TriodeModel};
+use crate::device::{
+    BjtModel, Depletion, DiodeModel, JfetModel, MosfetModel, PentodeModel, TriodeModel,
+};
 use crate::error::Error;
 use std::collections::HashMap;
 
@@ -46,6 +48,78 @@ impl Taper {
     }
 }
 
+/// What a periodic source does over one period.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Shape {
+    /// `offset + amplitude sin(2 pi (f t + phase))`, `phase` in turns.
+    Sine {
+        offset: f64,
+        amplitude: f64,
+        phase: f64,
+    },
+    /// From `low` up to `high` in `rise`, there for `width`, back down in
+    /// `fall`, all three as fractions of the period, and `low` until the
+    /// next period.
+    Pulse {
+        low: f64,
+        high: f64,
+        rise: f64,
+        width: f64,
+        fall: f64,
+    },
+}
+
+impl Shape {
+    /// Value `phase` of the way through a period, `phase` in `0..1`.
+    #[inline]
+    pub(crate) fn at(&self, phase: f64) -> f64 {
+        match *self {
+            Shape::Sine {
+                offset,
+                amplitude,
+                phase: start,
+            } => offset + amplitude * (std::f64::consts::TAU * (phase + start)).sin(),
+            Shape::Pulse {
+                low,
+                high,
+                rise,
+                width,
+                fall,
+            } => {
+                if phase < rise {
+                    low + (high - low) * phase / rise
+                } else if phase < rise + width {
+                    high
+                } else if phase < rise + width + fall {
+                    high - (high - low) * (phase - rise - width) / fall
+                } else {
+                    low
+                }
+            }
+        }
+    }
+
+    /// Value before time starts, the one the operating point is found
+    /// with. A pulse that rises at once is still low then, as in SPICE.
+    pub(crate) fn at_rest(&self) -> f64 {
+        match *self {
+            Shape::Sine { .. } => self.at(0.0),
+            Shape::Pulse { low, .. } => low,
+        }
+    }
+}
+
+/// A source that repeats: an oscillator given, not built from components.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Wave {
+    pub shape: Shape,
+    pub hertz: f64,
+    /// With a range, the frequency is a control running from the first
+    /// value to the second as `pos` goes from 0 to 1.
+    pub range: Option<(f64, f64)>,
+    pub pos: f64,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Kind {
     /// Nodes `[a, b]`.
@@ -54,26 +128,24 @@ pub(crate) enum Kind {
     Capacitor { c: f64 },
     /// Nodes `[a, b]`.
     Inductor { l: f64 },
-    /// Nodes `[plus, minus]`.
-    VSource { dc: f64 },
+    /// Nodes `[plus, minus]`. With a `wave`, the source follows it and `dc`
+    /// is not used.
+    VSource { dc: f64, wave: Option<Wave> },
     /// Nodes `[plus, minus]`; the current flows from plus to minus through
     /// the source.
-    ISource { dc: f64 },
+    ISource { dc: f64, wave: Option<Wave> },
     /// Nodes `[plus, minus, control plus, control minus]`.
     Vccs { g: f64 },
     /// Nodes `[plus, minus, control plus, control minus]`.
     Vcvs { gain: f64 },
     /// Nodes `[anode, cathode]`.
-    Diode { is: f64, n: f64 },
+    Diode(DiodeModel),
     /// Nodes `[collector, base, emitter]`.
-    Bjt {
-        pnp: bool,
-        is: f64,
-        bf: f64,
-        br: f64,
-    },
+    Bjt(BjtModel),
     /// Nodes `[drain, gate, source]`.
     Jfet(JfetModel),
+    /// Nodes `[drain, gate, source, bulk]`.
+    Mosfet(MosfetModel),
     /// Nodes `[plate, grid, cathode]`.
     Triode(TriodeModel),
     /// Nodes `[plate, grid, screen, cathode]`.
@@ -86,11 +158,14 @@ pub(crate) enum Kind {
     /// Nodes `[plus, minus, control plus, control minus]`: a voltage
     /// source that repeats the control voltage `seconds` later. With a
     /// `range`, the delay is a control instead, running from the first
-    /// value to the second as `pos` goes from 0 to 1.
+    /// value to the second as `pos` goes from 0 to 1. If `swept`, a fifth
+    /// node follows whose voltage moves the delay within its range, one
+    /// volt for the whole of it.
     Delay {
         seconds: f64,
         range: Option<(f64, f64)>,
         pos: f64,
+        swept: bool,
     },
 }
 
@@ -130,6 +205,15 @@ pub(crate) fn delay_seconds(seconds: f64, range: Option<(f64, f64)>, pos: f64) -
     match range {
         Some((min, max)) => min * (max / min).powf(pos.clamp(0.0, 1.0)),
         None => seconds,
+    }
+}
+
+/// Frequency of a periodic source for a control position: geometric
+/// between the two ends of its range.
+pub(crate) fn wave_hertz(hertz: f64, range: Option<(f64, f64)>, pos: f64) -> f64 {
+    match range {
+        Some((min, max)) => min * (max / min).powf(pos.clamp(0.0, 1.0)),
+        None => hertz,
     }
 }
 
@@ -257,63 +341,98 @@ fn logical_lines(text: &str) -> (String, Vec<Line>) {
 
 #[derive(Clone, Copy)]
 enum Model {
-    Diode {
-        is: f64,
-        n: f64,
-    },
-    Bjt {
-        pnp: bool,
-        is: f64,
-        bf: f64,
-        br: f64,
-    },
+    Diode(DiodeModel),
+    Bjt(BjtModel),
     Jfet(JfetModel),
+    /// `beta` holds `KP / 2` until an instance gives its width and length.
+    Mosfet(MosfetModel),
     Triode(TriodeModel),
     Pentode(PentodeModel),
 }
 
+/// What values a model parameter may take.
+#[derive(Clone, Copy, PartialEq)]
+enum Sign {
+    /// Above zero.
+    Pos,
+    /// Zero or above.
+    Zero,
+    Any,
+}
+use Sign::{Any, Pos, Zero};
+
 /// Parameters of each model type with their defaults, in the order
-/// `parse_model` reads them back. A `true` flag marks a parameter that may
-/// be zero or negative.
-type ModelSpec = &'static [(&'static str, f64, bool)];
+/// `parse_model` reads them back.
+type ModelSpec = &'static [(&'static str, f64, Sign)];
 
 fn model_spec(kind: &str) -> Option<ModelSpec> {
     Some(match kind {
-        "d" => &[("is", 1e-14, false), ("n", 1.0, false)],
+        "d" => &[
+            ("is", 1e-14, Pos),
+            ("n", 1.0, Pos),
+            ("tt", 0.0, Zero),
+            ("cjo", 0.0, Zero),
+            ("vj", 1.0, Pos),
+            ("m", 0.5, Pos),
+            ("fc", 0.5, Zero),
+        ],
+        // An Early voltage of zero stands for none, as in SPICE.
         "npn" | "pnp" => &[
-            ("is", 1e-16, false),
-            ("bf", 100.0, false),
-            ("br", 1.0, false),
+            ("is", 1e-16, Pos),
+            ("bf", 100.0, Pos),
+            ("br", 1.0, Pos),
+            ("vaf", 0.0, Zero),
+            ("var", 0.0, Zero),
+            ("tf", 0.0, Zero),
+            ("tr", 0.0, Zero),
+            ("cje", 0.0, Zero),
+            ("vje", 0.75, Pos),
+            ("mje", 0.33, Pos),
+            ("cjc", 0.0, Zero),
+            ("vjc", 0.75, Pos),
+            ("mjc", 0.33, Pos),
+            ("fc", 0.5, Zero),
         ],
         "njf" | "pjf" => &[
-            ("vto", -2.0, true),
-            ("beta", 1e-4, false),
-            ("lambda", 0.0, true),
-            ("is", 1e-14, false),
+            ("vto", -2.0, Any),
+            ("beta", 1e-4, Pos),
+            ("lambda", 0.0, Zero),
+            ("is", 1e-14, Pos),
+            ("cgs", 0.0, Zero),
+            ("cgd", 0.0, Zero),
+            ("pb", 1.0, Pos),
+            ("fc", 0.5, Zero),
+        ],
+        "nmos" | "pmos" => &[
+            ("level", 1.0, Pos),
+            ("vto", 0.0, Any),
+            ("kp", 2e-5, Pos),
+            ("lambda", 0.0, Zero),
+            ("is", 1e-14, Pos),
         ],
         // Defaults are Dempwolf and Zölzer's fit of a 12AX7.
         "dztriode" => &[
-            ("g", 2.242e-3, false),
-            ("mu", 83.5, false),
-            ("gamma", 1.26, false),
-            ("c", 3.4, false),
-            ("gg", 6.177e-4, false),
-            ("xi", 1.314, false),
-            ("cg", 9.901, false),
-            ("ig0", 8.025e-8, true),
+            ("g", 2.242e-3, Pos),
+            ("mu", 83.5, Pos),
+            ("gamma", 1.26, Pos),
+            ("c", 3.4, Pos),
+            ("gg", 6.177e-4, Pos),
+            ("xi", 1.314, Pos),
+            ("cg", 9.901, Pos),
+            ("ig0", 8.025e-8, Any),
         ],
-        "cltriode" => &[("mu", 100.0, false), ("k", 1.73e-6, false)],
+        "cltriode" => &[("mu", 100.0, Pos), ("k", 1.73e-6, Pos)],
         // Defaults are Koren's fit of a 6V6.
         "pentode" => &[
-            ("mu", 10.7, false),
-            ("ex", 1.31, false),
-            ("kg1", 1672.0, false),
-            ("kg2", 4500.0, false),
-            ("kp", 41.16, false),
-            ("kvb", 12.7, false),
-            ("rgk", 2e4, false),
-            ("vg", 13.0, true),
-            ("kn", 3.0, false),
+            ("mu", 10.7, Pos),
+            ("ex", 1.31, Pos),
+            ("kg1", 1672.0, Pos),
+            ("kg2", 4500.0, Pos),
+            ("kp", 41.16, Pos),
+            ("kvb", 12.7, Pos),
+            ("rgk", 2e4, Pos),
+            ("vg", 13.0, Any),
+            ("kn", 3.0, Pos),
         ],
         _ => return None,
     })
@@ -362,7 +481,7 @@ fn parse_model(line: &Line, warnings: &mut Vec<String>) -> Result<(String, Model
         return err(
             line.no,
             format!(
-                "model type `{kind}` is not supported (D, NPN, PNP, NJF, PJF, DZTRIODE, CLTRIODE and PENTODE are)"
+                "model type `{kind}` is not supported (D, NPN, PNP, NJF, PJF, NMOS, PMOS, DZTRIODE, CLTRIODE and PENTODE are)"
             ),
         );
     };
@@ -370,19 +489,41 @@ fn parse_model(line: &Line, warnings: &mut Vec<String>) -> Result<(String, Model
     let mut ignored = Vec::new();
     for (key, value) in params(line, 3)? {
         let value = number(line, &value)?;
+        // Other spellings in the wild.
+        let key = match key.as_str() {
+            "cj0" => "cjo".to_string(),
+            "va" => "vaf".to_string(),
+            "vb" => "var".to_string(),
+            _ => key,
+        };
         match spec.iter().position(|p| p.0 == key) {
             Some(at) => v[at] = value,
             None => ignored.push(key),
         }
     }
-    if let Some((key, ..)) = spec
-        .iter()
-        .zip(&v)
-        .map(|(p, &v)| (p.0, v, p.2))
-        .find(|&(_, v, free)| !free && v <= 0.0)
-    {
-        return err(line.no, format!("model `{name}`: `{key}` must be positive"));
+    for (&(key, _, sign), &value) in spec.iter().zip(&v) {
+        if sign == Pos && value <= 0.0 {
+            return err(line.no, format!("model `{name}`: `{key}` must be positive"));
+        }
+        if sign == Zero && value < 0.0 {
+            return err(
+                line.no,
+                format!("model `{name}`: `{key}` must not be negative"),
+            );
+        }
     }
+    // A depletion layer: its exponent and the point where its tangent
+    // takes over must both stay below one.
+    let layer = |cj0: f64, vj: f64, m: f64, fc: f64| -> Result<Depletion, Error> {
+        if m >= 1.0 || fc >= 1.0 {
+            return err(
+                line.no,
+                format!("model `{name}`: junction exponents and `fc` must be below 1"),
+            );
+        }
+        Ok(Depletion { cj0, vj, m, fc })
+    };
+    let inverse = |x: f64| if x > 0.0 { 1.0 / x } else { 0.0 };
     if !ignored.is_empty() {
         let simulated: Vec<String> = spec.iter().map(|p| p.0.to_ascii_uppercase()).collect();
         warnings.push(format!(
@@ -394,26 +535,47 @@ fn parse_model(line: &Line, warnings: &mut Vec<String>) -> Result<(String, Model
         ));
     }
     let model = match kind.as_str() {
-        "d" => Model::Diode { is: v[0], n: v[1] },
-        "npn" | "pnp" => Model::Bjt {
+        "d" => Model::Diode(DiodeModel {
+            is: v[0],
+            n: v[1],
+            tt: v[2],
+            depletion: layer(v[3], v[4], v[5], v[6])?,
+        }),
+        "npn" | "pnp" => Model::Bjt(BjtModel {
             pnp: kind == "pnp",
             is: v[0],
             bf: v[1],
             br: v[2],
-        },
-        "njf" | "pjf" => {
-            if v[2] < 0.0 {
+            inv_vaf: inverse(v[3]),
+            inv_var: inverse(v[4]),
+            tf: v[5],
+            tr: v[6],
+            be: layer(v[7], v[8], v[9], v[13])?,
+            bc: layer(v[10], v[11], v[12], v[13])?,
+        }),
+        // SPICE's JFET junctions grade as a square root.
+        "njf" | "pjf" => Model::Jfet(JfetModel {
+            p_channel: kind == "pjf",
+            vto: v[0],
+            beta: v[1],
+            lambda: v[2],
+            is: v[3],
+            gs: layer(v[4], v[6], 0.5, v[7])?,
+            gd: layer(v[5], v[6], 0.5, v[7])?,
+        }),
+        "nmos" | "pmos" => {
+            if v[0] != 1.0 {
                 return err(
                     line.no,
-                    format!("model `{name}`: `lambda` must not be negative"),
+                    format!("model `{name}`: only LEVEL=1 MOSFETs are supported"),
                 );
             }
-            Model::Jfet(JfetModel {
-                p_channel: kind == "pjf",
-                vto: v[0],
-                beta: v[1],
-                lambda: v[2],
-                is: v[3],
+            Model::Mosfet(MosfetModel {
+                p_channel: kind == "pmos",
+                vto: v[1],
+                beta: v[2] / 2.0,
+                lambda: v[3],
+                is: v[4],
             })
         }
         "dztriode" => Model::Triode(TriodeModel::DempwolfZolzer {
@@ -547,27 +709,114 @@ impl Builder {
         Ok(v)
     }
 
-    /// DC value of an independent source: `<value>`, `DC <value>` or nothing.
-    fn source_dc(&mut self, line: &Line) -> Result<f64, Error> {
+    /// What an independent source gives: `<value>`, `DC <value>` or nothing,
+    /// then possibly `SIN(...)` or `PULSE(...)`, a range for its frequency
+    /// and a gang. Returns the DC value, the wave and the gang.
+    fn source(&mut self, line: &Line) -> Result<(f64, Option<Wave>, Option<String>), Error> {
         let t = &line.tokens;
-        let mut rest = &t[3..];
-        if rest.first().is_some_and(|s| s.eq_ignore_ascii_case("dc")) {
-            rest = &rest[1..];
+        let mut at = 3.min(t.len());
+        if t.get(at).is_some_and(|s| s.eq_ignore_ascii_case("dc")) {
+            at += 1;
         }
         let mut dc = 0.0;
-        if let Some(v) = rest.first().and_then(|s| parse_value(s)) {
+        if let Some(v) = t.get(at).and_then(|s| parse_value(s)) {
             dc = v;
-            rest = &rest[1..];
+            at += 1;
         }
-        if !rest.is_empty() {
-            self.warnings.push(format!(
-                "line {}: `{}`: `{}` ignored, only the DC value is simulated",
-                line.no,
-                t[0],
-                rest.join(" ")
-            ));
+        let function = t.get(at).map(|s| s.to_ascii_lowercase());
+        if !matches!(function.as_deref(), Some("sin" | "pulse")) {
+            if at < t.len() {
+                self.warnings.push(format!(
+                    "line {}: `{}`: `{}` ignored, only DC, SIN and PULSE sources are simulated",
+                    line.no,
+                    t[0],
+                    t[at..].join(" ")
+                ));
+            }
+            return Ok((dc, None, None));
         }
-        Ok(dc)
+        at += 1;
+        // The function's arguments end where `name=value` pairs start.
+        let mut args = Vec::new();
+        while at < t.len() && t.get(at + 1).is_none_or(|next| next != "=") {
+            args.push(number(line, &t[at])?);
+            at += 1;
+        }
+        let arg = |i: usize| args.get(i).copied().unwrap_or(0.0);
+        let unsupported = |what: &str| err(line.no, format!("`{}`: {what}", t[0]));
+        let (shape, hertz) = if function.as_deref() == Some("sin") {
+            // SIN(offset amplitude frequency [delay damping phase])
+            if args.len() < 3 || args.len() > 6 {
+                return unsupported("SIN takes an offset, an amplitude and a frequency");
+            }
+            if arg(3) != 0.0 || arg(4) != 0.0 {
+                return unsupported("a SIN source with a delay or a damping is not supported");
+            }
+            let shape = Shape::Sine {
+                offset: arg(0),
+                amplitude: arg(1),
+                phase: arg(5) / 360.0,
+            };
+            (shape, arg(2))
+        } else {
+            // PULSE(low high delay rise fall width period)
+            if args.len() != 7 {
+                return unsupported(
+                    "PULSE takes a low and a high value, a delay, a rise, a fall and a width time, and a period",
+                );
+            }
+            let (rise, fall, width, period) = (arg(3), arg(4), arg(5), arg(6));
+            if arg(2) != 0.0 {
+                return unsupported("a PULSE source with a delay is not supported");
+            }
+            if rise < 0.0 || fall < 0.0 || width < 0.0 || period <= 0.0 {
+                return unsupported("the times of a PULSE must not be negative");
+            }
+            if rise + width + fall > period * (1.0 + 1e-9) {
+                return unsupported("the rise, width and fall of a PULSE exceed its period");
+            }
+            let shape = Shape::Pulse {
+                low: arg(0),
+                high: arg(1),
+                rise: rise / period,
+                width: width / period,
+                fall: fall / period,
+            };
+            (shape, 1.0 / period)
+        };
+        if !(hertz > 0.0 && hertz.is_finite()) {
+            return unsupported("the frequency of a source must be positive");
+        }
+        let (mut min, mut max, mut gang) = (None, None, None);
+        for (key, value) in params(line, at)? {
+            match key.as_str() {
+                "gang" => gang = Some(value),
+                "min" => min = Some(number(line, &value)?),
+                "max" => max = Some(number(line, &value)?),
+                other => return err(line.no, format!("unknown source parameter `{other}`")),
+            }
+        }
+        let (range, pos) = match (min, max) {
+            (None, None) => (None, 0.5),
+            (Some(min), Some(max)) if min > 0.0 && max > min && (min..=max).contains(&hertz) => {
+                (Some((min, max)), (hertz / min).ln() / (max / min).ln())
+            }
+            _ => {
+                return unsupported(
+                    "a frequency range is `min=<hertz> max=<hertz>`, positive, min below max, around the source's own frequency",
+                )
+            }
+        };
+        if gang.is_some() && range.is_none() {
+            return err(line.no, "only a source with `min` and `max` can be ganged");
+        }
+        let wave = Wave {
+            shape,
+            hertz,
+            range,
+            pos,
+        };
+        Ok((dc, Some(wave), gang))
     }
 
     fn element(&mut self, line: &Line, scope: &Scope) -> Result<(), Error> {
@@ -593,13 +842,15 @@ impl Builder {
             }
             'v' | 'i' => {
                 let nodes = self.nodes(line, scope, 2)?;
-                let dc = self.source_dc(line)?;
+                let (dc, wave, gang) = self.source(line)?;
                 let kind = if letter == 'v' {
-                    Kind::VSource { dc }
+                    Kind::VSource { dc, wave }
                 } else {
-                    Kind::ISource { dc }
+                    Kind::ISource { dc, wave }
                 };
-                self.push(line, scope, nodes, kind)
+                self.push(line, scope, nodes, kind)?;
+                self.elements.last_mut().unwrap().gang = gang;
+                Ok(())
             }
             'g' | 'e' => {
                 let nodes = self.nodes(line, scope, 4)?;
@@ -619,7 +870,7 @@ impl Builder {
                 let Some(model) = t.get(3) else {
                     return err(line.no, format!("`{}` needs a model name", t[0]));
                 };
-                let Some(Model::Diode { is, n }) =
+                let Some(Model::Diode(diode)) =
                     self.models.get(&model.to_ascii_lowercase()).copied()
                 else {
                     return err(line.no, format!("`{model}` is not a known diode model"));
@@ -630,7 +881,7 @@ impl Builder {
                         format!("`{}`: `{}` is not supported", t[0], t[4..].join(" ")),
                     );
                 }
-                self.push(line, scope, nodes, Kind::Diode { is, n })
+                self.push(line, scope, nodes, Kind::Diode(diode))
             }
             'q' => {
                 // Q c b e [substrate] model
@@ -646,12 +897,43 @@ impl Builder {
                 };
                 let nodes = self.nodes(line, scope, 3)?;
                 let model = &t[model_at];
-                let Some(Model::Bjt { pnp, is, bf, br }) =
-                    self.models.get(&model.to_ascii_lowercase()).copied()
+                let Some(Model::Bjt(bjt)) = self.models.get(&model.to_ascii_lowercase()).copied()
                 else {
                     return err(line.no, format!("`{model}` is not a known BJT model"));
                 };
-                self.push(line, scope, nodes, Kind::Bjt { pnp, is, bf, br })
+                self.push(line, scope, nodes, Kind::Bjt(bjt))
+            }
+            'm' => {
+                // M drain gate source bulk <model> [W=<metres> L=<metres>]
+                let nodes = self.nodes(line, scope, 4)?;
+                let Some(model) = t.get(5) else {
+                    return err(
+                        line.no,
+                        format!("`{}` needs drain, gate, source, bulk and a model", t[0]),
+                    );
+                };
+                let Some(Model::Mosfet(mut mosfet)) =
+                    self.models.get(&model.to_ascii_lowercase()).copied()
+                else {
+                    return err(line.no, format!("`{model}` is not a known MOSFET model"));
+                };
+                // SPICE's default channel is as wide as it is long.
+                let (mut width, mut length) = (1e-4, 1e-4);
+                for (key, value) in params(line, 6)? {
+                    let v = number(line, &value)?;
+                    match key.as_str() {
+                        "w" if v > 0.0 => width = v,
+                        "l" if v > 0.0 => length = v,
+                        "w" | "l" => {
+                            return err(line.no, format!("`{}`: `{key}` must be positive", t[0]))
+                        }
+                        other => {
+                            return err(line.no, format!("unknown MOSFET parameter `{other}`"))
+                        }
+                    }
+                }
+                mosfet.beta *= width / length;
+                self.push(line, scope, nodes, Kind::Mosfet(mosfet))
             }
             'p' => {
                 // P high wiper low <resistance> [taper=lin|log|antilog] [pos=0..1]
@@ -782,13 +1064,17 @@ impl Builder {
             }
             'a' => {
                 // A out+ out- in+ in- delay=<seconds>
-                // A out+ out- in+ in- min=<seconds> max=<seconds> [pos=0..1]
-                let nodes = self.nodes(line, scope, 4)?;
+                // A out+ out- in+ in- min=<seconds> max=<seconds> [pos=0..1] [sweep=<node>]
+                let mut nodes = self.nodes(line, scope, 4)?;
                 let (mut seconds, mut min, mut max, mut pos) = (None, None, None, 0.5);
-                let mut gang = None;
+                let (mut gang, mut sweep) = (None, None);
                 for (key, value) in params(line, 5)? {
                     if key == "gang" {
                         gang = Some(value);
+                        continue;
+                    }
+                    if key == "sweep" {
+                        sweep = Some(self.node(&value, scope));
                         continue;
                     }
                     let v = number(line, &value)?;
@@ -806,11 +1092,13 @@ impl Builder {
                         seconds,
                         range: None,
                         pos,
+                        swept: false,
                     },
                     (None, Some(min), Some(max)) if min > 0.0 && max > min => Kind::Delay {
                         seconds: delay_seconds(0.0, Some((min, max)), pos),
                         range: Some((min, max)),
                         pos,
+                        swept: sweep.is_some(),
                     },
                     _ => {
                         return err(
@@ -822,9 +1110,15 @@ impl Builder {
                         )
                     }
                 };
-                if gang.is_some() && !matches!(kind, Kind::Delay { range: Some(_), .. }) {
-                    return err(line.no, "only a delay with `min` and `max` can be ganged");
+                if (gang.is_some() || sweep.is_some())
+                    && !matches!(kind, Kind::Delay { range: Some(_), .. })
+                {
+                    return err(
+                        line.no,
+                        "only a delay with `min` and `max` can be ganged or swept",
+                    );
                 }
+                nodes.extend(sweep);
                 self.push(line, scope, nodes, kind)?;
                 self.elements.last_mut().unwrap().gang = gang;
                 Ok(())
@@ -833,7 +1127,7 @@ impl Builder {
             other => err(
                 line.no,
                 format!(
-                    "element type `{}` is not supported (R C L V I G E F D Q J U P A X are)",
+                    "element type `{}` is not supported (R C L V I G E F D Q J M U P A X are)",
                     other.to_ascii_uppercase()
                 ),
             ),
@@ -1024,7 +1318,7 @@ pub(crate) fn parse(text: &str) -> Result<Netlist, Error> {
         if let Some(first) = first {
             if std::mem::discriminant(&first.kind) != std::mem::discriminant(&e.kind) {
                 return Err(Error::Unsupported(format!(
-                    "gang `{gang}` mixes potentiometers and delay times (`{}` and `{}`)",
+                    "gang `{gang}` mixes controls of different kinds (`{}` and `{}`)",
                     first.name, e.name
                 )));
             }
@@ -1037,11 +1331,11 @@ pub(crate) fn parse(text: &str) -> Result<Netlist, Error> {
         .iter()
         .position(|e| e.name.eq_ignore_ascii_case(&input_name));
     let input = match input {
-        Some(ix) if matches!(b.elements[ix].kind, Kind::VSource { .. }) => ix,
+        Some(ix) if matches!(b.elements[ix].kind, Kind::VSource { wave: None, .. }) => ix,
         Some(_) => {
             return err(
                 input_line,
-                format!("the input `{input_name}` must be a voltage source"),
+                format!("the input `{input_name}` must be a plain voltage source"),
             )
         }
         None => {
@@ -1172,21 +1466,20 @@ mod tests {
              D1 in out ge\n\
              Q1 out in 0 bc\n\
              .model ge D (IS=200n N=1.3)\n\
-             .model bc NPN IS = 10f BF=590 BR=1 VAF=100\n",
+             .model bc NPN IS = 10f BF=590 BR=1 VAF=100 IKF=0.1\n",
         )
         .unwrap();
-        assert_eq!(n.elements[1].kind, Kind::Diode { is: 200e-9, n: 1.3 });
-        assert_eq!(
+        assert!(matches!(
+            n.elements[1].kind,
+            Kind::Diode(d) if d.is == 200e-9 && d.n == 1.3 && d.tt == 0.0 && d.depletion.cj0 == 0.0
+        ));
+        assert!(matches!(
             n.elements[2].kind,
-            Kind::Bjt {
-                pnp: false,
-                is: 10e-15,
-                bf: 590.0,
-                br: 1.0
-            }
-        );
+            Kind::Bjt(q) if !q.pnp && q.is == 10e-15 && q.bf == 590.0 && q.br == 1.0
+                && q.inv_vaf == 0.01 && q.inv_var == 0.0 && q.tf == 0.0
+        ));
         assert_eq!(n.warnings.len(), 1);
-        assert!(n.warnings[0].contains("vaf"), "{:?}", n.warnings);
+        assert!(n.warnings[0].contains("ikf"), "{:?}", n.warnings);
     }
 
     #[test]
@@ -1246,7 +1539,8 @@ mod tests {
             Kind::Delay {
                 seconds: 0.35,
                 range: None,
-                pos: 0.5
+                pos: 0.5,
+                swept: false
             }
         );
         assert_eq!(n.elements[1].nodes, [2, 0, 1, 0]);
@@ -1264,6 +1558,160 @@ mod tests {
         ] {
             assert!(matches!(parse(bad), Err(Error::Parse { .. })), "{bad}");
         }
+    }
+
+    #[test]
+    fn stored_charge_and_mosfet_models() {
+        let n = parse(
+            "t\n\
+             Vin in 0\n\
+             D1 in out slow\n\
+             Q1 out in 0 bc\n\
+             J1 out in 0 jf\n\
+             M1 out in 0 0 fet W=20u L=2u\n\
+             M2 out in 0 b pfet\n\
+             .model slow D(IS=1n TT=5u CJ0=30p VJ=0.6 M=0.4)\n\
+             .model bc NPN(TF=0.4n TR=50n CJE=10p CJC=4p VA=80)\n\
+             .model jf NJF(CGS=3p CGD=2p PB=0.8)\n\
+             .model fet NMOS(LEVEL=1 VTO=2 KP=0.1 LAMBDA=0.01)\n\
+             .model pfet PMOS(VTO=-1.5)\n",
+        )
+        .unwrap();
+        assert!(n.warnings.is_empty(), "{:?}", n.warnings);
+        let layer = |cj0, vj, m| Depletion {
+            cj0,
+            vj,
+            m,
+            fc: 0.5,
+        };
+        assert!(matches!(
+            n.elements[1].kind,
+            Kind::Diode(d) if d.tt == 5e-6 && d.depletion == layer(30e-12, 0.6, 0.4)
+        ));
+        assert!(matches!(
+            n.elements[2].kind,
+            Kind::Bjt(q) if q.tf == 0.4e-9 && q.tr == 50e-9 && q.inv_vaf == 1.0 / 80.0
+                && q.be == layer(10e-12, 0.75, 0.33) && q.bc == layer(4e-12, 0.75, 0.33)
+        ));
+        assert!(matches!(
+            n.elements[3].kind,
+            Kind::Jfet(j) if j.gs == layer(3e-12, 0.8, 0.5) && j.gd == layer(2e-12, 0.8, 0.5)
+        ));
+        // KP W / (2 L)
+        assert!(matches!(
+            n.elements[4].kind,
+            Kind::Mosfet(m) if !m.p_channel && m.vto == 2.0 && (m.beta - 0.5).abs() < 1e-12
+        ));
+        assert_eq!(n.elements[4].nodes.len(), 4);
+        assert!(matches!(
+            n.elements[5].kind,
+            Kind::Mosfet(m) if m.p_channel && m.vto == -1.5 && m.beta == 1e-5
+        ));
+        for bad in [
+            "t\nVin in 0\nM1 a in 0 x\n.model x NMOS()\n",
+            "t\nVin in 0\nM1 a in 0 0 x\n.model x NMOS(LEVEL=3)\n",
+            "t\nVin in 0\nM1 a in 0 0 x W=0\n.model x NMOS()\n",
+            "t\nVin in 0\nD1 a in x\n.model x D(CJO=-1p)\n",
+            "t\nVin in 0\nD1 a in x\n.model x D(CJO=1p M=1)\n",
+        ] {
+            assert!(matches!(parse(bad), Err(Error::Parse { .. })), "{bad}");
+        }
+    }
+
+    #[test]
+    fn periodic_sources() {
+        let n = parse(
+            "t\n\
+             Vin in 0\n\
+             Vlfo a 0 SIN(4.5 2 5 0 0 90)\n\
+             ISpeed 0 b PULSE(0 1m 0 50m 50m 0 100m) min=2 max=20 gang=Rate\n\
+             Vdc c 0 DC 9\n\
+             Vac d 0 1 AC 1\n\
+             .output a\n",
+        )
+        .unwrap();
+        assert_eq!(
+            n.elements[1].kind,
+            Kind::VSource {
+                dc: 0.0,
+                wave: Some(Wave {
+                    shape: Shape::Sine {
+                        offset: 4.5,
+                        amplitude: 2.0,
+                        phase: 0.25
+                    },
+                    hertz: 5.0,
+                    range: None,
+                    pos: 0.5
+                })
+            }
+        );
+        let Kind::ISource {
+            wave: Some(wave), ..
+        } = n.elements[2].kind
+        else {
+            panic!("{:?}", n.elements[2]);
+        };
+        assert_eq!(wave.range, Some((2.0, 20.0)));
+        // 10 Hz is 70 % of the way, geometrically, from 2 Hz to 20 Hz.
+        assert!((wave.pos - 10f64.ln() / 10f64.ln() * 0.69897).abs() < 1e-5);
+        assert!((wave_hertz(wave.hertz, wave.range, wave.pos) - 10.0).abs() < 1e-12);
+        assert_eq!(n.elements[2].gang.as_deref(), Some("Rate"));
+        assert_eq!(
+            n.elements[3].kind,
+            Kind::VSource {
+                dc: 9.0,
+                wave: None
+            }
+        );
+        assert_eq!(n.warnings.len(), 1, "{:?}", n.warnings);
+        assert!(n.warnings[0].contains("AC 1"), "{:?}", n.warnings);
+
+        // A triangle: up for half the period, down for the other half.
+        let triangle = wave.shape;
+        assert_eq!(triangle.at_rest(), 0.0);
+        for (phase, want) in [(0.0, 0.0), (0.25, 0.5e-3), (0.5, 1e-3), (0.75, 0.5e-3)] {
+            assert!((triangle.at(phase) - want).abs() < 1e-15, "{phase}");
+        }
+        // A square that rises at once is low before time starts.
+        let square = Shape::Pulse {
+            low: -1.0,
+            high: 1.0,
+            rise: 0.0,
+            width: 0.5,
+            fall: 0.0,
+        };
+        assert_eq!(
+            (square.at_rest(), square.at(0.0), square.at(0.6)),
+            (-1.0, 1.0, -1.0)
+        );
+
+        for bad in [
+            "t\nVin in 0\nV1 a 0 SIN(0 1)\n",
+            "t\nVin in 0\nV1 a 0 SIN(0 1 5 1m)\n",
+            "t\nVin in 0\nV1 a 0 SIN(0 1 0)\n",
+            "t\nVin in 0\nV1 a 0 SIN(0 1 5) min=10 max=20\n",
+            "t\nVin in 0\nV1 a 0 SIN(0 1 5) gang=x\n",
+            "t\nVin in 0\nV1 a 0 PULSE(0 1 0 1m 1m 1m)\n",
+            "t\nVin in 0\nV1 a 0 PULSE(0 1 0 1 1 1 2)\n",
+            "t\nVin in 0 SIN(0 1 5)\n",
+        ] {
+            assert!(matches!(parse(bad), Err(Error::Parse { .. })), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_delay_can_be_swept_by_a_voltage() {
+        let n = parse("t\nVin in 0\nA1 out 0 in 0 min=1m max=4m sweep=lfo\nRl lfo 0 1k\n").unwrap();
+        assert!(matches!(
+            n.elements[1].kind,
+            Kind::Delay { swept: true, .. }
+        ));
+        assert_eq!(n.elements[1].nodes, [2, 0, 1, 0, 3]);
+        assert!(matches!(
+            parse("t\nVin in 0\nA1 out 0 in 0 delay=1m sweep=lfo\n"),
+            Err(Error::Parse { .. })
+        ));
     }
 
     #[test]

@@ -4,6 +4,7 @@
 //! it through a lock-free queue, already built, and the one it replaces
 //! goes back through another queue to be freed elsewhere.
 
+use crate::oversample::Oversampler;
 use atomic_float::AtomicF32;
 use crossbeam_queue::ArrayQueue;
 use robine_spice::{Circuit, Processor};
@@ -18,7 +19,9 @@ pub const SCOPE: usize = 4096;
 
 /// A circuit ready to run, or nothing (the signal then passes through).
 pub struct Engine {
+    /// Built for the host's rate times the oversampler's factor.
     pub processor: Option<Processor>,
+    pub over: Oversampler,
 }
 
 /// One of the running circuit's controls, as the editor shows it.
@@ -38,6 +41,8 @@ pub struct Report {
     pub nodes: usize,
     pub ports: usize,
     pub states: usize,
+    /// How many times the host's rate the circuit runs at.
+    pub oversampling: u32,
     /// Bumped at every build, so the editor knows the report is new.
     pub serial: u64,
 }
@@ -96,21 +101,23 @@ impl Shared {
         while self.garbage.pop().is_some() {}
     }
 
-    /// Build the schematic `xml` at the current sample rate, with its
-    /// controls at `positions`, and hand the result to the audio thread.
-    /// An empty schematic or one that does not build leaves the running
-    /// circuit in place and says why in the report.
-    pub fn rebuild(&self, xml: &str, positions: &[f32]) {
+    /// Build the schematic `xml` at `oversampling` times the current sample
+    /// rate, with its controls at `positions`, and hand the result to the
+    /// audio thread. An empty schematic or one that does not build leaves
+    /// the running circuit in place and says why in the report.
+    pub fn rebuild(&self, xml: &str, positions: &[f32], oversampling: u32) {
         self.collect_garbage();
         let mut report = Report {
             serial: self.report.lock().map_or(0, |r| r.serial) + 1,
             ..Report::default()
         };
-        match self.build(xml, positions, &mut report) {
+        let over = Oversampler::new(oversampling);
+        report.oversampling = over.factor();
+        match self.build(xml, positions, f64::from(over.factor()), &mut report) {
             Ok(processor) => {
                 // If the queue is full the audio thread is not running;
                 // the newest circuit is the one that matters.
-                let mut engine = Box::new(Engine { processor });
+                let mut engine = Box::new(Engine { processor, over });
                 while let Err(back) = self.to_audio.push(engine) {
                     engine = back;
                     let _ = self.to_audio.pop();
@@ -127,6 +134,7 @@ impl Shared {
         &self,
         xml: &str,
         positions: &[f32],
+        oversampling: f64,
         report: &mut Report,
     ) -> Result<Option<Processor>, String> {
         if xml.trim().is_empty() {
@@ -153,7 +161,9 @@ impl Shared {
             // schematic is. Activation builds again at the real rate.
             _ => 48_000.0,
         };
-        let mut processor = circuit.build(rate).map_err(|e| e.to_string())?;
+        let mut processor = circuit
+            .build(rate * oversampling)
+            .map_err(|e| e.to_string())?;
         for (index, &value) in positions.iter().enumerate().take(report.controls.len()) {
             processor.set_control(index, f64::from(value));
         }

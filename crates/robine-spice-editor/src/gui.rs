@@ -2,6 +2,7 @@
 
 use crate::board::{Board, BoardMessage, Scope, Tool};
 use crate::document::Document;
+use crate::oversample::FACTORS;
 use crate::shared::{Report, Shared, CONTROLS};
 use crate::{EditorParams, RobineSpice, Task};
 use nice_plug::editor::dpi::LogicalSize;
@@ -40,8 +41,13 @@ pub enum Message {
     WindowResized,
     Board(BoardMessage),
     Path(String),
+    /// Open the schematic whose path is in the field.
     Open,
+    /// Ask which schematic to open.
+    Browse,
     Save,
+    /// Ask where to save.
+    SaveAs,
     New,
     Pick(Tool),
     Undo,
@@ -53,6 +59,7 @@ pub enum Message {
     Control(usize, f32),
     Input(f32),
     Output(f32),
+    Oversampling(u32),
 }
 
 pub struct Gui {
@@ -267,28 +274,25 @@ impl Gui {
             }
             Message::WindowResized => self.ctx.sync_window_size(),
             Message::Path(path) => self.path = path,
-            Message::Open => {
-                let read = std::fs::read_to_string(self.path.trim())
-                    .map_err(|e| e.to_string())
-                    .and_then(|xml| Schematic::parse(&xml));
-                match read {
-                    Ok(schematic) => {
-                        self.doc.replace(schematic);
-                        self.replaced();
-                        self.frame();
-                        self.remember_path();
-                        self.notice = format!("opened {}", self.path.trim());
-                    }
-                    Err(e) => self.notice = format!("cannot open: {e}"),
+            Message::Open => self.open(),
+            Message::Browse => {
+                if let Some(path) = self.dialog().pick_file() {
+                    self.path = path.to_string_lossy().into_owned();
+                    self.open();
                 }
             }
-            Message::Save => match std::fs::write(self.path.trim(), self.doc.schematic.to_xml()) {
-                Ok(()) => {
-                    self.remember_path();
-                    self.notice = format!("saved {}", self.path.trim());
+            Message::Save if !self.path.trim().is_empty() => self.save(),
+            Message::Save | Message::SaveAs => {
+                let name = std::path::Path::new(self.path.trim())
+                    .file_name()
+                    .map_or("schematic.schx".into(), |n| {
+                        n.to_string_lossy().into_owned()
+                    });
+                if let Some(path) = self.dialog().set_file_name(name).save_file() {
+                    self.path = path.to_string_lossy().into_owned();
+                    self.save();
                 }
-                Err(e) => self.notice = format!("cannot save: {e}"),
-            },
+            }
             Message::New => {
                 self.doc.replace(Schematic::default());
                 self.replaced();
@@ -320,12 +324,15 @@ impl Gui {
             Message::Delete | Message::Board(BoardMessage::Delete) => self.edit(Document::delete),
             Message::Board(BoardMessage::Cancel) => {
                 self.tool = Tool::Select;
-                self.doc.selected = None;
+                self.doc.selected.clear();
             }
-            Message::Board(BoardMessage::Select(index)) => self.doc.selected = index,
-            Message::Board(BoardMessage::MoveBy { index, by }) => {
-                self.edit(|d| d.move_by(index, by))
+            Message::Board(BoardMessage::Select(indices)) => self.doc.select(indices),
+            Message::Board(BoardMessage::Toggle(index)) => self.doc.toggle(index),
+            Message::Board(BoardMessage::SelectAll) => {
+                self.tool = Tool::Select;
+                self.doc.select_all();
             }
+            Message::Board(BoardMessage::MoveBy(by)) => self.edit(|d| d.move_by(by)),
             Message::Board(BoardMessage::Wire(from, to)) => self.edit(|d| d.wire(from, to)),
             Message::Board(BoardMessage::Place(at)) => {
                 if let Tool::Place(kind) = self.tool.clone() {
@@ -359,6 +366,49 @@ impl Gui {
             }
             Message::Input(value) => self.set_normalized(|p| &p.input, value),
             Message::Output(value) => self.set_normalized(|p| &p.output, value),
+            Message::Oversampling(factor) => {
+                let chosen = &self.state.params.oversampling;
+                if chosen.swap(factor, Ordering::Relaxed) != factor {
+                    self.state.executor.execute_background(Task::Rebuild);
+                }
+            }
+        }
+    }
+
+    /// The system's file dialog, opened where the current schematic is.
+    fn dialog(&self) -> rfd::FileDialog {
+        let dialog = rfd::FileDialog::new().add_filter("LiveSPICE schematic", &["schx"]);
+        match std::path::Path::new(self.path.trim()).parent() {
+            Some(folder) if folder.is_dir() => dialog.set_directory(folder),
+            _ => dialog,
+        }
+    }
+
+    /// Open the schematic at `self.path`.
+    fn open(&mut self) {
+        let read = std::fs::read_to_string(self.path.trim())
+            .map_err(|e| e.to_string())
+            .and_then(|xml| Schematic::parse(&xml));
+        match read {
+            Ok(schematic) => {
+                self.doc.replace(schematic);
+                self.replaced();
+                self.frame();
+                self.remember_path();
+                self.notice = format!("opened {}", self.path.trim());
+            }
+            Err(e) => self.notice = format!("cannot open: {e}"),
+        }
+    }
+
+    /// Save the schematic to `self.path`.
+    fn save(&mut self) {
+        match std::fs::write(self.path.trim(), self.doc.schematic.to_xml()) {
+            Ok(()) => {
+                self.remember_path();
+                self.notice = format!("saved {}", self.path.trim());
+            }
+            Err(e) => self.notice = format!("cannot save: {e}"),
         }
     }
 
@@ -383,11 +433,15 @@ impl Gui {
                 "empty schematic: the signal passes through".to_string()
             }
             None => format!(
-                "running: {} nodes, {} nonlinear ports, {} states, {} controls, {:.0} % of one core",
+                "running: {} nodes, {} nonlinear ports, {} states, {} controls, {}, {:.0} % of one core",
                 self.report.nodes,
                 self.report.ports,
                 self.report.states,
                 self.report.controls.len(),
+                match self.report.oversampling {
+                    0 | 1 => "at the host's rate".to_string(),
+                    factor => format!("at {factor} times the host's rate"),
+                },
                 100.0 * self.load
             ),
         };
@@ -418,9 +472,10 @@ impl Gui {
                 .on_input(Message::Path)
                 .on_submit(Message::Open)
                 .size(13)
-                .width(360),
-            act("Open", Message::Open, !self.path.trim().is_empty()),
-            act("Save", Message::Save, !self.path.trim().is_empty()),
+                .width(280),
+            act("Open...", Message::Browse, true),
+            act("Save", Message::Save, true),
+            act("Save as...", Message::SaveAs, true),
             act("New", Message::New, true),
             text("   "),
             tool("Select", Tool::Select),
@@ -431,10 +486,10 @@ impl Gui {
             act(
                 "Rotate",
                 Message::Rotate,
-                self.doc.selected.is_some() || matches!(self.tool, Tool::Place(_))
+                !self.doc.selected.is_empty() || matches!(self.tool, Tool::Place(_))
             ),
-            act("Flip", Message::Flip, self.doc.selected_symbol().is_some()),
-            act("Delete", Message::Delete, self.doc.selected.is_some()),
+            act("Flip", Message::Flip, !self.doc.selected.is_empty()),
+            act("Delete", Message::Delete, !self.doc.selected.is_empty()),
         ]
         .spacing(6)
         .align_y(iced::Center);
@@ -459,7 +514,7 @@ impl Gui {
         let board = Element::from(
             canvas(Board {
                 schematic: &self.doc.schematic,
-                selected: self.doc.selected,
+                selected: &self.doc.selected,
                 tool: &self.tool,
                 pan: self.pan,
                 zoom: self.zoom,
@@ -488,6 +543,10 @@ impl Gui {
                         .align_y(iced::Center),
                     );
                 }
+            }
+            None if self.doc.selected.len() > 1 => {
+                side = side
+                    .push(text(format!("{} elements picked.", self.doc.selected.len())).size(12))
             }
             None => side = side.push(text("Pick a component to edit it.").size(12)),
         }
@@ -542,6 +601,23 @@ impl Gui {
                 Message::Output,
                 self.output_peak,
             ))
+            .push(text("Oversampling").size(13))
+            .push(
+                FACTORS
+                    .iter()
+                    .fold(iced::widget::Row::new().spacing(4), |row, &factor| {
+                        let chosen = params.oversampling.load(Ordering::Relaxed) == factor;
+                        row.push(
+                            button(text(format!("{factor}x")).size(12))
+                                .style(if chosen {
+                                    button::primary
+                                } else {
+                                    button::secondary
+                                })
+                                .on_press(Message::Oversampling(factor)),
+                        )
+                    }),
+            )
             .push(text("Output").size(13))
             .push(
                 canvas(Scope {

@@ -11,8 +11,8 @@ const HISTORY: usize = 100;
 #[derive(Debug, Clone, Default)]
 pub struct Document {
     pub schematic: Schematic,
-    /// Index of the picked element, if one is.
-    pub selected: Option<usize>,
+    /// Indices of the picked elements, in ascending order.
+    pub selected: Vec<usize>,
     undo: Vec<Schematic>,
     redo: Vec<Schematic>,
 }
@@ -33,11 +33,60 @@ impl Document {
         !self.redo.is_empty()
     }
 
+    /// The picked component, when exactly one element is picked and it is
+    /// one.
     pub fn selected_symbol(&self) -> Option<&Symbol> {
-        match self.schematic.elements.get(self.selected?)? {
+        let [index] = self.selected[..] else {
+            return None;
+        };
+        match self.schematic.elements.get(index)? {
             Element::Symbol(symbol) => Some(symbol),
             Element::Wire(..) => None,
         }
+    }
+
+    /// Pick these elements and no others.
+    pub fn select(&mut self, indices: impl IntoIterator<Item = usize>) {
+        self.selected = indices
+            .into_iter()
+            .filter(|&i| i < self.schematic.elements.len())
+            .collect();
+        self.selected.sort_unstable();
+        self.selected.dedup();
+    }
+
+    /// Add an element to the picked ones, or take it out.
+    pub fn toggle(&mut self, index: usize) {
+        match self.selected.binary_search(&index) {
+            Ok(at) => {
+                self.selected.remove(at);
+            }
+            Err(_) => self.select(self.selected.clone().into_iter().chain([index])),
+        }
+    }
+
+    pub fn select_all(&mut self) {
+        self.select(0..self.schematic.elements.len());
+    }
+
+    /// The grid point the picked elements turn and mirror around: the
+    /// middle of the box around their anchors.
+    fn centre(&self) -> Point {
+        let anchors = self
+            .selected
+            .iter()
+            .flat_map(|&i| match &self.schematic.elements[i] {
+                Element::Symbol(symbol) => vec![symbol.position],
+                Element::Wire(a, b) => vec![*a, *b],
+            });
+        let (mut low, mut high) = ((i32::MAX, i32::MAX), (i32::MIN, i32::MIN));
+        for p in anchors {
+            low = (low.0.min(p.0), low.1.min(p.1));
+            high = (high.0.max(p.0), high.1.max(p.1));
+        }
+        // On the grid, so that what turns around it stays on the grid.
+        let middle = |a: i32, b: i32| ((a + b) as f32 / 20.0).round() as i32 * 10;
+        (middle(low.0, high.0), middle(low.1, high.1))
     }
 
     fn remember(&mut self) {
@@ -67,7 +116,7 @@ impl Document {
     pub fn replace(&mut self, schematic: Schematic) {
         self.remember();
         self.schematic = schematic;
-        self.selected = None;
+        self.selected.clear();
     }
 
     pub fn undo(&mut self) -> bool {
@@ -76,7 +125,7 @@ impl Document {
         };
         self.redo
             .push(std::mem::replace(&mut self.schematic, previous));
-        self.selected = None;
+        self.selected.clear();
         true
     }
 
@@ -85,7 +134,7 @@ impl Document {
             return false;
         };
         self.undo.push(std::mem::replace(&mut self.schematic, next));
-        self.selected = None;
+        self.selected.clear();
         true
     }
 
@@ -98,7 +147,7 @@ impl Document {
             }
         });
         if changed {
-            self.selected = Some(self.schematic.elements.len() - 1);
+            self.selected = vec![self.schematic.elements.len() - 1];
         }
         changed
     }
@@ -115,50 +164,82 @@ impl Document {
         })
     }
 
-    pub fn move_by(&mut self, index: usize, by: Point) -> bool {
-        self.edit(|s| match s.elements.get_mut(index) {
-            Some(Element::Symbol(symbol)) => {
-                symbol.position = (symbol.position.0 + by.0, symbol.position.1 + by.1);
+    /// Move the picked elements.
+    pub fn move_by(&mut self, by: Point) -> bool {
+        let picked = self.selected.clone();
+        self.edit(|s| {
+            for index in picked {
+                match &mut s.elements[index] {
+                    Element::Symbol(symbol) => {
+                        symbol.position = (symbol.position.0 + by.0, symbol.position.1 + by.1);
+                    }
+                    Element::Wire(a, b) => {
+                        *a = (a.0 + by.0, a.1 + by.1);
+                        *b = (b.0 + by.0, b.1 + by.1);
+                    }
+                }
             }
-            Some(Element::Wire(a, b)) => {
-                *a = (a.0 + by.0, a.1 + by.1);
-                *b = (b.0 + by.0, b.1 + by.1);
-            }
-            None => {}
         })
     }
 
-    /// Turn the picked component a quarter turn.
+    /// Turn what is picked a quarter turn: one component on itself, several
+    /// elements together around their middle.
     pub fn rotate(&mut self) -> bool {
-        let Some(index) = self.selected else {
-            return false;
-        };
+        let (picked, group) = (self.selected.clone(), self.selected.len() > 1);
+        let centre = if group { self.centre() } else { (0, 0) };
+        // The way a component's own quarter turn goes.
+        let turn = |p: Point| (centre.0 - (p.1 - centre.1), centre.1 + (p.0 - centre.0));
         self.edit(|s| {
-            if let Some(Element::Symbol(symbol)) = s.elements.get_mut(index) {
-                symbol.rotation -= 1;
+            for index in picked {
+                match &mut s.elements[index] {
+                    Element::Symbol(symbol) => {
+                        symbol.rotation -= 1;
+                        if group {
+                            symbol.position = turn(symbol.position);
+                        }
+                    }
+                    Element::Wire(a, b) => {
+                        if group {
+                            (*a, *b) = (turn(*a), turn(*b));
+                        }
+                    }
+                }
             }
         })
     }
 
-    /// Mirror the picked component.
+    /// Mirror what is picked: one component across its own axis, several
+    /// elements together, top to bottom, across their middle.
     pub fn flip(&mut self) -> bool {
-        let Some(index) = self.selected else {
-            return false;
-        };
+        let (picked, group) = (self.selected.clone(), self.selected.len() > 1);
+        let centre = if group { self.centre() } else { (0, 0) };
+        let mirror = |p: Point| (p.0, 2 * centre.1 - p.1);
         self.edit(|s| {
-            if let Some(Element::Symbol(symbol)) = s.elements.get_mut(index) {
-                symbol.flip = !symbol.flip;
+            for index in picked {
+                match &mut s.elements[index] {
+                    Element::Symbol(symbol) => {
+                        symbol.flip = !symbol.flip;
+                        if group {
+                            // Seen in a mirror, a turn goes the other way.
+                            symbol.rotation = -symbol.rotation;
+                            symbol.position = mirror(symbol.position);
+                        }
+                    }
+                    Element::Wire(a, b) => {
+                        if group {
+                            (*a, *b) = (mirror(*a), mirror(*b));
+                        }
+                    }
+                }
             }
         })
     }
 
-    /// Remove the picked element.
+    /// Remove the picked elements.
     pub fn delete(&mut self) -> bool {
-        let Some(index) = self.selected.take() else {
-            return false;
-        };
+        let picked = std::mem::take(&mut self.selected);
         self.edit(|s| {
-            if index < s.elements.len() {
+            for index in picked.into_iter().rev() {
                 s.elements.remove(index);
             }
         })
@@ -166,7 +247,7 @@ impl Document {
 
     /// Change a property of the picked component.
     pub fn set_property(&mut self, key: &str, value: String) -> bool {
-        let Some(index) = self.selected else {
+        let [index] = self.selected[..] else {
             return false;
         };
         self.edit(|s| {
@@ -263,11 +344,12 @@ mod tests {
         assert_eq!(steps, 16);
 
         // Deleting the wiper's wire breaks the circuit; undoing mends it.
-        d.selected = d
+        let wire = d
             .schematic
             .elements
             .iter()
             .position(|e| *e == Element::Wire((120, 0), (160, 0)));
+        d.select(wire);
         assert!(d.delete());
         assert!(d.schematic.to_netlist("t").unwrap().contains("open"));
         assert!(d.undo());
@@ -296,7 +378,7 @@ mod tests {
         let terminals = |d: &Document| d.selected_symbol().unwrap().terminals().unwrap();
         assert_eq!(terminals(&d), [("A", (0, -20)), ("C", (0, 20))]);
 
-        assert!(d.move_by(0, (30, 10)));
+        assert!(d.move_by((30, 10)));
         assert_eq!(d.selected_symbol().unwrap().position, (30, 10));
         // A quarter turn lays it flat; four bring it back.
         assert!(d.rotate());
@@ -323,8 +405,107 @@ mod tests {
         assert!(!d.set_property("Resistance", "4.7 k\u{2126}".to_string()));
         assert_eq!(d.undo.len(), steps);
         // Nothing picked, nothing to do.
-        d.selected = None;
+        d.selected.clear();
         assert!(!d.rotate() && !d.flip() && !d.delete() && !d.set_property("Name", "x".into()));
+        assert!(!d.move_by((10, 0)));
+    }
+
+    #[test]
+    fn several_elements_are_picked_and_edited_together() {
+        let mut d = volume_pedal();
+        let drawn = d.schematic.clone();
+        // The potentiometer, its ground and the wire from its wiper.
+        let wire = d
+            .schematic
+            .elements
+            .iter()
+            .position(|e| *e == Element::Wire((120, 0), (160, 0)))
+            .unwrap();
+        d.select([wire, 2, 3, 2, 999]);
+        assert_eq!(d.selected, [2, 3, wire]);
+        // Several picked: no single component to show the properties of.
+        assert!(d.selected_symbol().is_none());
+        d.toggle(3);
+        assert_eq!(d.selected, [2, wire]);
+        d.toggle(3);
+        assert_eq!(d.selected, [2, 3, wire]);
+
+        // Moved together, in one step of history.
+        let steps = d.undo.len();
+        assert!(d.move_by((0, 50)));
+        assert_eq!(d.undo.len(), steps + 1);
+        assert_eq!(
+            d.schematic.elements[wire],
+            Element::Wire((120, 50), (160, 50))
+        );
+        let position = |d: &Document, index: usize| match &d.schematic.elements[index] {
+            Element::Symbol(symbol) => symbol.position,
+            Element::Wire(..) => panic!("a wire"),
+        };
+        assert_eq!((position(&d, 2), position(&d, 3)), ((110, 50), (100, 90)));
+        assert!(d.undo());
+        assert_eq!(d.schematic, drawn);
+
+        // Four quarter turns of a group bring it back where it was, and it
+        // stays on the grid on the way.
+        d.select([wire, 2, 3]);
+        assert!(d.rotate());
+        assert_ne!(d.schematic, drawn);
+        let on_grid = |d: &Document| {
+            d.schematic.elements.iter().all(|e| match e {
+                Element::Symbol(s) => s.position.0 % 10 == 0 && s.position.1 % 10 == 0,
+                Element::Wire(a, b) => [a.0, a.1, b.0, b.1].iter().all(|v| v % 10 == 0),
+            })
+        };
+        assert!(on_grid(&d));
+        // The wire was level; turned, it stands.
+        let Element::Wire(a, b) = d.schematic.elements[wire] else {
+            panic!("not a wire");
+        };
+        assert_eq!(a.0, b.0);
+        for _ in 0..3 {
+            assert!(d.rotate());
+        }
+        let turns = |d: &Document| -> Vec<i32> {
+            d.schematic
+                .symbols()
+                .map(|s| s.rotation.rem_euclid(4))
+                .collect()
+        };
+        let before = turns(&Document::new(drawn.clone()));
+        assert_eq!(turns(&d), before);
+        let places = |s: &Schematic| -> Vec<Element> {
+            s.elements
+                .iter()
+                .map(|e| match e {
+                    Element::Symbol(symbol) => Element::Wire(symbol.position, symbol.position),
+                    wire => wire.clone(),
+                })
+                .collect()
+        };
+        assert_eq!(places(&d.schematic), places(&drawn));
+
+        // Mirrored twice, a group is back as it was; the terminals of what
+        // it holds are mirrored with it.
+        let terminals = |d: &Document| d.schematic.symbols().nth(2).unwrap().terminals().unwrap();
+        let (upright, centre) = (terminals(&d), d.centre());
+        assert!(d.flip());
+        for (was, is) in upright.iter().zip(terminals(&d)) {
+            assert_eq!(is.1, (was.1 .0, 2 * centre.1 - was.1 .1), "{}", was.0);
+        }
+        assert!(d.flip());
+        assert_eq!(terminals(&d), upright);
+
+        // Deleted together, and back together.
+        let count = d.schematic.elements.len();
+        assert!(d.delete());
+        assert_eq!(d.schematic.elements.len(), count - 3);
+        assert!(d.selected.is_empty());
+        assert!(d.undo());
+        assert_eq!(d.schematic.elements.len(), count);
+
+        d.select_all();
+        assert_eq!(d.selected.len(), count);
     }
 
     #[test]
@@ -359,9 +540,9 @@ mod tests {
     fn replacing_the_schematic_can_be_undone() {
         let mut d = volume_pedal();
         let drawn = d.schematic.clone();
-        d.selected = Some(2);
+        d.select([2]);
         d.replace(Schematic::default());
-        assert!(d.schematic.elements.is_empty() && d.selected.is_none());
+        assert!(d.schematic.elements.is_empty() && d.selected.is_empty());
         assert!(d.undo());
         assert_eq!(d.schematic, drawn);
     }

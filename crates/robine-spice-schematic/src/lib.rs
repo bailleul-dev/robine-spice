@@ -232,6 +232,36 @@ fn parse_quantity(text: &str) -> Option<f64> {
     }
 }
 
+/// A sine the way LiveSPICE writes one, `0.5*Sin[251.327*t] V`, possibly on
+/// an offset (`4.5 + 0.5*Sin[251.327*t] V`): the offset, the amplitude and
+/// the frequency in hertz. The argument is a product of numbers, `Pi` and
+/// `t`, in any order.
+fn parse_sine(text: &str) -> Option<(f64, f64, f64)> {
+    let text = text.trim();
+    let text = text.strip_suffix('V').unwrap_or(text).trim();
+    let (before, rest) = text.split_once("Sin[")?;
+    let argument = rest.strip_suffix(']')?;
+    let (offset, amplitude) = match before.rsplit_once('+') {
+        Some((offset, amplitude)) => (offset.trim().parse().ok()?, amplitude),
+        None => (0.0, before),
+    };
+    let amplitude = match amplitude.trim().strip_suffix('*') {
+        Some(number) => number.trim().parse().ok()?,
+        None if amplitude.trim().is_empty() => 1.0,
+        None => return None,
+    };
+    let (mut omega, mut time) = (1.0, 0);
+    for factor in argument.split('*').map(str::trim) {
+        match factor {
+            "t" => time += 1,
+            "Pi" => omega *= std::f64::consts::PI,
+            number => omega *= number.parse::<f64>().ok()?,
+        }
+    }
+    let hertz = omega / std::f64::consts::TAU;
+    (time == 1 && hertz > 0.0).then_some((offset, amplitude, hertz))
+}
+
 fn parse_point(text: &str) -> Result<Point, String> {
     let (x, y) = text
         .split_once(',')
@@ -608,12 +638,21 @@ impl Schematic {
                     );
                 }
                 "VoltageSource" => {
-                    let volts = s
-                        .quantity("Voltage")
-                        .map_err(|e| format!("{e} (only constant sources convert)"))?;
+                    // A constant, or a sine as LiveSPICE writes one.
+                    let value = match parse_sine(s.attr("Voltage")?) {
+                        Some((offset, amplitude, hertz)) => {
+                            format!("SIN({offset:e} {amplitude:e} {hertz:e})")
+                        }
+                        None => {
+                            let volts = s.quantity("Voltage").map_err(|e| {
+                                format!("{e} (only constant sources and `1*Sin[6.28*t] V` convert)")
+                            })?;
+                            format!("DC {volts:e}")
+                        }
+                    };
                     let _ = writeln!(
                         w,
-                        "{} {} {} DC {volts:e}",
+                        "{} {} {} {value}",
                         element_name('V', s.name()),
                         node(0),
                         node(1)
@@ -890,10 +929,7 @@ impl Schematic {
 
         let mut out = String::new();
         let _ = writeln!(out, "{}", if title.is_empty() { source } else { &title });
-        let _ = writeln!(
-            out,
-            "* Converted from the LiveSPICE schematic"
-        );
+        let _ = writeln!(out, "* Converted from the LiveSPICE schematic");
         let _ = writeln!(
             out,
             "* \"{source}\" (LiveSPICE is MIT licensed, (c) Dillon Sharlet)."
@@ -934,6 +970,26 @@ mod tests {
         }
         assert_eq!(parse_quantity("∞ \u{2126}"), Some(f64::INFINITY));
         assert_eq!(parse_quantity("x"), None);
+    }
+
+    #[test]
+    fn sines() {
+        // LiveSPICE's own test schematics: 40 Hz, half a volt.
+        let (offset, amplitude, hertz) = parse_sine("0.5*Sin[251.327*t] V").unwrap();
+        assert_eq!((offset, amplitude), (0.0, 0.5));
+        assert!((hertz - 40.0).abs() < 1e-4, "{hertz}");
+        assert_eq!(parse_sine("4.5 + 2*Sin[2*Pi*5*t] V"), Some((4.5, 2.0, 5.0)));
+        assert_eq!(parse_sine("Sin[t*2*Pi]"), Some((0.0, 1.0, 1.0)));
+        for bad in [
+            "9 V",
+            "Sin[5] V",
+            "2*Sin[t*t] V",
+            "x*Sin[t] V",
+            "Sin[a*t] V",
+            "Cos[t]",
+        ] {
+            assert_eq!(parse_sine(bad), None, "{bad}");
+        }
     }
 
     #[test]

@@ -1,0 +1,30 @@
+Robine tremolo
+* Written for robine-spice. Not a model of a particular pedal: the oldest
+* way to make a tremolo with a transistor, a JFET used as a resistor to
+* ground that an oscillator opens and closes.
+*   - The oscillator is a source, not a circuit: Speed sets its frequency,
+*     1 to 12 Hz. It swings the gate just around the JFET's pinch-off
+*     voltage (-2.02 V), from 0.05 V below it, where the channel is open
+*     circuit, to 0.4 V above, where it is 960 Ohm. The level follows from
+*     1 down to 0.28, 11 dB, faster near the top than near the bottom.
+*   - Depth takes the gate from the oscillator (1) to a fixed -2.5 V (0),
+*     where the JFET stays off and the signal passes untouched.
+*   - A JFET is only a resistor for a few millivolts across it this close
+*     to pinch-off, so the signal is taken down by a hundred before it and
+*     back up after.
+* Buffers are ideal and run around 0 V.
+Vin in 0 DC 0
+Rin in 0 1e6
+Epad pad 0 in 0 0.01
+Rseries pad mod 3.3e3
+Rshunt mod d 3.3e2
+J1 d gate 0 j_2n5952
+Eout out 0 mod 0 100
+Rload out 0 1e6
+
+VSpeed lfo 0 SIN(-1.85 0.225 5) min=1 max=12
+Voff off 0 DC -2.5
+PDepth lfo gate off 1e5 taper=lin pos=0.8
+.model j_2n5952 NJF(VTO=-2.021e0 BETA=1.3143e-3 LAMBDA=4e-3 IS=1e-14)
+.input Vin
+.output out

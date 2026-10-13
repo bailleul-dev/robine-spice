@@ -19,3 +19,4 @@ nice-plug = { version = "0.4.2", features = ["standalone", "assert_process_alloc
 nice-plug-iced = { version = "0.4.1", features = ["canvas"] }
 atomic_float = "1.1"
 crossbeam-queue = "0.3"
+rfd = "0.17.2"

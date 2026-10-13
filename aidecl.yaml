@@ -78,7 +78,7 @@ ai_usage:
         its editing logic, and looked at through window captures; nobody has
         yet drawn a circuit in it by hand.
     - name: circuits
-      description: Netlists, most converted from LiveSPICE example schematics (MIT, Dillon Sharlet), four written by hand
+      description: Netlists, most converted from LiveSPICE example schematics (MIT, Dillon Sharlet), eight written by hand
       ai_involvement: third-party designs converted by a tool written by the AI agent (in robine-wavelab); the hand-written ones are by the AI agent
       notes: Component values and the op-amp macro-model are LiveSPICE's.
     - name: crates/robine-spice/tests/fixtures

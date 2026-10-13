@@ -10,7 +10,7 @@ is a capture of one device at one setting, a netlist is the circuit itself,
 knobs included.
 
 It is proved against [ngspice](https://ngspice.sourceforge.io) and comes
-with 47 circuits, most of them imported from
+with 53 circuits, most of them imported from
 [LiveSPICE](https://www.livespice.org). The tools that do the proving and
 the importing are in
 [robine-wavelab](https://github.com/bailleul-dev/robine-wavelab).
@@ -47,10 +47,10 @@ fx.reset();                                                // back to the operat
 
 What the library does:
 
-* parses a SPICE netlist: `R C L V I G E F D Q J X`, `.model`, `.subckt`,
-  plus five extensions (`P` potentiometer, `U` vacuum tube, `A` delay line,
-  `.input`, `.output`); the dialect is tabulated in the crate documentation
-  (`cargo doc --open`);
+* parses a SPICE netlist: `R C L V I G E F D Q J M X`, `.model`, `.subckt`,
+  `SIN` and `PULSE` sources, plus five extensions (`P` potentiometer, `U`
+  vacuum tube, `A` delay line, `.input`, `.output`); the dialect is
+  tabulated in the crate documentation (`cargo doc --open`);
 * reduces the circuit once, at build time, to a small state-space system
   and solves the nonlinear part of it with Newton's method for every sample;
 * puts a source in front of the circuit on request: a buffer's output
@@ -58,7 +58,11 @@ What the library does:
   like the pedal's own;
 * has a delay line as a circuit element, so that delays and reverbs can be
   written as netlists: the line is ideal, and the filters, the feedback and
-  the stage that saturates around it are simulated like any other circuit;
+  the stage that saturates around it are simulated like any other circuit.
+  A voltage of the circuit can sweep its time, which makes a chorus or a
+  flanger;
+* has oscillators as sources (sine, pulse, triangle, sawtooth) for what
+  needs wobbling, their frequency a control if asked;
 * exposes every potentiometer as a control that can be moved on the audio
   thread without refactoring the circuit matrix;
 * allocates nothing once built: `process`, `process_in_place`,
@@ -83,7 +87,8 @@ built, leaving, per sample:
    currents) and the input sample;
 2. a Newton solve whose size is the number of *nonlinear ports* (one per
    diode or back-to-back diode pair, two per transistor or triode, three
-   per pentode), not the number of nodes;
+   per pentode or per MOSFET with its own bulk terminal), not the number of
+   nodes;
 3. the state update and the output, another matrix product.
 
 Potentiometers are kept outside the factored matrix as extra linear ports,
@@ -91,11 +96,20 @@ so a control move is a low-rank correction of the reduced matrices (about a
 microsecond) rather than a new factorisation.
 
 Semiconductors follow SPICE: Shockley diodes with SPICE's reverse-bias
-tail, the transport form of the Ebers-Moll transistor, the level-1 JFET,
-`GMIN` across every junction, 27 °C. That is what makes ngspice usable as a
-reference. Only the main parameters are simulated (`IS N` for a diode, `IS
-BF BR` for a transistor, `VTO BETA LAMBDA IS` for a JFET); others are
-reported by `Circuit::warnings()`.
+tail, the transport form of the Ebers-Moll transistor with its Early
+effect, the level-1 JFET and MOSFET, `GMIN` across every junction, 27 °C.
+That is what makes ngspice usable as a reference. The parameters simulated
+are the static ones (`IS N` for a diode, `IS BF BR VAF VAR` for a
+transistor, `VTO BETA LAMBDA IS` for a JFET, `VTO KP LAMBDA IS W L` for a
+MOSFET) and those of the charge a junction stores (`CJO VJ M FC TT`, `CJE
+VJE MJE CJC VJC MJC TF TR`, `CGS CGD PB`); others are reported by
+`Circuit::warnings()`.
+
+A stored charge is a capacitance that depends on the voltage across it, so
+it cannot be one of the circuit's linear states. It stays inside the
+device: the Newton solve sees a current `k q(v) - h` on the junction's port,
+`k` being the integration rule's factor and `h` the charge's history. It
+adds no port and no state, and a model without it costs what it did.
 
 SPICE has no vacuum tubes, so those are the library's own: Dempwolf and
 Zölzer's triode with grid current, a Child-Langmuir triode, and Koren's
@@ -110,8 +124,9 @@ compares at every sample time. The difference is this library's
 discretisation error: it must shrink as the sample rate rises, by about
 12 dB per octave for a second-order rule.
 
-All 47 circuits in [`circuits/`](circuits/README.md) are compared this way,
-tube amplifiers included; that page has the table. For the two circuits the
+All 53 circuits in [`circuits/`](circuits/README.md) are compared this way,
+tube amplifiers included, except the chorus, whose swept delay line SPICE
+cannot write; that page has the table. For the two circuits the
 project started with, RMS error relative to the output signal, ngspice 46,
 50 ms test signal:
 
@@ -128,8 +143,9 @@ sample; at 48 kHz the edges then land a fraction of a sample off (-19 dB),
 and it takes 384 kHz to get back to -51 dB. That is aliasing rather than a
 solver fault, and BDF2 measures about the same.
 
-`cargo test` holds five circuits (Distortion +, Big Muff, Rat, JCM800
-preamp, Fender 5E3) to committed ngspice output at 192 kHz, so a regression
+`cargo test` holds seven circuits (Distortion +, Big Muff, Rat, JCM800
+preamp, Fender 5E3, and two written to cover the MOSFET and the stored
+charges) to committed ngspice output at 192 kHz, so a regression
 in the solver or in any device model fails the build without ngspice
 installed. It also runs every circuit of the library with its controls at
 both ends of their travel and fails if the solver ever gives up.
@@ -155,17 +171,24 @@ of the number of ports, and for tubes by the power laws of their models.
 * **Aliasing.** A nonlinear circuit creates harmonics above half the sample
   rate and the library does not resample. Run the processor at 2x to 8x and
   filter in the host; it accepts any rate.
-* **Components.** No MOSFETs, no time-varying sources other than the
-  input, no switch that can be thrown while running. Transformers are ideal
+* **Components.** No switch that can be thrown while running, and no
+  time-varying source other than the input and the `SIN` and `PULSE`
+  oscillators (no `PWL`, no `EXP`). Transformers are ideal
   (add inductors around them for a real one, as the 5E3 netlist does).
   Op-amps are either subcircuits (gain stage with one pole, diode clamps to
   the rails, output resistance) or a bare high-gain source that never
   clips.
-* **Device detail.** No junction capacitances, no Early effect, no
-  temperature: the models are the static cores listed above.
+* **Device detail.** No temperature, no series resistances (`RS`, `RB`,
+  `RC`, `RE`), no breakdown (`BV`: a zener is a plain diode), no high
+  injection (`IKF`). A MOSFET is level 1 without body effect and without
+  gate or junction capacitance; its body diode is there.
+* **A swept delay line reads its sweep voltage one sample late**, and has
+  no equivalent in SPICE: a circuit that uses one is not compared with
+  ngspice.
 * **Controls step.** `set_control` on a potentiometer changes the circuit
   instantly; ramp the value from the host to avoid zipper noise. Delay
-  times glide by themselves.
+  times glide by themselves, and an oscillator whose frequency is moved
+  carries on from where it is in its period.
 * **Delay lines are ideal.** No model of a bucket-brigade chip (clock,
   aliasing, companding), of tape, or of a spring.
 * **Guitar source and DI recordings.** The guitar model expects the
@@ -185,7 +208,7 @@ three forms, a standalone application, a CLAP plugin and a VST3 plugin, built
 with [iced](https://iced.rs) on [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
 ```sh
-make editor SCHEMATIC="crates/robine-spice-schematic/tests/fixtures/Big Muff Pi.schx"
+make editor SCHEMATIC="crates/robine-spice-schematic/tests/fixtures/Big Muff Pi.schx" OVERSAMPLING=4
 make plugins        # target/bundled/robine-spice-editor.clap and .vst3
 make validate       # clap-validator and pluginval on the bundles
 ```
@@ -193,30 +216,48 @@ make validate       # clap-validator and pluginval on the bundles
 * **Files** are LiveSPICE's `.schx`, read and written back byte for byte
   (`crates/robine-spice-schematic`), so schematics go both ways between the
   two programs.
+* **Opening and saving** go through the system's file dialog; a path can
+  also be typed and opened with Enter.
 * **Drawing**: pick a component in the palette and click to drop it (`R`
   turns it); `W` draws wires, bent once at most; in `Select` (`S`), click to
-  pick, drag to move, `R` and `F` turn and mirror, `Delete` removes; drag the
-  background or use the right button to move the view, the wheel to zoom;
+  pick, drag to move, `R` and `F` turn and mirror, `Delete` removes; the
+  right button, or the left one with Alt, moves the view, the wheel zooms;
   undo and redo with the usual keys. A terminal no wire reaches is red.
+* **Several at once**: drag a box over the background to pick what lies
+  whole inside it, Shift-click to add or take away, Cmd/Ctrl+A for
+  everything. What is picked moves together, turns around its middle,
+  mirrors top to bottom and is removed together, in one step of undo.
 * **Playing**: every edit converts the schematic to a netlist and builds the
   circuit off the audio thread, which swaps it in between two blocks; a
   schematic that does not build leaves the last good circuit playing and
   says why in the status line. The circuit's potentiometers appear as
   sliders, with input and output levels and an oscilloscope of the output.
+* **Oversampling**: the circuit runs at 1, 2, 4 or 8 times the host's rate,
+  between linear-phase half-band filters that, for a host at 48 kHz or
+  above, keep 20 kHz within 0.01 dB and take what would fold back down by
+  more than 90 dB. It costs that many times the CPU, and 37, 44 or 47
+  samples of delay, which the host is told. The choice is saved with the
+  project.
+* **Oscillators**: a voltage source whose value is a sine as LiveSPICE
+  writes one, `2*Sin[2*Pi*5*t] V`, possibly on an offset, becomes one.
 * **In a host**: the schematic is saved with the project. Twelve generic
   parameters, `Control 1` to `Control 12`, move the circuit's first twelve
   controls and can be automated; which control each one moves depends on the
   circuit, since a host wants a fixed list.
 
-Checked: clap-validator passes the CLAP (34 tests, none failed, with circuits
-up to the Fender 5E3 loaded) and pluginval passes the VST3 at strictness 5,
-including opening the editor while audio runs. The editing operations and
-the mouse hit-testing are covered by tests. Not checked: a session in an
-actual DAW, and the drawing gestures by hand.
+Checked: clap-validator passes the CLAP (34 tests, none failed) and
+pluginval passes the VST3 at strictness 5, including opening the editor
+while audio runs, with no circuit at 1x, the Distortion + at 8x, the Big
+Muff at 4x and the Fender 5E3 at 2x. The editing operations, the mouse
+hit-testing and the oversampling filters are covered by tests. Not checked:
+a session in an actual DAW, the drawing gestures and the file dialog by
+hand, and what a host does when the oversampling, hence the delay, changes
+while it plays.
 
-Known gaps: no file dialog (the path is typed), one element selected at a
-time, labels that overlap in dense schematics, no oversampling, and the
-components the engine does not have (see Limits) are not in the palette.
+Known gaps: labels that overlap in dense schematics, no copy and paste, and
+what LiveSPICE's file format has no component for is not in the palette: a
+MOSFET, a delay line, an oscillator other than a sine or with a frequency
+control. Those are for netlists.
 
 ## Tools
 
@@ -245,7 +286,7 @@ crates/robine-spice/            the engine (no dependencies)
   tests/fixtures/               test signals and ngspice output for the reference circuits
 crates/robine-spice-schematic/  LiveSPICE schematics: model, reading, writing, symbols, netlist
 crates/robine-spice-editor/     the schematic editor: standalone, CLAP, VST3
-circuits/               47 netlists, 43 of them converted from LiveSPICE, with their measurements (circuits/README.md)
+circuits/               53 netlists, 45 of them converted from LiveSPICE, with their measurements (circuits/README.md)
 ```
 
 ## Getting started

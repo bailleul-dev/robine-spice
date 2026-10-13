@@ -157,3 +157,49 @@ fn a_schematic_drawn_from_the_palette_simulates() {
         .unwrap();
     assert!(clipped > 0.3 && clipped < 1.0, "{clipped}");
 }
+
+#[test]
+fn a_sine_source_drawn_from_the_palette_oscillates() {
+    // A voltage source across the output, set to a sine the way LiveSPICE
+    // writes one; the input reaches the same node through a resistor.
+    let mut schematic = Schematic::default();
+    let place = |kind: &str, at: (i32, i32), schematic: &mut Schematic| {
+        let symbol = Symbol::new(kind, at, schematic).unwrap();
+        schematic.elements.push(Element::Symbol(symbol));
+    };
+    place("Input", (0, 0), &mut schematic);
+    place("Ground", (0, 40), &mut schematic);
+    let mut source = Symbol::new("VoltageSource", (100, 0), &schematic).unwrap();
+    source.attrs.set("Voltage", "2*Sin[2*Pi*100*t] V");
+    schematic.elements.push(Element::Symbol(source));
+    place("Ground", (100, 40), &mut schematic);
+    place("Speaker", (160, 0), &mut schematic);
+    place("Ground", (160, 40), &mut schematic);
+    let mut resistor = Symbol::new("Resistor", (50, -40), &schematic).unwrap();
+    resistor.rotation = -1;
+    schematic.elements.push(Element::Symbol(resistor));
+    for (a, b) in [
+        ((0, -20), (0, -40)),
+        ((0, -40), (30, -40)),
+        ((70, -40), (160, -40)),
+        ((100, -40), (100, -20)),
+        ((160, -40), (160, -20)),
+        ((0, 20), (0, 40)),
+        ((100, 20), (100, 40)),
+        ((160, 20), (160, 40)),
+    ] {
+        schematic.elements.push(Element::Wire(a, b));
+    }
+    let netlist = schematic.to_netlist("drawn").unwrap();
+    assert!(netlist.contains("SIN(0e0 2e0 1e2)"), "{netlist}");
+    let mut processor = Circuit::parse(&netlist).unwrap().build(48_000.0).unwrap();
+    let output: Vec<f32> = (0..481).map(|_| processor.process_sample(0.0)).collect();
+    // 100 Hz at 48 kHz: at rest, a quarter period later at its peak, and
+    // back through zero after half a period.
+    assert!(output[0].abs() < 1e-6, "{}", output[0]);
+    assert!((output[120].abs() - 2.0).abs() < 1e-5, "{}", output[120]);
+    assert!(output[240].abs() < 1e-4, "{}", output[240]);
+    // The file is still one LiveSPICE reads: the property is untouched.
+    let again = Schematic::parse(&schematic.to_xml()).unwrap();
+    assert_eq!(again, schematic);
+}

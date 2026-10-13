@@ -636,3 +636,285 @@ fn exported_deck_is_plain_spice() {
     assert_eq!(circuit.input_source(), "Vin");
     assert_eq!(circuit.output_nodes(), ("w", "0"));
 }
+
+#[test]
+fn a_periodic_source_is_an_oscillator() {
+    // 1 V with 0.5 V of 100 Hz on top, halved by a divider.
+    let mut p =
+        build("lfo\nVin in 0\nRin in 0 1k\nVlfo a 0 SIN(1 0.5 100)\nR1 a out 1k\nR2 out 0 1k\n");
+    let quiet = vec![0.0f32; 2_000];
+    let first = run(&mut p, &quiet);
+    for (n, &y) in first.iter().enumerate() {
+        let want = 0.5 * (1.0 + 0.5 * (TAU * 100.0 * n as f64 / RATE).sin());
+        assert!((f64::from(y) - want).abs() < 1e-6, "sample {n}: {y}");
+    }
+    // Reset starts the period again.
+    p.reset();
+    assert_eq!(run(&mut p, &quiet), first);
+
+    // A current source making a triangle, 0 to 1 mA in 5 ms and back, into
+    // 1 kOhm. It is at rest at the bottom.
+    let mut p =
+        build("triangle\nVin in 0\nRin in 0 1k\nI1 0 out PULSE(0 1m 0 5m 5m 0 10m)\nRl out 0 1k\n");
+    let output = run(&mut p, &quiet);
+    for (n, want) in [
+        (0, 0.0),
+        (120, 0.5),
+        (240, 1.0),
+        (360, 0.5),
+        (480, 0.0),
+        (600, 0.5),
+    ] {
+        assert!((output[n] - want).abs() < 1e-6, "sample {n}: {}", output[n]);
+    }
+}
+
+#[test]
+fn the_rate_of_a_periodic_source_is_a_control() {
+    let netlist =
+        "rate\nVin in 0\nRin in 0 1k\nVSpeed out 0 SIN(0 1 4) min=1 max=16\nRl out 0 1k\n";
+    let mut p = build(netlist);
+    let speed = p.control_index("Speed").unwrap();
+    let control = p.controls().next().unwrap().clone();
+    // 4 Hz is halfway, geometrically, between 1 Hz and 16 Hz.
+    assert!((control.value - 0.5).abs() < 1e-12);
+    assert!(matches!(
+        control.kind,
+        robine_spice::ControlKind::Rate { min_hertz, max_hertz }
+            if min_hertz == 1.0 && max_hertz == 16.0
+    ));
+    assert!(!p.control_shapes_nonlinear_solve(speed));
+
+    let quiet = vec![0.0f32; 6_000];
+    let slow = run(&mut p, &quiet);
+    assert!((f64::from(slow[3_000]) - (TAU * 4.0 * 3_000.0 / RATE).sin()).abs() < 1e-6);
+    // Turned up while running, the oscillator carries on from where it is.
+    p.set_control(speed, 1.0);
+    let next = p.process_sample(0.0);
+    let step = (TAU * 16.0 / RATE) as f32;
+    assert!((next - slow[5_999]).abs() < 2.0 * step, "{next}");
+    p.reset();
+    let fast = run(&mut p, &quiet);
+    for n in [1, 750, 3_000] {
+        let want = (TAU * 16.0 * n as f64 / RATE).sin();
+        assert!((f64::from(fast[n]) - want).abs() < 1e-6, "sample {n}");
+    }
+    // The deck given to the reference simulator says the same.
+    let deck = Circuit::parse(netlist).unwrap().to_spice(&[1.0]);
+    assert!(
+        deck.contains("VSpeed out 0 SIN(0e0 1e0 1.6e1 0 0 0e0)"),
+        "{deck}"
+    );
+    assert_eq!(p.solver_stats().failures, 0);
+}
+
+#[test]
+fn a_voltage_sweeps_a_delay_line() {
+    // 4 ms in the middle of 2 ms to 8 ms; half a volt doubles it, and the
+    // sweep stops at the ends of the range.
+    let swept = |volts: f64| {
+        build(&format!(
+            "sweep\nVin in 0\nRin in 0 1k\nVsweep s 0 {volts}\nRs s 0 1k\n\
+             ATime out 0 in 0 min=2m max=8m pos=0.5 sweep=s\nRl out 0 1k\n"
+        ))
+    };
+    let mut input = vec![0.0f32; 600];
+    input[3] = 1.0;
+    for (volts, samples) in [(0.0, 192), (0.5, 384), (-0.5, 96), (-2.0, 96), (3.0, 384)] {
+        let output = run(&mut swept(volts), &input);
+        let peak = (0..600)
+            .max_by(|&a, &b| output[a].abs().total_cmp(&output[b].abs()))
+            .unwrap();
+        assert_eq!(peak, 3 + samples, "{volts} V");
+        assert!(
+            (output[peak] - 1.0).abs() < 1e-6,
+            "{volts} V: {}",
+            output[peak]
+        );
+    }
+
+    // Swept by an oscillator, the line bends the pitch of a steady tone:
+    // the level is still there, but no longer all at 1 kHz.
+    let mut vibrato = build(
+        "vibrato\nVin in 0\nRin in 0 1k\nVlfo s 0 SIN(0 0.2 6)\nRs s 0 1k\n\
+         ATime out 0 in 0 min=2m max=8m pos=0.5 sweep=s\nRl out 0 1k\n",
+    );
+    let output = run(&mut vibrato, &sine(1_000.0, 1.0, 48_000));
+    let tail = &output[24_000..];
+    let level = (tail.iter().map(|v| f64::from(v * v)).sum::<f64>() / tail.len() as f64).sqrt();
+    assert!((level - 0.5f64.sqrt()).abs() < 0.02, "{level}");
+    assert!(steady_amplitude(&output, 24_000, 1_000.0) < 0.7);
+    let deck = Circuit::parse(
+        "t\nVin in 0\nRs s 0 1k\nATime out 0 in 0 min=2m max=8m sweep=s\nRl out 0 1k\n",
+    )
+    .unwrap()
+    .to_spice(&[]);
+    assert!(
+        deck.contains("* ATime: its sweep by v(s) is not written"),
+        "{deck}"
+    );
+}
+
+#[test]
+fn mosfet_stages_and_the_body_diode() {
+    // Common source: beta = KP / 2 = 1 mA/V^2, one volt above threshold.
+    let mut p = build(
+        "common source\n\
+         Vin in b\n\
+         Vb b 0 3\n\
+         M1 d in 0 0 fet\n\
+         Rd vdd d 4.7k\n\
+         Vdd vdd 0 18\n\
+         .model fet NMOS(LEVEL=1 VTO=2 KP=2m)\n\
+         .output d\n",
+    );
+    assert_eq!(p.nonlinear_port_count(), 2);
+    for x in [0.0f64, 0.01, -0.2] {
+        let want = 18.0 - 4.7e3 * 1e-3 * (1.0 + x) * (1.0 + x);
+        let got = f64::from(p.process_sample(x as f32));
+        assert!((got - want).abs() < 1e-5, "{x}: {got} vs {want}");
+    }
+
+    // A follower whose bulk is grounded: vs solves vs = Rs beta (vg - vs - vto)^2.
+    let mut p = build(
+        "follower\n\
+         Vin in b\n\
+         Vb b 0 5\n\
+         M1 vdd in s 0 fet\n\
+         Rs s 0 1k\n\
+         Vdd vdd 0 18\n\
+         .model fet NMOS(VTO=2 KP=2m)\n\
+         .output s\n",
+    );
+    assert_eq!(p.nonlinear_port_count(), 3);
+    let source = f64::from(p.process_sample(0.0));
+    assert!(
+        (source - (7.0 - 13f64.sqrt()) / 2.0).abs() < 1e-5,
+        "{source}"
+    );
+
+    // Gate tied to drain: it conducts one way above its threshold, and the
+    // other way through its body diode.
+    let clipper = |model: &str| {
+        build(&format!(
+            "clipper\nVin in 0\nR1 in out 10k\nM1 out out 0 0 fet\n.model fet {model}\n"
+        ))
+    };
+    let mut n = clipper("NMOS(VTO=2 KP=2m)");
+    // (5 - v) / 10k = 1m (v - 2)^2 at v = 2.5.
+    assert!((n.process_sample(5.0) - 2.5).abs() < 1e-5);
+    let below = n.process_sample(-5.0);
+    assert!(below < -0.5 && below > -0.8, "{below}");
+    let mut p = clipper("PMOS(VTO=-2 KP=2m)");
+    assert!((p.process_sample(-5.0) + 2.5).abs() < 1e-5);
+    assert!((p.process_sample(5.0) + below).abs() < 1e-6);
+    assert_eq!(n.solver_stats().failures + p.solver_stats().failures, 0);
+
+    let deck = Circuit::parse(
+        "t\nVin in 0\nR1 in out 10k\nM1 out out 0 0 fet W=30u L=10u\n.model fet PMOS(VTO=-2 KP=2m)\n",
+    )
+    .unwrap()
+    .to_spice(&[]);
+    assert!(deck.contains("M1 out out 0 0 m2"), "{deck}");
+    assert!(
+        deck.contains("PMOS(LEVEL=1 VTO=-2e0 KP=6e-3 LAMBDA=0e0 IS=1e-14)"),
+        "{deck}"
+    );
+}
+
+#[test]
+fn early_effect_gives_a_transistor_an_output_conductance() {
+    // The collector is held through 1 Ohm, across which its current is read.
+    let mut p = build(
+        "early\n\
+         Vin in 0\n\
+         R1 in c 1\n\
+         Q1 c b 0 bc\n\
+         Vb b 0 0.65\n\
+         .model bc NPN(IS=1e-14 BF=200 VAF=100)\n\
+         .output in c\n",
+    );
+    let (low, high) = (
+        f64::from(p.process_sample(5.65)),
+        f64::from(p.process_sample(10.65)),
+    );
+    assert!(low > 5e-4 && low < 2e-3, "{low}");
+    // 5 V and 10 V across the collector junction, against 100 V.
+    assert!((high / low - 1.10 / 1.05).abs() < 1e-4, "{}", high / low);
+}
+
+#[test]
+fn a_junction_capacitance_filters_and_a_transit_time_stores_charge() {
+    // Reverse biased at 5 V, the junction is 1 nF / sqrt(1 + 5): with
+    // 100 kOhm, a low-pass at 3.9 kHz.
+    let mut p = build(
+        "varicap\n\
+         Vin in b\n\
+         Vb b 0 -5\n\
+         R1 in out 100k\n\
+         D1 out 0 d\n\
+         .model d D(IS=1e-14 CJO=1n VJ=1 M=0.5)\n",
+    );
+    let c = 1e-9 / 6f64.sqrt();
+    for frequency in [500.0, 2_000.0, 6_000.0] {
+        p.reset();
+        let output = run(&mut p, &sine(frequency, 0.01, 9_600));
+        let w = 2.0 * RATE * (PI * frequency / RATE).tan();
+        let want = 0.01 / (1.0 + (w * 100e3 * c).powi(2)).sqrt();
+        let got = steady_amplitude(&output, 4_800, frequency);
+        assert!(
+            (got - want).abs() < 5e-3 * want,
+            "{frequency} Hz: {got} vs {want}"
+        );
+    }
+
+    // A slow rectifier keeps conducting backwards for a moment after its
+    // voltage reverses, while it gives its stored charge back.
+    let rectifier = |model: &str| {
+        build(&format!(
+            "rectifier\nVin in 0\nD1 in out d\nRl out 0 1k\n.model d D(IS=1e-9 N=1.8 {model})\n"
+        ))
+    };
+    let input = sine(5_000.0, 3.0, 4_800);
+    let lowest = |p: &mut Processor| run(p, &input).iter().fold(0.0f32, |m, &v| m.min(v));
+    let (mut fast, mut slow) = (rectifier(""), rectifier("TT=20u"));
+    assert!(lowest(&mut fast) > -1e-3);
+    assert!(lowest(&mut slow) < -0.2);
+    assert_eq!(
+        fast.solver_stats().failures + slow.solver_stats().failures,
+        0
+    );
+
+    // Both integration rules agree on it, and reset brings the charge back
+    // to rest.
+    let circuit = Circuit::parse(
+        "stage\n\
+         Vin in 0\n\
+         C1 in b 100n\n\
+         R1 vcc b 470k\n\
+         R2 vcc c 10k\n\
+         Q1 c b 0 bc\n\
+         Vcc vcc 0 9\n\
+         .model bc NPN(IS=1e-14 BF=300 VAF=60 TF=0.5n TR=50n CJE=12p CJC=6p)\n\
+         .output c\n",
+    )
+    .unwrap();
+    let input = sine(300.0, 0.02, 4_800);
+    let mut trapezoidal = circuit.build_with(RATE, Integration::Trapezoidal).unwrap();
+    let mut bdf2 = circuit.build_with(RATE, Integration::Bdf2).unwrap();
+    let (a, b) = (run(&mut trapezoidal, &input), run(&mut bdf2, &input));
+    let worst = a
+        .iter()
+        .zip(&b)
+        .fold(0.0f32, |m, (x, y)| m.max((x - y).abs()));
+    assert!(worst < 0.02 * (steady_peak(&a, 480) as f32), "{worst}");
+    trapezoidal.reset();
+    assert_eq!(run(&mut trapezoidal, &input), a);
+    let deck = circuit.to_spice(&[]);
+    assert!(
+        deck.contains(
+            "VAF=6e1 TF=5e-10 TR=5e-8 CJE=1.2e-11 VJE=7.5e-1 MJE=3.3e-1 FC=5e-1 CJC=6e-12"
+        ),
+        "{deck}"
+    );
+}

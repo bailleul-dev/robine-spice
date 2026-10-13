@@ -1,0 +1,27 @@
+Robine treble booster
+* Written for robine-spice, after the one-transistor germanium boosters of
+* the 1960s: a PNP on a positive ground, an input capacitor small enough to
+* let only the treble in, and the level taken from the collector load.
+* It is here for what the transistor's own model adds to such a stage:
+*   - its junction capacitances. The collector-base one (CJC) is multiplied
+*     by the gain of the stage, which is the Miller effect: 30 pF becomes a
+*     couple of nanofarads at the base, against a 5 nF input capacitor;
+*   - the charge it stores when it conducts (TF, TR), which is what makes a
+*     germanium transistor slow;
+*   - its Early voltage (VAF), which lowers the gain a little.
+* The values are in the range of an OC44 and are not measurements of one.
+* Boost is the collector load itself: the output is its wiper.
+Vin in 0 DC 0
+C1 in b 5e-9
+R1 vee b 4.7e5
+R2 b 0 6.8e4
+Q1 c b e oc44
+R3 e 0 3.9e3
+C2 e 0 4.7e-5
+PBoost c w vee 1e4 taper=log pos=0.8
+C3 w out 1e-8
+Rload out 0 1e6
+Vee vee 0 DC -9
+.model oc44 PNP(IS=1.5e-6 BF=75 BR=5 VAF=40 TF=1e-8 TR=1e-6 CJE=4e-11 CJC=3e-11)
+.input Vin
+.output out

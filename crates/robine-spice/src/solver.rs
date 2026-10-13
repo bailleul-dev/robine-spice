@@ -22,7 +22,9 @@
 use crate::device::{Device, GMIN};
 use crate::error::Error;
 use crate::linalg::{lu_factor, lu_solve, solve_augmented};
-use crate::netlist::{delay_seconds, pot_halves, Element, Kind, Netlist, Taper};
+use crate::netlist::{
+    delay_seconds, pot_halves, wave_hertz, Element, Kind, Netlist, Shape, Taper, GROUND,
+};
 
 /// Newton stops once a step moves no port voltage by more than this
 /// (volts). That last step is still taken, and convergence is quadratic, so
@@ -97,6 +99,13 @@ pub enum ControlKind {
         /// Delay at position 1, seconds.
         max_seconds: f64,
     },
+    /// The frequency of a periodic source, geometric between its two ends.
+    Rate {
+        /// Frequency at position 0, hertz.
+        min_hertz: f64,
+        /// Frequency at position 1, hertz.
+        max_hertz: f64,
+    },
 }
 
 /// Counters describing how the nonlinear solver has behaved since the
@@ -143,6 +152,10 @@ struct Layout {
     /// Element index and input (the voltage that gets delayed) of each delay
     /// line.
     delays: Vec<(usize, Probe)>,
+    /// Delay line and the voltage that sweeps its time, for each swept one.
+    sweeps: Vec<(usize, Probe)>,
+    /// Element index of each periodic source.
+    waves: Vec<usize>,
     /// What each element lets a control act on, if anything.
     targets: Vec<Option<Target>>,
     output: Probe,
@@ -159,6 +172,8 @@ impl Layout {
             states: Vec::new(),
             sections: Vec::new(),
             delays: Vec::new(),
+            sweeps: Vec::new(),
+            waves: Vec::new(),
             targets: vec![None; net.elements.len()],
             output: Probe::between(net.output.0, net.output.1),
         };
@@ -169,6 +184,7 @@ impl Layout {
                     l.branch[ei] = Some(n);
                     n += 1;
                 }
+                Kind::ISource { .. } => {}
                 Kind::Inductor { .. } => {
                     l.branch[ei] = Some(n);
                     l.states.push((
@@ -181,25 +197,43 @@ impl Layout {
                     n += 1;
                 }
                 Kind::Capacitor { .. } => l.states.push((ei, Probe::between(nd[0], nd[1]))),
-                Kind::Diode { is, n: ideality } => {
+                Kind::Diode(model) => {
                     // A diode back to back with an earlier one shares its
                     // port: one unknown for the pair instead of two.
                     let reversed = Probe::between(nd[1], nd[0]);
                     let mate = l.devices.iter_mut().find(|(device, at)| {
-                        matches!(device, Device::Diode { .. }) && l.ports[*at] == reversed
+                        matches!(device, Device::Diode(_)) && l.ports[*at] == reversed
                     });
                     match mate {
-                        Some((device, _)) => *device = device.with_reverse_diode(is, ideality),
+                        Some((device, _)) => *device = device.with_reverse_diode(model),
                         None => {
-                            l.devices.push((Device::diode(is, ideality), l.ports.len()));
+                            l.devices.push((Device::diode(model), l.ports.len()));
                             l.ports.push(Probe::between(nd[0], nd[1]));
                         }
                     }
                 }
-                Kind::Bjt { pnp, is, bf, br } => {
+                Kind::Mosfet(model) => {
+                    let (d, g, src, bulk) = (nd[0], nd[1], nd[2], nd[3]);
+                    let own_bulk = bulk != src;
+                    l.devices
+                        .push((Device::mosfet(model, own_bulk), l.ports.len()));
+                    let mut port = |a: usize, b: usize| {
+                        l.ports.push(if model.p_channel {
+                            Probe::between(b, a)
+                        } else {
+                            Probe::between(a, b)
+                        });
+                    };
+                    port(g, src);
+                    port(d, src);
+                    if own_bulk {
+                        port(bulk, src);
+                    }
+                }
+                Kind::Bjt(model) => {
                     let (c, b, em) = (nd[0], nd[1], nd[2]);
-                    l.devices.push((Device::bjt(is, bf, br), l.ports.len()));
-                    if pnp {
+                    l.devices.push((Device::bjt(model), l.ports.len()));
+                    if model.pnp {
                         l.ports.push(Probe::between(em, b));
                         l.ports.push(Probe::between(c, b));
                     } else {
@@ -242,18 +276,31 @@ impl Layout {
                     }
                     l.targets[ei] = Some(Target::Pot(mine));
                 }
-                Kind::Delay { range, .. } => {
+                Kind::Delay { range, swept, .. } => {
                     l.branch[ei] = Some(n);
                     n += 1;
                     if range.is_some() {
                         l.targets[ei] = Some(Target::Delay(l.delays.len()));
                     }
+                    if swept {
+                        l.sweeps
+                            .push((l.delays.len(), Probe::between(nd[4], GROUND)));
+                    }
                     l.delays.push((ei, Probe::between(nd[2], nd[3])));
                 }
-                Kind::Resistor { .. }
-                | Kind::ISource { .. }
-                | Kind::Vccs { .. }
-                | Kind::Cccs { .. } => {}
+                Kind::Resistor { .. } | Kind::Vccs { .. } | Kind::Cccs { .. } => {}
+            }
+            if let Kind::VSource {
+                wave: Some(wave), ..
+            }
+            | Kind::ISource {
+                wave: Some(wave), ..
+            } = e.kind
+            {
+                if wave.range.is_some() {
+                    l.targets[ei] = Some(Target::Wave(l.waves.len()));
+                }
+                l.waves.push(ei);
             }
         }
         l.n = n;
@@ -279,6 +326,8 @@ enum Target {
     Pot(Vec<(usize, bool)>),
     /// A delay line, by index.
     Delay(usize),
+    /// A periodic source, by index.
+    Wave(usize),
 }
 
 /// Dense `n x cols` matrix being assembled.
@@ -324,9 +373,11 @@ struct Reduced {
     /// Nonlinear ports.
     m: usize,
     /// Width of the linear drive `z`: states (transient only), input, 1,
-    /// then what comes out of each delay line.
+    /// what comes out of each delay line, then the value of each periodic
+    /// source.
     zc: usize,
-    /// Kept rows: ports, state readouts, output, delay line inputs.
+    /// Kept rows: ports, state readouts, output, delay line inputs, the
+    /// voltages that sweep delay lines.
     nr: usize,
     /// Kept columns: `zc` then the port currents.
     nc: usize,
@@ -356,9 +407,10 @@ impl Reduced {
         let n = l.n;
         let (m, p) = (l.ports.len(), l.sections.len());
         let state_cols = if step.is_some() { l.states.len() } else { 0 };
-        let zc = state_cols + 2 + l.delays.len();
+        let zc = state_cols + 2 + l.delays.len() + l.waves.len();
         let (input_col, one_col, delay_col) = (state_cols, state_cols + 1, state_cols + 2);
-        let mut delay = 0;
+        let wave_col = delay_col + l.delays.len();
+        let (mut delay, mut wave) = (0, 0);
         let cols = zc + m + p;
 
         let mut a = vec![0.0; n * n];
@@ -405,17 +457,30 @@ impl Reduced {
                         }
                         state += 1;
                     }
-                    Kind::VSource { dc } => {
+                    Kind::VSource { dc, wave: shape } => {
                         let k = l.branch[ei].unwrap();
                         a.branch(node(0), node(1), k);
-                        rhs.add(Some(k), one_col, dc);
+                        match shape {
+                            Some(_) => {
+                                rhs.add(Some(k), wave_col + wave, 1.0);
+                                wave += 1;
+                            }
+                            None => rhs.add(Some(k), one_col, dc),
+                        }
                         if ei == net.input {
                             rhs.add(Some(k), input_col, 1.0);
                         }
                     }
-                    Kind::ISource { dc } => {
-                        rhs.add(node(0), one_col, -dc);
-                        rhs.add(node(1), one_col, dc);
+                    Kind::ISource { dc, wave: shape } => {
+                        let (col, amps) = match shape {
+                            Some(_) => {
+                                wave += 1;
+                                (wave_col + wave - 1, 1.0)
+                            }
+                            None => (one_col, dc),
+                        };
+                        rhs.add(node(0), col, -amps);
+                        rhs.add(node(1), col, amps);
                     }
                     Kind::Vccs { g } => {
                         a.add2(node(0), node(2), g);
@@ -440,8 +505,13 @@ impl Reduced {
                     }
                     // Tubes have no junction, hence no GMIN.
                     Kind::Triode(_) | Kind::Pentode(_) => {}
-                    Kind::Diode { .. } => a.conductance(node(0), node(1), GMIN),
-                    Kind::Bjt { .. } => {
+                    Kind::Diode(_) => a.conductance(node(0), node(1), GMIN),
+                    // Bulk to source and bulk to drain.
+                    Kind::Mosfet(_) => {
+                        a.conductance(node(3), node(2), GMIN);
+                        a.conductance(node(3), node(0), GMIN);
+                    }
+                    Kind::Bjt(_) => {
                         a.conductance(node(1), node(2), GMIN);
                         a.conductance(node(1), node(0), GMIN);
                     }
@@ -488,7 +558,7 @@ impl Reduced {
         })?;
         lu_solve(&a, n, &piv, &mut rhs, cols);
 
-        let nr = m + l.states.len() + 1 + l.delays.len();
+        let nr = m + l.states.len() + 1 + l.delays.len() + l.sweeps.len();
         let probes: Vec<Probe> = l
             .ports
             .iter()
@@ -496,6 +566,7 @@ impl Reduced {
             .chain(l.states.iter().map(|s| s.1))
             .chain([l.output])
             .chain(l.delays.iter().map(|d| d.1))
+            .chain(l.sweeps.iter().map(|s| s.1))
             .chain(l.sections.iter().copied())
             .collect();
         let mut base = vec![0.0; (nr + p) * cols];
@@ -618,14 +689,42 @@ impl Newton {
     }
 }
 
+/// What the devices that store charge need to turn it into a current: the
+/// companion factor of the integration rule and, for each port, the history
+/// term of its charge. A port's current is then `factor q(v) - history` on
+/// top of its static one.
+#[derive(Clone, Copy)]
+struct Storage<'a> {
+    factor: f64,
+    history: &'a [f64],
+}
+
 /// Evaluate every device at port voltages `v`: port currents into `cur`,
 /// each port's own conductance into `w.own` and the conductances it induces
-/// in the other ports of its device into `w.cross`.
-fn eval_devices(devices: &[(Device, usize)], v: &[f64], cur: &mut [f64], w: &mut Newton) {
+/// in the other ports of its device into `w.cross`. Without `storage` the
+/// circuit is at rest and stored charges carry no current.
+fn eval_devices(
+    devices: &[(Device, usize)],
+    v: &[f64],
+    cur: &mut [f64],
+    w: &mut Newton,
+    storage: Option<Storage>,
+) {
     let mut j = [0.0; 9];
-    for &(device, at) in devices {
+    for (device, at) in devices {
+        let at = *at;
         let d = device.ports();
         device.eval(&v[at..at + d], &mut cur[at..at + d], &mut j);
+        if let (Some(storage), true) = (storage, device.stores_charge()) {
+            let (mut q, mut c) = ([0.0; 3], [0.0; 9]);
+            device.charge(&v[at..at + d], &mut q[..d], &mut c);
+            for r in 0..d {
+                cur[at + r] += storage.factor * q[r] - storage.history[at + r];
+                for col in 0..d {
+                    j[3 * r + col] += storage.factor * c[3 * r + col];
+                }
+            }
+        }
         for c in 0..d {
             w.own[at + c] = j[3 * c + c];
             let others = (0..d).filter(|&r| r != c);
@@ -636,18 +735,27 @@ fn eval_devices(devices: &[(Device, usize)], v: &[f64], cur: &mut [f64], w: &mut
     }
 }
 
+/// One nonlinear solve: the reduced system, its linear drive, the devices
+/// and, away from rest, what their stored charges need.
+struct Problem<'a> {
+    sys: &'a Reduced,
+    z: &'a [f64],
+    devices: &'a [(Device, usize)],
+    storage: Option<Storage<'a>>,
+    max_iterations: usize,
+}
+
 /// Solve `v = p + K i(v)` for the port voltages, starting from the `v`
 /// passed in. On success `cur` holds the port currents at the solution. On
 /// failure `v` and `cur` are restored to the starting point.
-fn newton(
-    sys: &Reduced,
-    z: &[f64],
-    devices: &[(Device, usize)],
-    v: &mut [f64],
-    cur: &mut [f64],
-    w: &mut Newton,
-    max_iterations: usize,
-) -> bool {
+fn newton(problem: Problem, v: &mut [f64], cur: &mut [f64], w: &mut Newton) -> bool {
+    let Problem {
+        sys,
+        z,
+        devices,
+        storage,
+        max_iterations,
+    } = problem;
     let (m, zc) = (sys.m, sys.zc);
     if m == 0 {
         return true;
@@ -658,7 +766,7 @@ fn newton(
     w.previous.copy_from_slice(v);
     for _ in 0..max_iterations {
         w.iterations += 1;
-        eval_devices(devices, v, cur, w);
+        eval_devices(devices, v, cur, w, storage);
         // Residual g = v - p - K i and Jacobian J = I - K di/dv, one row of
         // the augmented system [J | -g] at a time. A port's current depends
         // on its own voltage and on those of the other ports of its device.
@@ -694,14 +802,14 @@ fn newton(
             }
             return true;
         }
-        for &(device, at) in devices {
-            for r in at..at + device.ports() {
-                v[r] = device.limit(r - at, v[r] + w.delta[r], v[r]);
+        for (device, at) in devices {
+            for r in *at..*at + device.ports() {
+                v[r] = device.limit(r - *at, v[r] + w.delta[r], v[r]);
             }
         }
     }
     v.copy_from_slice(&w.previous);
-    eval_devices(devices, v, cur, w);
+    eval_devices(devices, v, cur, w, storage);
     false
 }
 
@@ -722,6 +830,10 @@ struct DelayLine {
     /// Delay being glided to and delay in effect, in samples.
     target: f64,
     current: f64,
+    /// For a swept line: its range in samples, and the factor the sweep
+    /// voltage currently applies to the delay.
+    range: Option<(f64, f64)>,
+    bend: f64,
 }
 
 impl DelayLine {
@@ -732,6 +844,8 @@ impl DelayLine {
             write: 0,
             target: 0.0,
             current: 0.0,
+            range: None,
+            bend: 1.0,
         };
         line.set(seconds, rate);
         line.current = line.target;
@@ -749,11 +863,24 @@ impl DelayLine {
         self.current = self.target;
     }
 
+    /// Let `volts` sweep the delay: one volt takes it from one end of its
+    /// range to the other, and it stays within the range.
+    #[inline]
+    fn sweep(&mut self, volts: f64) {
+        if let Some((min, max)) = self.range {
+            self.bend = (max / min).powf(volts);
+        }
+    }
+
     #[inline]
     fn read(&mut self, glide: f64) -> f64 {
         self.current += glide * (self.target - self.current);
-        let whole = self.current.floor();
-        let (i, f) = (whole as usize, self.current - whole);
+        let delay = match self.range {
+            Some((min, max)) => (self.current * self.bend).clamp(min, max),
+            None => self.current,
+        };
+        let whole = delay.floor();
+        let (i, f) = (whole as usize, delay - whole);
         let mask = self.ring.len() - 1;
         // `write` is the newest sample, which is one sample old by now.
         let back = |k: usize| self.ring[self.write.wrapping_add(1).wrapping_sub(k) & mask];
@@ -781,6 +908,29 @@ impl DelayLine {
     }
 }
 
+/// A periodic source: where it is in its period, and how fast it goes.
+#[derive(Debug, Clone)]
+struct Oscillator {
+    shape: Shape,
+    /// Fraction of the period done, `0..1`.
+    phase: f64,
+    /// Periods per sample.
+    step: f64,
+}
+
+impl Oscillator {
+    /// The value now, then one sample forward.
+    #[inline]
+    fn next(&mut self) -> f64 {
+        let value = self.shape.at(self.phase);
+        self.phase += self.step;
+        if self.phase >= 1.0 {
+            self.phase -= self.phase.floor();
+        }
+        value
+    }
+}
+
 /// A circuit ready to process audio at one sample rate.
 ///
 /// Built by [`Circuit::build`](crate::Circuit::build). Everything here is
@@ -794,14 +944,29 @@ pub struct Processor {
     devices: Vec<(Device, usize)>,
     transient: Reduced,
     dc: Reduced,
-    /// Linear drive: the states, the input sample, 1, the delay outputs.
+    /// Linear drive: the states, the input sample, 1, the delay outputs,
+    /// the periodic sources.
     z: Vec<f64>,
     delays: Vec<DelayLine>,
+    /// The delay line each sweep voltage acts on.
+    sweeps: Vec<usize>,
+    waves: Vec<Oscillator>,
     glide: f64,
-    /// The drive of the DC system: input, supplies, unused delay outputs.
+    /// The drive of the DC system: input, supplies, unused delay outputs,
+    /// the periodic sources as time starts.
     dc_drive: Vec<f64>,
     /// What each delay line is fed at rest.
     rest_tap: Vec<f64>,
+    /// The voltage that sweeps each swept delay line, at rest.
+    rest_sweep: Vec<f64>,
+    /// Companion factor of the integration rule.
+    companion: f64,
+    /// Whether any device stores charge.
+    charged: bool,
+    /// History term of the charge on each port, and the charge one sample
+    /// back (BDF2 needs two steps of history).
+    charge_history: Vec<f64>,
+    charge_previous: Vec<f64>,
     next: Vec<f64>,
     integration: Integration,
     /// Companion conductance of each capacitor, resistance of each inductor.
@@ -841,10 +1006,42 @@ impl Processor {
             .delays
             .iter()
             .map(|&(ei, _)| match net.elements[ei].kind {
-                Kind::Delay { seconds, range, .. } => {
-                    DelayLine::new(range.map_or(seconds, |r| r.1), seconds, sample_rate)
+                Kind::Delay {
+                    seconds,
+                    range,
+                    swept,
+                    ..
+                } => {
+                    let mut line =
+                        DelayLine::new(range.map_or(seconds, |r| r.1), seconds, sample_rate);
+                    if let (true, Some((min, max))) = (swept, range) {
+                        line.set(max, sample_rate);
+                        let longest = line.target;
+                        line.set(min, sample_rate);
+                        line.range = Some((line.target, longest));
+                        line.set(seconds, sample_rate);
+                        line.current = line.target;
+                    }
+                    line
                 }
                 _ => unreachable!("only delay elements own a delay line"),
+            })
+            .collect();
+        let mut waves: Vec<Oscillator> = l
+            .waves
+            .iter()
+            .map(|&ei| match net.elements[ei].kind {
+                Kind::VSource {
+                    wave: Some(wave), ..
+                }
+                | Kind::ISource {
+                    wave: Some(wave), ..
+                } => Oscillator {
+                    shape: wave.shape,
+                    phase: 0.0,
+                    step: wave.hertz / sample_rate,
+                },
+                _ => unreachable!("only sources with a wave own an oscillator"),
             })
             .collect();
         for (public, elements) in controls_of(net) {
@@ -875,6 +1072,16 @@ impl Processor {
                         delays[*line].set(seconds, sample_rate);
                         delays[*line].current = delays[*line].target;
                     }
+                    (
+                        ControlKind::Rate {
+                            min_hertz,
+                            max_hertz,
+                        },
+                        Target::Wave(wave),
+                    ) => {
+                        let hertz = wave_hertz(0.0, Some((min_hertz, max_hertz)), public.value);
+                        waves[*wave].step = hertz / sample_rate;
+                    }
                     _ => unreachable!("a control's kind and target are made together"),
                 }
             }
@@ -895,8 +1102,9 @@ impl Processor {
             .collect();
 
         let (m, s) = (l.ports.len(), l.states.len());
-        let mut z = vec![0.0; s + 2 + delays.len()];
+        let mut z = vec![0.0; s + 2 + delays.len() + waves.len()];
         z[s + 1] = 1.0;
+        let charged = l.devices.iter().any(|(device, _)| device.stores_charge());
         let mut processor = Processor {
             sample_rate,
             m,
@@ -908,9 +1116,16 @@ impl Processor {
             rest_z: z.clone(),
             z,
             glide: 1.0 - (-1.0 / (DELAY_GLIDE_SECONDS * sample_rate)).exp(),
-            dc_drive: vec![0.0; 2 + delays.len()],
+            dc_drive: vec![0.0; 2 + delays.len() + waves.len()],
             rest_tap: vec![0.0; delays.len()],
+            rest_sweep: vec![0.0; l.sweeps.len()],
+            sweeps: l.sweeps.iter().map(|s| s.0).collect(),
             delays,
+            waves,
+            companion,
+            charged,
+            charge_history: vec![0.0; m],
+            charge_previous: vec![0.0; m],
             next: vec![0.0; s],
             integration,
             gain,
@@ -941,32 +1156,47 @@ impl Processor {
             return false;
         }
         let iterations = self.newton.iterations;
-        self.dc_drive.fill(0.0);
-        self.dc_drive[1] = 1.0;
+        // The sources at `share` of their value: the supplies, and the
+        // periodic sources where they stand as time starts.
+        let first_wave = 2 + self.delays.len();
+        let drive = |dc_drive: &mut [f64], waves: &[Oscillator], share: f64| {
+            dc_drive.fill(0.0);
+            dc_drive[1] = share;
+            for (slot, wave) in dc_drive[first_wave..].iter_mut().zip(waves) {
+                *slot = share * wave.shape.at_rest();
+            }
+        };
+        drive(&mut self.dc_drive, &self.waves, 1.0);
         self.rest_v.fill(0.0);
         let mut ok = newton(
-            &self.dc,
-            &self.dc_drive,
-            &self.devices,
+            Problem {
+                sys: &self.dc,
+                z: &self.dc_drive,
+                devices: &self.devices,
+                storage: None,
+                max_iterations: MAX_DC_ITERATIONS,
+            },
             &mut self.rest_v,
             &mut self.rest_cur,
             &mut self.newton,
-            MAX_DC_ITERATIONS,
         );
         if !ok {
             // Source stepping: bring the supplies up gradually, each step
             // starting from the previous solution.
             self.rest_v.fill(0.0);
             for k in 1..=DC_STEPS {
-                self.dc_drive[1] = k as f64 / DC_STEPS as f64;
+                drive(&mut self.dc_drive, &self.waves, k as f64 / DC_STEPS as f64);
                 ok = newton(
-                    &self.dc,
-                    &self.dc_drive,
-                    &self.devices,
+                    Problem {
+                        sys: &self.dc,
+                        z: &self.dc_drive,
+                        devices: &self.devices,
+                        storage: None,
+                        max_iterations: MAX_DC_ITERATIONS,
+                    },
                     &mut self.rest_v,
                     &mut self.rest_cur,
                     &mut self.newton,
-                    MAX_DC_ITERATIONS,
                 );
                 if !ok {
                     break;
@@ -994,6 +1224,9 @@ impl Processor {
             let at_rest = readout(self.m + self.s + 1 + d);
             self.rest_tap[d] = at_rest;
             self.rest_z[self.s + 2 + d] = at_rest;
+        }
+        for k in 0..self.sweeps.len() {
+            self.rest_sweep[k] = readout(self.m + self.s + 1 + self.delays.len() + k);
         }
         self.rest_valid = true;
         true
@@ -1025,8 +1258,8 @@ impl Processor {
         self.m
     }
 
-    /// The circuit's controls (potentiometers, delay times) and their
-    /// current positions.
+    /// The circuit's controls (potentiometers, delay times, oscillator
+    /// rates) and their current positions.
     pub fn controls(&self) -> impl ExactSizeIterator<Item = &Control> {
         self.controls.iter().map(|c| &c.public)
     }
@@ -1073,7 +1306,8 @@ impl Processor {
     /// Real-time safe and cheap. A potentiometer costs a solve the size of
     /// the number of potentiometer halves and is a step change: ramp the
     /// value yourself if the circuit passes DC through it. A delay time
-    /// glides to its new value by itself.
+    /// glides to its new value by itself, and an oscillator carries on from
+    /// where it is in its period.
     ///
     /// # Panics
     /// If `index` is out of range.
@@ -1103,6 +1337,16 @@ impl Processor {
                     // moves.
                     let seconds = delay_seconds(0.0, Some((min_seconds, max_seconds)), value);
                     self.delays[*line].set(seconds, self.sample_rate);
+                }
+                (
+                    ControlKind::Rate {
+                        min_hertz,
+                        max_hertz,
+                    },
+                    Target::Wave(wave),
+                ) => {
+                    let hertz = wave_hertz(0.0, Some((min_hertz, max_hertz)), value);
+                    self.waves[*wave].step = hertz / self.sample_rate;
                 }
                 _ => touches_circuit = true,
             }
@@ -1147,9 +1391,30 @@ impl Processor {
         for (line, &tap) in self.delays.iter_mut().zip(&self.rest_tap) {
             line.fill(tap);
         }
+        for (&line, &volts) in self.sweeps.iter().zip(&self.rest_sweep) {
+            self.delays[line].sweep(volts);
+        }
+        for wave in &mut self.waves {
+            wave.phase = 0.0;
+        }
         self.aux.copy_from_slice(&self.rest_aux);
         self.v.copy_from_slice(&self.rest_v);
         self.cur.copy_from_slice(&self.rest_cur);
+        if self.charged {
+            // A charge at rest carries no current: its history is all of
+            // what the integration rule subtracts.
+            for &(device, at) in &self.devices {
+                if device.stores_charge() {
+                    let d = device.ports();
+                    let (mut q, mut c) = ([0.0; 3], [0.0; 9]);
+                    device.charge(&self.v[at..at + d], &mut q[..d], &mut c);
+                    for r in 0..d {
+                        self.charge_history[at + r] = self.companion * q[r];
+                        self.charge_previous[at + r] = q[r];
+                    }
+                }
+            }
+        }
     }
 
     /// Process one sample. `1.0` at the input is 1 V across the input
@@ -1159,19 +1424,33 @@ impl Processor {
         let (m, s) = (self.m, self.s);
         let zc = self.transient.zc;
         self.z[s] = f64::from(input);
-        for (out, line) in self.z[s + 2..].iter_mut().zip(&mut self.delays) {
+        let first_wave = s + 2 + self.delays.len();
+        for (out, line) in self.z[s + 2..first_wave].iter_mut().zip(&mut self.delays) {
             *out = line.read(self.glide);
         }
+        for (out, wave) in self.z[first_wave..].iter_mut().zip(&mut self.waves) {
+            *out = wave.next();
+        }
+        let storage = self.charged.then_some(Storage {
+            factor: self.companion,
+            history: &self.charge_history,
+        });
         if !newton(
-            &self.transient,
-            &self.z,
-            &self.devices,
+            Problem {
+                sys: &self.transient,
+                z: &self.z,
+                devices: &self.devices,
+                storage,
+                max_iterations: MAX_ITERATIONS,
+            },
             &mut self.v,
             &mut self.cur,
             &mut self.newton,
-            MAX_ITERATIONS,
         ) {
             self.failures += 1;
+        }
+        if self.charged {
+            self.store_charges();
         }
         for k in 0..s {
             let row = self.transient.row(m + k);
@@ -1190,8 +1469,40 @@ impl Processor {
             let row = self.transient.row(m + s + 1 + d);
             line.write(dot(&row[..zc], &self.z) + dot(&row[zc..], &self.cur));
         }
+        // A swept line is read next sample where this sample's voltage
+        // puts it.
+        for (k, &line) in self.sweeps.iter().enumerate() {
+            let row = self.transient.row(m + s + 1 + self.delays.len() + k);
+            self.delays[line].sweep(dot(&row[..zc], &self.z) + dot(&row[zc..], &self.cur));
+        }
         self.z[..s].copy_from_slice(&self.next);
         output as f32
+    }
+
+    /// Move the history of every stored charge one sample forward, from
+    /// the port voltages just solved.
+    fn store_charges(&mut self) {
+        let factor = self.companion;
+        for &(device, at) in &self.devices {
+            if !device.stores_charge() {
+                continue;
+            }
+            let d = device.ports();
+            let (mut q, mut c) = ([0.0; 3], [0.0; 9]);
+            device.charge(&self.v[at..at + d], &mut q[..d], &mut c);
+            for r in 0..d {
+                let history = &mut self.charge_history[at + r];
+                *history = match self.integration {
+                    // The current the charge carried this sample is
+                    // `factor q - history`.
+                    Integration::Trapezoidal => 2.0 * factor * q[r] - *history,
+                    Integration::Bdf2 => {
+                        let previous = std::mem::replace(&mut self.charge_previous[at + r], q[r]);
+                        factor * (4.0 * q[r] - previous) / 3.0
+                    }
+                };
+            }
+        }
     }
 
     /// Process a block. Any length; the result does not depend on how the
@@ -1223,7 +1534,7 @@ impl Processor {
 }
 
 /// The control an element gives the circuit, if any: every potentiometer,
-/// and every delay line with a range.
+/// and every delay line or periodic source with a range.
 pub(crate) fn control_of(e: &Element) -> Option<Control> {
     let (value, kind) = match e.kind {
         Kind::Pot { r, taper, pos } => (
@@ -1244,6 +1555,21 @@ pub(crate) fn control_of(e: &Element) -> Option<Control> {
                 max_seconds,
             },
         ),
+        Kind::VSource {
+            wave: Some(wave), ..
+        }
+        | Kind::ISource {
+            wave: Some(wave), ..
+        } => {
+            let (min_hertz, max_hertz) = wave.range?;
+            (
+                wave.pos,
+                ControlKind::Rate {
+                    min_hertz,
+                    max_hertz,
+                },
+            )
+        }
         _ => return None,
     };
     let name = match (&e.gang, e.name.chars().next()) {

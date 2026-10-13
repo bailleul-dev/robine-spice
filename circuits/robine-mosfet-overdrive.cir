@@ -1,0 +1,36 @@
+Robine MOSFET overdrive
+* Written for robine-spice. Not a model of a particular pedal: the two uses
+* pedals make of a small MOSFET, one after the other.
+*   - M1 is a common-source booster on 9 V, biased from its own drain (Rf,
+*     Rg) so that it sits right whatever the gain. Gain shorts its source
+*     resistance, from 5.1 kOhm down to 100 Ohm: 0 to 30 dB.
+*   - M2 and M3 clip. Each has its gate tied to its drain, so it conducts
+*     above its threshold one way, and through its body diode the other
+*     way. Back to back in series, one's channel is in line with the
+*     other's body diode in both directions: the signal is held within
+*     about 2.4 V either side, with the soft knee of a square law.
+* The model is a BS170 reduced to what a level 1 model simulates here:
+* threshold, transconductance and the body diode. Its terminal resistances
+* and capacitances are left out.
+Vin in 0 DC 0
+Rin in 0 1e6
+C1 in g 1e-7
+Rf d g 1e7
+Rg g 0 1e7
+M1 d g s s bs170
+Rd vcc d 5.1e3
+Rs s sg 1e2
+PGain sg 0 0 5e3 taper=antilog pos=0.6
+Vcc vcc 0 DC 9
+
+C2 d a 1e-5
+Ra a 0 1e5
+Rclip a clip 4.7e3
+M2 clip clip mid mid bs170
+M3 0 0 mid mid bs170
+
+PVolume clip out 0 1e5 taper=log pos=0.7
+Rload out 0 1e6
+.model bs170 NMOS(LEVEL=1 VTO=1.824 KP=0.1233 IS=1e-15)
+.input Vin
+.output out

@@ -27,10 +27,12 @@ clippy:
 
 ## The schematic editor (crates/robine-spice-editor), which is not part of
 ## `make build` and `make test`: it brings a GUI toolkit and a plugin framework.
-## Run it standalone, on the schematic SCHEMATIC if given:
-##   make editor SCHEMATIC="crates/robine-spice-schematic/tests/fixtures/Big Muff Pi.schx"
+## Run it standalone, on the schematic SCHEMATIC if given, the circuit running
+## at OVERSAMPLING times the sample rate (1, 2, 4 or 8) if given:
+##   make editor SCHEMATIC="crates/robine-spice-schematic/tests/fixtures/Big Muff Pi.schx" OVERSAMPLING=4
 editor:
-	ROBINE_SPICE_SCHEMATIC="$(SCHEMATIC)" cargo run --release -p robine-spice-editor
+	ROBINE_SPICE_SCHEMATIC="$(SCHEMATIC)" ROBINE_SPICE_OVERSAMPLING="$(OVERSAMPLING)" \
+		cargo run --release -p robine-spice-editor
 
 editor-test:
 	cargo clippy --release -p robine-spice-editor --all-targets -- -D warnings

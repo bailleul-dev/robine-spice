@@ -8,12 +8,14 @@
 mod board;
 mod document;
 mod gui;
+mod oversample;
 mod shared;
 
 use nice_plug::prelude::*;
 use nice_plug_iced::{iced::PollSubNotifier, IcedEditor, IcedEditorState};
+use oversample::Oversampler;
 use shared::{Engine, Shared, CONTROLS};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -34,6 +36,9 @@ pub struct EditorParams {
     /// Where the schematic was last opened from or saved to.
     #[persist = "path"]
     pub path: Arc<Mutex<String>>,
+    /// How many times the host's rate the circuit runs at: 1, 2, 4 or 8.
+    #[persist = "oversampling"]
+    pub oversampling: Arc<AtomicU32>,
 
     /// Volts at the circuit's input for a full-scale sample.
     #[id = "input"]
@@ -69,6 +74,7 @@ impl EditorParams {
         Self {
             schematic: Arc::new(Mutex::new(String::new())),
             path: Arc::new(Mutex::new(String::new())),
+            oversampling: Arc::new(AtomicU32::new(1)),
             input: gain("Input level", 0.0, -36.0, 24.0),
             output: gain("Output level", -12.0, -60.0, 24.0),
             controls: std::array::from_fn(|i| ControlParam {
@@ -107,12 +113,17 @@ pub struct RobineSpice {
     blocker: (f32, f32),
     blocker_pole: f32,
     sample_rate: f32,
+    /// Delay last reported to the host, in samples.
+    latency: u32,
 }
 
 /// Environment variable naming a schematic to start with, for the
 /// standalone application (`ROBINE_SPICE_SCHEMATIC=amp.schx robine-spice-editor`).
 /// A host's saved state, when there is one, replaces it.
 const START_WITH: &str = "ROBINE_SPICE_SCHEMATIC";
+/// Environment variable giving the oversampling to start with (1, 2, 4 or
+/// 8), under the same conditions.
+const START_AT: &str = "ROBINE_SPICE_OVERSAMPLING";
 
 impl Default for RobineSpice {
     fn default() -> Self {
@@ -128,16 +139,25 @@ impl Default for RobineSpice {
                 *params.path.lock().unwrap() = path.to_string_lossy().into_owned();
             }
         }
+        if let Some(factor) = std::env::var(START_AT).ok().and_then(|f| f.parse().ok()) {
+            params
+                .oversampling
+                .store(oversample::nearest_factor(factor), Ordering::Relaxed);
+        }
         Self {
             params: Arc::new(params),
             shared: Arc::new(Shared::default()),
             editor_state: IcedEditorState::from_size(gui::INITIAL_SIZE, 1.0),
             notifier: PollSubNotifier::new(),
-            engine: Box::new(Engine { processor: None }),
+            engine: Box::new(Engine {
+                processor: None,
+                over: Oversampler::new(1),
+            }),
             applied: [f32::NAN; CONTROLS],
             blocker: (0.0, 0.0),
             blocker_pole: 0.999,
             sample_rate: 48_000.0,
+            latency: 0,
         }
     }
 }
@@ -183,7 +203,11 @@ impl Plugin for RobineSpice {
                     .lock()
                     .map(|x| x.clone())
                     .unwrap_or_default();
-                shared.rebuild(&xml, &params.positions());
+                shared.rebuild(
+                    &xml,
+                    &params.positions(),
+                    params.oversampling.load(Ordering::Relaxed),
+                );
                 notifier.notify();
             }
         })
@@ -211,6 +235,13 @@ impl Plugin for RobineSpice {
         self.shared
             .sample_rate
             .store(self.sample_rate, Ordering::Relaxed);
+        // The oversampling filters delay the signal, and the host lines the
+        // other tracks up with it. The delay depends on the factor alone,
+        // so it is known before the circuit is built; a host is best told
+        // here, where it expects it.
+        let factor = self.params.oversampling.load(Ordering::Relaxed);
+        self.latency = Oversampler::new(factor).latency();
+        context.set_latency_samples(self.latency);
         // The state, if any, is restored by now: build the circuit for it.
         context.execute(Task::Rebuild);
         true
@@ -218,6 +249,7 @@ impl Plugin for RobineSpice {
 
     fn reset(&mut self) {
         self.blocker = (0.0, 0.0);
+        self.engine.over.reset();
         if let Some(processor) = &mut self.engine.processor {
             processor.reset();
         }
@@ -227,7 +259,7 @@ impl Plugin for RobineSpice {
         &mut self,
         buffer: &mut Buffer,
         _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
+        context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
         let started = Instant::now();
         // A newer circuit, if one is waiting. The old one is sent away to be
@@ -239,12 +271,19 @@ impl Plugin for RobineSpice {
             }
             self.applied = [f32::NAN; CONTROLS];
             self.blocker = (0.0, 0.0);
+            // Only an oversampling changed while running moves the delay.
+            let latency = self.engine.over.latency();
+            if latency != self.latency {
+                self.latency = latency;
+                context.set_latency_samples(latency);
+            }
         }
 
         let samples = buffer.samples();
         let channels = buffer.as_slice();
         let (mut input_peak, mut output_peak) = (0.0f32, 0.0f32);
-        match &mut self.engine.processor {
+        let Engine { processor, over } = &mut *self.engine;
+        match processor {
             Some(processor) => {
                 let controls = processor.controls().len().min(CONTROLS);
                 for (index, applied) in self.applied.iter_mut().enumerate().take(controls) {
@@ -258,7 +297,7 @@ impl Plugin for RobineSpice {
                 for i in 0..samples {
                     let dry: f32 = channels.iter().map(|c| c[i]).sum::<f32>() * scale;
                     let volts = dry * self.params.input.smoothed.next();
-                    let raw = processor.process_sample(volts);
+                    let raw = over.process(volts, &mut |v| processor.process_sample(v));
                     // y[n] = x[n] - x[n-1] + p y[n-1]
                     let blocked = raw - self.blocker.0 + self.blocker_pole * self.blocker.1;
                     self.blocker = (raw, blocked);
@@ -277,14 +316,19 @@ impl Plugin for RobineSpice {
                     output_peak = output_peak.max(wet.abs());
                 }
             }
-            // No circuit: the signal passes through.
+            // No circuit: the signal passes through, as late as a circuit
+            // would give it back, so that the delay the host was told holds.
             None => {
                 for i in 0..samples {
                     let dry = channels.first().map_or(0.0, |c| c[i]);
-                    self.shared.scope_push(dry);
+                    let late = over.process(dry, &mut |v| v);
+                    for channel in channels.iter_mut() {
+                        channel[i] = late;
+                    }
+                    self.shared.scope_push(late);
                     input_peak = input_peak.max(dry.abs());
+                    output_peak = output_peak.max(late.abs());
                 }
-                output_peak = input_peak;
             }
         }
 

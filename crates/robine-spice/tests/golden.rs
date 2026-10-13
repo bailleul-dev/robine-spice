@@ -90,3 +90,20 @@ fn fender_5e3_matches_ngspice() {
     let (db, worst) = error_against_ngspice("fender-5e3");
     assert!(db < -51.0 && worst < 2.2, "{db:.1} dB, {worst:.2e} V");
 }
+
+#[test]
+fn robine_mosfet_overdrive_matches_ngspice() {
+    // Three level 1 MOSFETs, two of them clipping through their channel and
+    // their body diode. Its capacitors are large, so there is next to no
+    // discretisation error to see: measured at -116.3 dB, 1.6e-6 V.
+    let (db, worst) = error_against_ngspice("robine-mosfet-overdrive");
+    assert!(db < -100.0 && worst < 1e-5, "{db:.1} dB, {worst:.2e} V");
+}
+
+#[test]
+fn robine_treble_booster_matches_ngspice() {
+    // A transistor with its junction capacitances, its stored charge and
+    // its Early voltage. Measured at -67.3 dB, 9.8e-4 V.
+    let (db, worst) = error_against_ngspice("robine-treble-booster");
+    assert!(db < -66.0 && worst < 1.5e-3, "{db:.1} dB, {worst:.2e} V");
+}

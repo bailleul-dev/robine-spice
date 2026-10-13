@@ -37,12 +37,20 @@ pub enum Tool {
 /// What the board asks of the editor.
 #[derive(Debug, Clone)]
 pub enum BoardMessage {
-    Select(Option<usize>),
-    MoveBy { index: usize, by: Grid },
+    /// Pick these elements and no others.
+    Select(Vec<usize>),
+    /// Add an element to the picked ones, or take it out.
+    Toggle(usize),
+    SelectAll,
+    /// Move the picked elements.
+    MoveBy(Grid),
     Wire(Grid, Grid),
     Place(Grid),
     Pan(Vector),
-    Zoom { factor: f32, around: Point },
+    Zoom {
+        factor: f32,
+        around: Point,
+    },
     Delete,
     Rotate,
     Flip,
@@ -55,7 +63,7 @@ pub enum BoardMessage {
 /// The board as the editor describes it for one frame.
 pub struct Board<'a> {
     pub schematic: &'a Schematic,
-    pub selected: Option<usize>,
+    pub selected: &'a [usize],
     pub tool: &'a Tool,
     /// Offset of the schematic's origin, in schematic units.
     pub pan: Vector,
@@ -73,9 +81,13 @@ enum Drag {
         last: Point,
     },
     Move {
-        index: usize,
         from: Grid,
         to: Grid,
+    },
+    /// A box being drawn around what to pick, in screen points.
+    Band {
+        from: Point,
+        to: Point,
     },
     Wire {
         from: Grid,
@@ -88,6 +100,7 @@ enum Drag {
 pub struct Interaction {
     cursor: Option<Point>,
     drag: Drag,
+    modifiers: keyboard::Modifiers,
 }
 
 fn snap(v: f32) -> i32 {
@@ -209,6 +222,29 @@ impl Board<'_> {
         })
     }
 
+    /// The elements that lie whole inside the box between two screen points.
+    fn within(&self, a: Point, b: Point) -> Vec<usize> {
+        let (a, b) = (self.to_world(a), self.to_world(b));
+        let (left, right) = (a.0.min(b.0), a.0.max(b.0));
+        let (top, bottom) = (a.1.min(b.1), a.1.max(b.1));
+        let inside = |x: f32, y: f32| x >= left && x <= right && y >= top && y <= bottom;
+        self.schematic
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, element)| match element {
+                Element::Symbol(symbol) => {
+                    let (l, t, r, b) = extent(symbol);
+                    inside(l, t) && inside(r, b)
+                }
+                Element::Wire(a, b) => {
+                    inside(a.0 as f32, a.1 as f32) && inside(b.0 as f32, b.1 as f32)
+                }
+            })
+            .map(|(index, _)| index)
+            .collect()
+    }
+
     fn draw_symbol(&self, frame: &mut Frame, symbol: &Symbol, color: Color, labels: bool) {
         let stroke = Stroke::default().with_color(color).with_width(1.4);
         for part in shape::strokes(symbol) {
@@ -307,6 +343,10 @@ impl canvas::Program<BoardMessage> for Board<'_> {
                         *to = self.grid(at);
                         Some(Action::request_redraw().and_capture())
                     }
+                    Drag::Band { to, .. } => {
+                        *to = at;
+                        Some(Action::request_redraw().and_capture())
+                    }
                     Drag::None => matches!(self.tool, Tool::Place(_) | Tool::Wire)
                         .then(Action::request_redraw),
                 }
@@ -314,19 +354,40 @@ impl canvas::Program<BoardMessage> for Board<'_> {
             Event::Mouse(mouse::Event::ButtonPressed(button)) => {
                 let at = over?;
                 match (button, self.tool) {
-                    (mouse::Button::Left, Tool::Select) => {
-                        let hit = self.hit(at);
-                        state.drag = match hit {
-                            Some(index) => Drag::Move {
-                                index,
+                    // With Alt held, the left button moves the view, for
+                    // pointers that have no other button.
+                    (mouse::Button::Left, Tool::Select) if state.modifiers.alt() => {
+                        state.drag = Drag::Pan { last: at };
+                        Some(Action::capture())
+                    }
+                    (mouse::Button::Left, Tool::Select) => match self.hit(at) {
+                        // Shift adds to what is picked, or takes away.
+                        Some(index) if state.modifiers.shift() => {
+                            Some(Action::publish(BoardMessage::Toggle(index)).and_capture())
+                        }
+                        Some(index) => {
+                            state.drag = Drag::Move {
                                 from: self.grid(at),
                                 to: self.grid(at),
-                            },
-                            // Dragging the background moves the view.
-                            None => Drag::Pan { last: at },
-                        };
-                        Some(Action::publish(BoardMessage::Select(hit)).and_capture())
-                    }
+                            };
+                            // One of several picked elements takes the
+                            // others along; any other is picked alone.
+                            if self.selected.contains(&index) {
+                                Some(Action::capture())
+                            } else {
+                                Some(
+                                    Action::publish(BoardMessage::Select(vec![index]))
+                                        .and_capture(),
+                                )
+                            }
+                        }
+                        // Dragging the background draws a box around what
+                        // to pick.
+                        None => {
+                            state.drag = Drag::Band { from: at, to: at };
+                            Some(Action::publish(BoardMessage::Select(Vec::new())).and_capture())
+                        }
+                    },
                     (mouse::Button::Left, Tool::Wire) => {
                         let from = self.grid(at);
                         state.drag = Drag::Wire { from, to: from };
@@ -344,11 +405,11 @@ impl canvas::Program<BoardMessage> for Board<'_> {
             }
             Event::Mouse(mouse::Event::ButtonReleased(_)) => {
                 match std::mem::take(&mut state.drag) {
-                    Drag::Move { index, from, to } if from != to => {
-                        Some(Action::publish(BoardMessage::MoveBy {
-                            index,
-                            by: (to.0 - from.0, to.1 - from.1),
-                        }))
+                    Drag::Move { from, to } if from != to => Some(Action::publish(
+                        BoardMessage::MoveBy((to.0 - from.0, to.1 - from.1)),
+                    )),
+                    Drag::Band { from, to } => {
+                        Some(Action::publish(BoardMessage::Select(self.within(from, to))))
                     }
                     Drag::Wire { from, to } if from != to => {
                         Some(Action::publish(BoardMessage::Wire(from, to)))
@@ -371,6 +432,10 @@ impl canvas::Program<BoardMessage> for Board<'_> {
                     .and_capture(),
                 )
             }
+            Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => {
+                state.modifiers = *modifiers;
+                None
+            }
             // Keys act on the board only while the pointer is over it, so
             // that typing in a field does not rotate a transistor.
             Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) => {
@@ -382,6 +447,7 @@ impl canvas::Program<BoardMessage> for Board<'_> {
                         BoardMessage::Redo
                     }
                     keyboard::Key::Character("z") if modifiers.command() => BoardMessage::Undo,
+                    keyboard::Key::Character("a") if modifiers.command() => BoardMessage::SelectAll,
                     keyboard::Key::Character("r") => BoardMessage::Rotate,
                     keyboard::Key::Character("f") => BoardMessage::Flip,
                     keyboard::Key::Character("w") => BoardMessage::Pick(Tool::Wire),
@@ -427,7 +493,9 @@ impl canvas::Program<BoardMessage> for Board<'_> {
         }
 
         let moved = |index: usize| match state.drag {
-            Drag::Move { index: i, from, to } if i == index => (to.0 - from.0, to.1 - from.1),
+            Drag::Move { from, to } if self.selected.contains(&index) => {
+                (to.0 - from.0, to.1 - from.1)
+            }
             _ => (0, 0),
         };
         let line = |frame: &mut Frame, a: Grid, b: Grid, color: Color, width: f32| {
@@ -441,7 +509,7 @@ impl canvas::Program<BoardMessage> for Board<'_> {
         };
 
         for (index, element) in self.schematic.elements.iter().enumerate() {
-            let picked = self.selected == Some(index);
+            let picked = self.selected.contains(&index);
             let by = moved(index);
             match element {
                 Element::Wire(a, b) => line(
@@ -465,6 +533,14 @@ impl canvas::Program<BoardMessage> for Board<'_> {
         }
 
         // What is being drawn or about to be dropped.
+        if let Drag::Band { from, to } = state.drag {
+            let band = Path::rectangle(
+                Point::new(from.x.min(to.x), from.y.min(to.y)),
+                iced::Size::new((to.x - from.x).abs(), (to.y - from.y).abs()),
+            );
+            frame.fill(&band, Color { a: 0.08, ..PICKED });
+            frame.stroke(&band, Stroke::default().with_color(PICKED).with_width(1.0));
+        }
         if let Drag::Wire { from, to } = state.drag {
             let corner = elbow(from, to);
             line(&mut frame, from, corner, PICKED, 1.6);
@@ -490,6 +566,7 @@ impl canvas::Program<BoardMessage> for Board<'_> {
         }
         match (state.drag, self.tool) {
             (Drag::Pan { .. } | Drag::Move { .. }, _) => mouse::Interaction::Grabbing,
+            (Drag::Band { .. }, _) => mouse::Interaction::Crosshair,
             (_, Tool::Wire | Tool::Place(_)) => mouse::Interaction::Crosshair,
             _ => mouse::Interaction::default(),
         }
@@ -547,7 +624,7 @@ mod tests {
     fn board<'a>(schematic: &'a Schematic, tool: &'a Tool, pan: Vector, zoom: f32) -> Board<'a> {
         Board {
             schematic,
-            selected: None,
+            selected: &[],
             tool,
             pan,
             zoom,
@@ -590,6 +667,22 @@ mod tests {
             assert_eq!(at(160.0, 121.0), Some(1), "zoom {zoom}");
             assert_eq!(at(160.0, 150.0), None, "zoom {zoom}");
             assert_eq!(at(300.0, 100.0), None, "zoom {zoom}");
+        }
+    }
+
+    #[test]
+    fn a_box_picks_what_lies_whole_inside_it() {
+        let schematic = sample();
+        for zoom in [0.5, 2.0] {
+            let b = board(&schematic, &Tool::Select, Vector::new(40.0, 10.0), zoom);
+            let band = |a: (f32, f32), c: (f32, f32)| b.within(b.to_screen(a), b.to_screen(c));
+            // Around everything, drawn from either corner.
+            assert_eq!(band((60.0, 60.0), (220.0, 140.0)), [0, 1], "zoom {zoom}");
+            assert_eq!(band((220.0, 140.0), (60.0, 60.0)), [0, 1], "zoom {zoom}");
+            // Around the resistor only: the wire sticks out.
+            assert_eq!(band((60.0, 60.0), (150.0, 140.0)), [0], "zoom {zoom}");
+            // Across the middle of the resistor: nothing is whole inside.
+            assert!(band((60.0, 95.0), (150.0, 105.0)).is_empty(), "zoom {zoom}");
         }
     }
 
