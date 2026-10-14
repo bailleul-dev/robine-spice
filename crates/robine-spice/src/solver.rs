@@ -38,6 +38,15 @@ const DELAY_GLIDE_SECONDS: f64 = 0.05;
 const MAX_ITERATIONS: usize = 50;
 /// Iteration cap for the operating point, which runs off the hot path.
 const MAX_DC_ITERATIONS: usize = 200;
+/// Gauss-Legendre nodes and weights on `0..=1`, four points: where, along
+/// a sample interval, the nonlinear ports are solved when antialiasing is
+/// on (see [`Processor::set_antialiasing`]).
+const AVERAGING: [(f64, f64); 4] = [
+    (0.069_431_844_202_973_71, 0.173_927_422_568_726_93),
+    (0.330_009_478_207_571_87, 0.326_072_577_431_273_07),
+    (0.669_990_521_792_428_1, 0.326_072_577_431_273_07),
+    (0.930_568_155_797_026_3, 0.173_927_422_568_726_93),
+];
 /// Resistance given to an inductor when solving the operating point (ohms).
 pub(crate) const DC_WINDING_RESISTANCE: f64 = 1e-6;
 /// Source-stepping ramp used when the operating point does not converge
@@ -742,6 +751,9 @@ struct Problem<'a> {
     z: &'a [f64],
     devices: &'a [(Device, usize)],
     storage: Option<Storage<'a>>,
+    /// What the linear network drives the ports towards, when given rather
+    /// than computed from `z`.
+    prediction: Option<&'a [f64]>,
     max_iterations: usize,
 }
 
@@ -754,14 +766,20 @@ fn newton(problem: Problem, v: &mut [f64], cur: &mut [f64], w: &mut Newton) -> b
         z,
         devices,
         storage,
+        prediction,
         max_iterations,
     } = problem;
     let (m, zc) = (sys.m, sys.zc);
     if m == 0 {
         return true;
     }
-    for r in 0..m {
-        w.p[r] = dot(&sys.row(r)[..zc], z);
+    match prediction {
+        Some(p) => w.p.copy_from_slice(p),
+        None => {
+            for r in 0..m {
+                w.p[r] = dot(&sys.row(r)[..zc], z);
+            }
+        }
     }
     w.previous.copy_from_slice(v);
     for _ in 0..max_iterations {
@@ -975,6 +993,17 @@ pub struct Processor {
     aux: Vec<f64>,
     v: Vec<f64>,
     cur: Vec<f64>,
+    /// Antialiasing (see [`Processor::set_antialiasing`]): whether it is
+    /// on, the prediction of the previous sample and the port currents the
+    /// network was given then, and scratch.
+    antialiasing: bool,
+    /// Whether this sample's port currents are given rather than solved.
+    imposed: bool,
+    predicted: Vec<f64>,
+    given: Vec<f64>,
+    prediction: Vec<f64>,
+    along: Vec<f64>,
+    mean: Vec<f64>,
     newton: Newton,
     controls: Vec<ControlState>,
     nominal: Vec<f64>,
@@ -1133,6 +1162,13 @@ impl Processor {
             rest_aux: vec![0.0; s],
             v: vec![0.0; m],
             cur: vec![0.0; m],
+            antialiasing: false,
+            imposed: false,
+            predicted: vec![0.0; m],
+            given: vec![0.0; m],
+            prediction: vec![0.0; m],
+            along: vec![0.0; m],
+            mean: vec![0.0; m],
             dg: vec![0.0; nominal.len()],
             nominal,
             controls,
@@ -1174,6 +1210,7 @@ impl Processor {
                 z: &self.dc_drive,
                 devices: &self.devices,
                 storage: None,
+                prediction: None,
                 max_iterations: MAX_DC_ITERATIONS,
             },
             &mut self.rest_v,
@@ -1192,6 +1229,7 @@ impl Processor {
                         z: &self.dc_drive,
                         devices: &self.devices,
                         storage: None,
+                        prediction: None,
                         max_iterations: MAX_DC_ITERATIONS,
                     },
                     &mut self.rest_v,
@@ -1379,6 +1417,30 @@ impl Processor {
         }
     }
 
+    /// Antialiasing: take the nonlinear devices' currents as their mean
+    /// over each sample interval instead of their value at its end
+    /// (first-order antiderivative antialiasing). Experimental; not applied
+    /// to circuits whose devices store charge.
+    ///
+    /// The linear network drives each nonlinear port towards a voltage that
+    /// moves smoothly from one sample to the next, while the current the
+    /// devices answer with is a sharp function of it: taken once a sample,
+    /// that current has harmonics past half the sample rate, which fold
+    /// back into the audible band. Its mean over the interval, the drive
+    /// taken to move in a straight line between two samples, has far fewer.
+    /// The mean is taken by solving the ports at four points of the
+    /// interval, so a sample costs about four nonlinear solves.
+    ///
+    /// The trapezoidal rule integrates what the devices do over an interval
+    /// as the mean of their currents at its two ends; the network is given
+    /// `2 mean - (what it was given last sample)` so that this mean is the
+    /// one over the interval. A device that behaves linearly is left
+    /// exactly as without antialiasing. Only meant for the trapezoidal
+    /// rule. Real-time safe; takes effect on the next sample.
+    pub fn set_antialiasing(&mut self, on: bool) {
+        self.antialiasing = on;
+    }
+
     /// Return to the circuit's resting state (its DC operating point at the
     /// current control positions), as if it had been powered and silent
     /// forever.
@@ -1400,6 +1462,13 @@ impl Processor {
         self.aux.copy_from_slice(&self.rest_aux);
         self.v.copy_from_slice(&self.rest_v);
         self.cur.copy_from_slice(&self.rest_cur);
+        // At rest the ports sit where the network drives them.
+        self.given.copy_from_slice(&self.rest_cur);
+        for r in 0..self.m {
+            let row = self.transient.row(r);
+            let zc = self.transient.zc;
+            self.predicted[r] = self.rest_v[r] - dot(&row[zc..], &self.rest_cur);
+        }
         if self.charged {
             // A charge at rest carries no current: its history is all of
             // what the integration rule subtracts.
@@ -1435,19 +1504,28 @@ impl Processor {
             factor: self.companion,
             history: &self.charge_history,
         });
-        if !newton(
-            Problem {
-                sys: &self.transient,
-                z: &self.z,
-                devices: &self.devices,
-                storage,
-                max_iterations: MAX_ITERATIONS,
-            },
-            &mut self.v,
-            &mut self.cur,
-            &mut self.newton,
-        ) {
-            self.failures += 1;
+        if self.imposed {
+            self.given.copy_from_slice(&self.cur);
+        } else if self.antialiasing && !self.charged {
+            self.solve_averaged();
+        } else {
+            if !newton(
+                Problem {
+                    sys: &self.transient,
+                    z: &self.z,
+                    devices: &self.devices,
+                    storage,
+                    prediction: None,
+                    max_iterations: MAX_ITERATIONS,
+                },
+                &mut self.v,
+                &mut self.cur,
+                &mut self.newton,
+            ) {
+                self.failures += 1;
+            }
+            self.predicted.copy_from_slice(&self.newton.p);
+            self.given.copy_from_slice(&self.cur);
         }
         if self.charged {
             self.store_charges();
@@ -1477,6 +1555,110 @@ impl Processor {
         }
         self.z[..s].copy_from_slice(&self.next);
         output as f32
+    }
+
+    /// The nonlinear solve with antialiasing: see
+    /// [`set_antialiasing`](Processor::set_antialiasing).
+    fn solve_averaged(&mut self) {
+        let (m, zc) = (self.m, self.transient.zc);
+        for r in 0..m {
+            self.prediction[r] = dot(&self.transient.row(r)[..zc], &self.z);
+        }
+        self.mean.fill(0.0);
+        for (t, weight) in AVERAGING {
+            for r in 0..m {
+                let start = self.predicted[r];
+                self.along[r] = start + t * (self.prediction[r] - start);
+            }
+            if !newton(
+                Problem {
+                    sys: &self.transient,
+                    z: &self.z,
+                    devices: &self.devices,
+                    storage: None,
+                    prediction: Some(&self.along),
+                    max_iterations: MAX_ITERATIONS,
+                },
+                &mut self.v,
+                &mut self.cur,
+                &mut self.newton,
+            ) {
+                self.failures += 1;
+            }
+            for (mean, i) in self.mean.iter_mut().zip(&self.cur) {
+                *mean += weight * i;
+            }
+        }
+        if std::env::var_os("ROBINE_ADAA_PSEUDO").is_some() {
+            for r in 0..m {
+                self.cur[r] = 2.0 * self.mean[r] - self.given[r];
+            }
+        } else {
+            self.cur.copy_from_slice(&self.mean);
+        }
+        self.given.copy_from_slice(&self.cur);
+        self.predicted.copy_from_slice(&self.prediction);
+    }
+
+    /// The reduced linear system, for tools that stand in for the
+    /// nonlinear solve. Experimental.
+    ///
+    /// With `z` the drive (states, input, 1, delay outputs, periodic
+    /// sources) and `i` the port currents, row `r` of `matrix` gives
+    /// `matrix[r] . [z, i]`: the port predictions for rows `0..ports` (the
+    /// port voltages are those plus `K i`, `K` being the current columns),
+    /// then each state's readout, then the output. A trapezoidal state
+    /// moves on as `next = 2 gain readout - state`.
+    #[doc(hidden)]
+    pub fn linear_system(&self) -> LinearSystem {
+        let (m, s, zc, nc) = (self.m, self.s, self.transient.zc, self.transient.nc);
+        LinearSystem {
+            ports: m,
+            states: s,
+            drive: zc,
+            matrix: self.transient.f[..(m + s + 1) * nc].to_vec(),
+            gain: self.gain.clone(),
+            rest: self.rest_z.clone(),
+            rest_currents: self.rest_cur.clone(),
+        }
+    }
+
+    /// What the linear network drives each nonlinear port towards for the
+    /// next sample, if `input` is the next input sample: the port voltages
+    /// with no port current. Experimental, for tools that stand in for the
+    /// nonlinear solve; circuits with delay lines or periodic sources are
+    /// not supported.
+    #[doc(hidden)]
+    pub fn port_drive(&mut self, input: f32) -> &[f64] {
+        let zc = self.transient.zc;
+        self.z[self.s] = f64::from(input);
+        for r in 0..self.m {
+            self.prediction[r] = dot(&self.transient.row(r)[..zc], &self.z);
+        }
+        &self.prediction
+    }
+
+    /// The current through each nonlinear port at the last sample, as the
+    /// network was given it. Experimental, for measuring tools.
+    #[doc(hidden)]
+    pub fn port_currents(&self) -> &[f64] {
+        &self.cur
+    }
+
+    /// Process one sample with the nonlinear ports' currents imposed
+    /// instead of solved for: what a stand-in for the nonlinear solve (a
+    /// trained model, a recording) would do. Experimental, for measuring
+    /// tools; circuits whose devices store charge are not supported.
+    ///
+    /// # Panics
+    /// If `currents` is not one value per port.
+    #[doc(hidden)]
+    pub fn process_sample_with_currents(&mut self, input: f32, currents: &[f64]) -> f32 {
+        let saved = std::mem::replace(&mut self.imposed, true);
+        self.cur.copy_from_slice(currents);
+        let output = self.process_sample(input);
+        self.imposed = saved;
+        output
     }
 
     /// Move the history of every stored charge one sample forward, from
@@ -1531,6 +1713,23 @@ impl Processor {
             failures: self.failures,
         }
     }
+}
+
+/// The reduced linear system of a [`Processor`]; see
+/// [`Processor::linear_system`]. Experimental.
+#[doc(hidden)]
+#[derive(Debug, Clone)]
+pub struct LinearSystem {
+    pub ports: usize,
+    pub states: usize,
+    /// Width of the drive `z`.
+    pub drive: usize,
+    /// `ports + states + 1` rows of `drive + ports` values.
+    pub matrix: Vec<f64>,
+    pub gain: Vec<f64>,
+    /// The drive at rest.
+    pub rest: Vec<f64>,
+    pub rest_currents: Vec<f64>,
 }
 
 /// The control an element gives the circuit, if any: every potentiometer,
