@@ -10,7 +10,7 @@ is a capture of one device at one setting, a netlist is the circuit itself,
 knobs included.
 
 It is proved against [ngspice](https://ngspice.sourceforge.io) and comes
-with 53 circuits, most of them imported from
+with 54 circuits, most of them imported from
 [LiveSPICE](https://www.livespice.org). The tools that do the proving and
 the importing are in
 [robine-wavelab](https://github.com/bailleul-dev/robine-wavelab).
@@ -124,7 +124,7 @@ compares at every sample time. The difference is this library's
 discretisation error: it must shrink as the sample rate rises, by about
 12 dB per octave for a second-order rule.
 
-All 53 circuits in [`circuits/`](circuits/README.md) are compared this way,
+All 54 circuits in [`circuits/`](circuits/README.md) are compared this way,
 tube amplifiers included, except the chorus, whose swept delay line SPICE
 cannot write; that page has the table. For the two circuits the
 project started with, RMS error relative to the output signal, ngspice 46,
@@ -143,9 +143,9 @@ sample; at 48 kHz the edges then land a fraction of a sample off (-19 dB),
 and it takes 384 kHz to get back to -51 dB. That is aliasing rather than a
 solver fault, and BDF2 measures about the same.
 
-`cargo test` holds seven circuits (Distortion +, Big Muff, Rat, JCM800
-preamp, Fender 5E3, and two written to cover the MOSFET and the stored
-charges) to committed ngspice output at 192 kHz, so a regression
+`cargo test` holds eight circuits (Distortion +, Big Muff, Rat, JCM800
+preamp, Fender 5E3, Klon Centaur, and two written to cover the MOSFET and
+the stored charges) to committed ngspice output at 192 kHz, so a regression
 in the solver or in any device model fails the build without ngspice
 installed. It also runs every circuit of the library with its controls at
 both ends of their travel and fails if the solver ever gives up.
@@ -286,7 +286,7 @@ crates/robine-spice/            the engine (no dependencies)
   tests/fixtures/               test signals and ngspice output for the reference circuits
 crates/robine-spice-schematic/  LiveSPICE schematics: model, reading, writing, symbols, netlist
 crates/robine-spice-editor/     the schematic editor: standalone, CLAP, VST3
-circuits/               53 netlists, 45 of them converted from LiveSPICE, with their measurements (circuits/README.md)
+circuits/               54 netlists, 45 of them converted from LiveSPICE, with their measurements (circuits/README.md)
 ```
 
 ## Getting started

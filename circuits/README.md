@@ -1,8 +1,9 @@
 # Circuits
 
-53 netlists in the dialect documented in the `robine-spice` crate. Eight are
+54 netlists in the dialect documented in the `robine-spice` crate. Nine are
 written by hand (see [the Phase 90](#the-phase-90-and-its-oscillator),
 [the powered Distortion +](#the-distortion--on-a-real-supply),
+[the Klon Centaur](#the-klon-centaur),
 [the delay and the reverb](#a-delay-and-a-reverb),
 [the tremolo and the chorus](#a-tremolo-and-a-chorus) and
 [the MOSFET overdrive and the treble booster](#a-mosfet-overdrive-and-a-treble-booster));
@@ -39,6 +40,7 @@ control positions, 0.5 V peak test signal:
 | fender-5e3 | 12 | 15 | 3 | 4667 | 22.40 | 0 | 19.7977 | -27.1 dB | -52.8 dB |
 | fuzz-face | 4 | 3 | 2 | 520 | 2.50 | 0 | 0.0393 | -44.3 dB | -54.9 dB |
 | ibanez-tube-screamer-ts-9 | 1 | 6 | 3 | 237 | 1.14 | 0 | 0.1746 | -39.8 dB | -63.7 dB |
+| klon-centaur | 9 | 20 | 3 | 1602 | 7.69 | 0 | 0.4447 | -52.8 dB | -76.8 dB |
 | marshall-blues-breaker | 4 | 8 | 3 | 521 | 2.50 | 0 | 0.1406 | -45.0 dB | -69.1 dB |
 | marshall-jcm2000-dsl-preamp | 8 | 15 | 5 | 3016 | 14.47 | 0 | 11.2443 | -28.6 dB | -51.3 dB |
 | marshall-jcm800-2203-preamp-modded | 8 | 17 | 6 | 2961 | 14.21 | 0 | 14.5078 | -40.5 dB | -64.5 dB |
@@ -85,13 +87,14 @@ control positions, 0.5 V peak test signal:
 
 The six rows added on 2026-10-13 (the two `floating-*` basics and the four
 `robine-*` circuits of the last two sections) were measured that day, on the
-same machine. The chorus is not comparable: SPICE has no delay line whose
+same machine, and the `klon-centaur` row on 2026-10-14. The chorus is not
+comparable: SPICE has no delay line whose
 time moves, so the deck given to ngspice leaves the sweep out.
 
 `cargo test` runs every one of these at its netlist settings and with all
-controls at both ends of their travel, and holds seven of them (Distortion +,
-Big Muff, Rat, JCM800 preamp, 5E3, the MOSFET overdrive and the treble
-booster) to committed ngspice output.
+controls at both ends of their travel, and holds eight of them (Distortion +,
+Big Muff, Rat, JCM800 preamp, 5E3, the Klon Centaur, the MOSFET overdrive
+and the treble booster) to committed ngspice output.
 
 ## Differences from LiveSPICE
 
@@ -150,6 +153,53 @@ oscillator put back, written by hand:
   are cut off for part of the cycle, at 0.62 the sweep is shallow.
 
 The oscillator starts by itself from the operating point.
+
+## The Klon Centaur
+
+LiveSPICE has no schematic of it. `klon-centaur.cir` is written by hand from
+the schematic drawn by ElectroSmash, as reproduced in J. Chowdhury's paper
+on modelling this pedal ("A Comparison of Virtual Analog Modelling
+Techniques for Desktop and Embedded Implementations", 2020), and its gain
+stage was checked value by value against the LTspice file of that paper.
+That schematic is a tracing of the pedal by others. No pedal was measured
+here, so what follows says the netlist does what the schematic says, not
+that it sounds like one.
+
+`Gain` is the pedal's dual potentiometer, as one ganged control (`gang=`):
+one half sets the gain of the clipping stage, the other takes the clean
+signal away as the gain rises. Small signal, `Output` at full, from ngspice
+on the flattened deck:
+
+* everything rests at 4.5 V, and the output at 0 V;
+* with `Gain` at 0 the clipping stage is silent (-25 dB at 800 Hz) and the
+  pedal is a flat boost of 13 to 15 dB from 50 Hz to 3 kHz;
+* with `Gain` at 1 the clean path is out (-25 dB at 800 Hz, and falling
+  below) and the gain is a hump of 48 dB at 800 Hz, 26 dB at 50 Hz;
+* in between, the two cross over: 24, 27 and 31 dB at 800 Hz for 0.25, 0.5
+  and 0.75;
+* `Treble` is a shelf centred near 1 kHz, from -7.4 dB to +16.9 dB at
+  12.8 kHz, 2.8 dB at the netlist position.
+
+What is not the pedal:
+
+* **The supply.** The pedal makes 16.2 V and -8.6 V from 9 V with a charge
+  pump, and 4.5 V with a divider. Here the four are ideal sources.
+* **The diodes.** They are the 1N34A model of the Distortion +, LiveSPICE's.
+  The pedal's are a germanium type its maker has not named, and they are
+  much of what it is known for: this is where the netlist is furthest from
+  one.
+* **The op-amps** are the macro-model of the converted netlists with a
+  TL072's figures (3 MHz, 200 V/mV). With `Gain` up, the one in the
+  clipping stage runs into its 9 V supply; how it does so is the
+  macro-model's.
+* **The footswitch** is frozen with the effect on. The bypass path is kept,
+  because the schematic keeps it connected: it loads the buffer and reaches
+  the output through 68 kOhm, which by the resistances puts the buffer's
+  signal there about 29 dB down at the netlist `Output`.
+
+Against ngspice at full `Gain` the error is -34.0 dB at 48 kHz and -63.3 dB
+at 192 kHz (0.5 V peak in): an op-amp that clips against its rails wants
+oversampling, as the Distortion + does.
 
 ## The Distortion + on a real supply
 

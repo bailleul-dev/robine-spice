@@ -107,3 +107,11 @@ fn robine_treble_booster_matches_ngspice() {
     let (db, worst) = error_against_ngspice("robine-treble-booster");
     assert!(db < -66.0 && worst < 1.5e-3, "{db:.1} dB, {worst:.2e} V");
 }
+
+#[test]
+fn klon_centaur_matches_ngspice() {
+    // Four op-amp macro-models, a germanium pair and a ganged control, the
+    // input loud enough to clip. Measured at -76.7 dB, 2.9e-4 V.
+    let (db, worst) = error_against_ngspice("klon-centaur");
+    assert!(db < -75.0 && worst < 4.5e-4, "{db:.1} dB, {worst:.2e} V");
+}
