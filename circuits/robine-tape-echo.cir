@@ -1,0 +1,79 @@
+Robine tape echo
+* Written for robine-spice. Not a model of a particular machine: the architecture
+* tape echoes share, with an ideal delay line where the loop of tape would be.
+* What makes a tape echo what it is, and what ambient playing leans on, is around
+* the line, and that is circuit here:
+*   - what is recorded is high-passed (72 Hz, so low notes do not pile up in the
+*     repeats) and low-passed (7 kHz), then pushed through a diode pair that
+*     saturates it, as tape does: every repeat comes back a little more
+*     compressed, and repeats pushed past unity settle on the limiter and hold
+*     instead of growing;
+*   - what is played back is low-passed again (4.5 kHz), so every repeat is darker
+*     than the one before;
+*   - the tape does not run at a steady speed. Two oscillators, a slow wow
+*     (0.45 Hz) and a faster flutter (6.2 Hz, an eighth of the amplitude), move the
+*     delay time through the line's sweep input, which bends the pitch of the
+*     repeats the way a worn transport does. They are sources, not circuits.
+* Controls: Time (60 ms to 1.2 s, geometric along the knob, gliding when turned,
+* which bends the repeats as turning the speed knob of a tape echo does), Repeat
+* (up to a loop gain of 1.1, where the repeats hold their level and build up to
+* the limiter, about 1.6 V), Age (how much wow and flutter, from none to a
+* pitch that moves about 3 percent either way), Mix (0 dry, 1 wet).
+* Not modelled: the tape's noise and dropouts, the head bump, the erase head,
+* the difference between the heads' positions.
+* Buffers and the summing stage are ideal and run around 0 V.
+Vin in 0 DC 0
+Rin in 0 1e6
+Ebuffer dry 0 in 0 1
+
+* Inverting sum of the dry signal and the feedback.
+Rdry dry sumin 1e4
+Rfeedback feedback sumin 1e4
+Rsum sum sumin 1e4
+Esum sum 0 0 sumin 1e6
+
+* Record side. High-pass, 72 Hz.
+Chp sum hpn 2.2e-7
+Rhp hpn 0 1e4
+Ehp hp 0 hpn 0 1
+* Low-pass (Sallen-Key, Butterworth, 7 kHz).
+R1 hp f1 1e4
+R2 f1 f2 1e4
+C1 f1 pre 3.3e-9
+C2 f2 0 1.5e-9
+Epre pre 0 f2 0 1
+* Tape saturation: a quarter of the signal across a diode pair, then four times
+* back, inverted to undo the inversion of the summing stage.
+Epad pad 0 pre 0 0.25
+Rlimit pad limited 4.7e3
+D1 limited 0 d1n914
+D2 0 limited d1n914
+Esat sat 0 limited 0 -4
+
+* The loop of tape. The sweep node moves the time by a factor of 20^v for v
+* volts (20 being the ratio of the range): a few millivolts are a few percent.
+ATime line 0 sat 0 min=60m max=1.2 pos=0.45 sweep=mod
+
+* Play side. Low-pass (Sallen-Key, Butterworth, 4.5 kHz).
+R3 line g1 1e4
+R4 g1 g2 1e4
+C3 g1 post 5.1e-9
+C4 g2 0 2.4e-9
+Epost post 0 g2 0 1
+
+PRepeat post repeat 0 1e5 taper=lin pos=0.4
+Efeedback feedback 0 repeat 0 1.1
+
+* Wow and flutter. Their sum is divided down to a few millivolts, and Age sets
+* how much of it reaches the sweep.
+VWow wow 0 SIN(0 1 0.45)
+VFlutter flutter 0 SIN(0 0.12 6.2)
+Rwow wow top 2e5
+Rflutter flutter top 2e5
+PAge top mod 0 1e3 taper=lin pos=0.3
+
+PMix post out dry 5e4 taper=lin pos=0.4
+Rload out 0 1e6
+.model d1n914 D(IS=2.52n N=1.752)
+.input Vin
+.output out

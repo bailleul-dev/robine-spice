@@ -10,7 +10,7 @@ is a capture of one device at one setting, a netlist is the circuit itself,
 knobs included.
 
 It is proved against [ngspice](https://ngspice.sourceforge.io) and comes
-with 54 circuits, most of them imported from
+with 57 circuits, most of them imported from
 [LiveSPICE](https://www.livespice.org). The tools that do the proving and
 the importing are in
 [robine-wavelab](https://github.com/bailleul-dev/robine-wavelab).
@@ -124,9 +124,9 @@ compares at every sample time. The difference is this library's
 discretisation error: it must shrink as the sample rate rises, by about
 12 dB per octave for a second-order rule.
 
-All 54 circuits in [`circuits/`](circuits/README.md) are compared this way,
-tube amplifiers included, except the chorus, whose swept delay line SPICE
-cannot write; that page has the table. For the two circuits the
+All 57 circuits in [`circuits/`](circuits/README.md) are compared this way,
+tube amplifiers included, except the chorus, the tape echo and the ambient
+reverb, whose swept delay lines SPICE cannot write; that page has the table. For the two circuits the
 project started with, RMS error relative to the output signal, ngspice 46,
 50 ms test signal:
 
@@ -286,7 +286,7 @@ crates/robine-spice/            the engine (no dependencies)
   tests/fixtures/               test signals and ngspice output for the reference circuits
 crates/robine-spice-schematic/  LiveSPICE schematics: model, reading, writing, symbols, netlist
 crates/robine-spice-editor/     the schematic editor: standalone, CLAP, VST3
-circuits/               54 netlists, 45 of them converted from LiveSPICE, with their measurements (circuits/README.md)
+circuits/               57 netlists, 45 of them converted from LiveSPICE, with their measurements (circuits/README.md)
 ```
 
 ## Getting started

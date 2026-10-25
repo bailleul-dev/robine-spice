@@ -1,0 +1,132 @@
+Robine ambient reverb
+* Written for robine-spice, from the plate reverb next to it (J. Dattorro, "Effect
+* Design, Part 1", JAES 1997), changed for the long tails of ambient playing:
+*   - the two allpasses Dattorro modulates, the first of each half of the tank,
+*     are modulated here too: their delay times are swept by two oscillators
+*     (0.83 and 1.17 Hz) through the line's sweep input. That is what keeps a
+*     reverberator of this kind from ringing at its own frequencies when the
+*     tail is long. The oscillators are sources, not circuits;
+*   - Decay goes to 0.995 per quarter of the ring instead of 0.98, and a low cut
+*     (23 Hz) in the ring keeps the lows from piling up and a direct voltage from
+*     circulating: at full Decay the tail is about two minutes long (T60 of 125 s
+*     measured, against 1.2 to 9.6 s from 0.3 to 0.9);
+*   - Size scales every delay line, the diffusers and the output taps together
+*     (0.7 to 1.7 times Dattorro's, a closet to a cathedral), gliding when turned;
+*   - Predelay goes to 250 ms.
+* A plate is a mechanical object; nothing here is a circuit one could build. It
+* is in the library because a reverberator is delay lines and filters wired in
+* a loop, which the delay element makes expressible, and as a usable effect.
+* Controls: Predelay (1 to 250 ms), Size, Damping (0 bright, 1 dark), Decay, Mod
+* (how far the oscillators move the two allpasses, up to 6 percent of their time),
+* Mix. Decay, Damping, Size and Mod each move several elements at once (gang=).
+Vin in 0 DC 0
+Rin in 0 1e6
+Ebuffer dry 0 in 0 1
+APredelay early 0 dry 0 min=1m max=250m pos=0.3
+* Input bandwidth, 10 kHz.
+Rband early band 1.6e3
+Cband band 0 1e-8
+Eband x0 0 band 0 1
+
+* Input diffusion.
+Ein1a in1.t 0 x0 0 1
+Ein1b in1.v in1.t in1.d 0 -0.75
+Ain1 in1.d 0 in1.v 0 min=3.339941e-03 max=8.111286e-03 pos=0.402 gang=Size
+Ein1c in1.u 0 in1.d 0 1
+Ein1d in1 in1.u in1.v 0 0.75
+Ein2a in2.t 0 in1 0 1
+Ein2b in2.v in2.t in2.d 0 -0.75
+Ain2 in2.d 0 in2.v 0 min=2.516716e-03 max=6.112025e-03 pos=0.402 gang=Size
+Ein2c in2.u 0 in2.d 0 1
+Ein2d in2 in2.u in2.v 0 0.75
+Ein3a in3.t 0 in2 0 1
+Ein3b in3.v in3.t in3.d 0 -0.625
+Ain3 in3.d 0 in3.v 0 min=8.914353e-03 max=2.164914e-02 pos=0.402 gang=Size
+Ein3c in3.u 0 in3.d 0 1
+Ein3d in3 in3.u in3.v 0 0.625
+Ein4a in4.t 0 in3 0 1
+Ein4b in4.v in4.t in4.d 0 -0.625
+Ain4 in4.d 0 in4.v 0 min=6.515238e-03 max=1.582272e-02 pos=0.402 gang=Size
+Ein4c in4.u 0 in4.d 0 1
+Ein4d in4 in4.u in4.v 0 0.625
+
+* The ring: what comes back from its end is added to the diffused input.
+* Each quarter is an allpass, a delay line, a low-pass on two of them, and
+* the Decay attenuator (0.98 at most).
+Ering1 ring.t 0 in4 0 1
+Ering2 ring ring.t return 0 1
+Etank1a tank1.t 0 ring 0 1
+Etank1b tank1.v tank1.t tank1.d 0 -0.7
+Atank1 tank1.d 0 tank1.v 0 min=1.580592e-02 max=3.838581e-02 pos=0.402 gang=Size sweep=mod1
+Etank1c tank1.u 0 tank1.d 0 1
+Etank1d tank1 tank1.u tank1.v 0 0.7
+Aline1 line1 0 tank1 0 min=1.047377e-01 max=2.543630e-01 pos=0.402 gang=Size
+Rdamp1 line1 damp1.a 1e3
+PDamping1 damp1.b damp1.b damp1.a 1e4 taper=lin pos=0.3 gang=Damping
+Cdamp1 damp1.b 0 1e-8
+Edamp1 damped1 0 damp1.b 0 1
+PDecay1 damped1 decay1 0 1e5 taper=lin pos=0.5 gang=Decay
+Edecay1 q1 0 decay1 0 0.995
+Etank2a tank2.t 0 q1 0 1
+Etank2b tank2.v tank2.t tank2.d 0 -0.5
+Atank2 tank2.d 0 tank2.v 0 min=4.233729e-02 max=1.028191e-01 pos=0.402 gang=Size
+Etank2c tank2.u 0 tank2.d 0 1
+Etank2d tank2 tank2.u tank2.v 0 0.5
+Aline2 line2 0 tank2 0 min=8.749706e-02 max=2.124929e-01 pos=0.402 gang=Size
+PDecay2 line2 decay2 0 1e5 taper=lin pos=0.5 gang=Decay
+Edecay2 q2 0 decay2 0 0.995
+Etank3a tank3.t 0 q2 0 1
+Etank3b tank3.v tank3.t tank3.d 0 -0.7
+Atank3 tank3.d 0 tank3.v 0 min=2.135681e-02 max=5.186654e-02 pos=0.402 gang=Size sweep=mod2
+Etank3c tank3.u 0 tank3.d 0 1
+Etank3d tank3 tank3.u tank3.v 0 0.7
+Aline3 line3 0 tank3 0 min=9.918685e-02 max=2.408823e-01 pos=0.402 gang=Size
+Rdamp3 line3 damp3.a 1e3
+PDamping3 damp3.b damp3.b damp3.a 1e4 taper=lin pos=0.3 gang=Damping
+Cdamp3 damp3.b 0 1e-8
+Edamp3 damped3 0 damp3.b 0 1
+PDecay3 damped3 decay3 0 1e5 taper=lin pos=0.5 gang=Decay
+Edecay3 q3 0 decay3 0 0.995
+Etank4a tank4.t 0 q3 0 1
+Etank4b tank4.v tank4.t tank4.d 0 -0.5
+Atank4 tank4.d 0 tank4.v 0 min=6.247102e-02 max=1.517153e-01 pos=0.402 gang=Size
+Etank4c tank4.u 0 tank4.d 0 1
+Etank4d tank4 tank4.u tank4.v 0 0.5
+Aline4 line4 0 tank4 0 min=7.439600e-02 max=1.806760e-01 pos=0.402 gang=Size
+PDecay4 line4 decay4 0 1e5 taper=lin pos=0.5 gang=Decay
+Edecay4 ret4 0 decay4 0 0.995
+* Low cut in the ring (23 Hz): the lows that would pile up in a tail this long
+* leave faster than the rest, and a direct voltage cannot circulate.
+Chpr ret4 hpr 6.8e-8
+Rhpr hpr 0 1e5
+Ehpr return 0 hpr 0 1
+
+* Wet signal: seven taps, each a short delay line fed like the long one it
+* taps (a line's input, or the inside of an allpass).
+Atap1 tap1 0 tank3 0 min=6.256510e-03 max=1.519438e-02 pos=0.402 gang=Size
+Ewet1 wet1 0 tap1 0 0.6
+Atap2 tap2 0 tank3 0 min=6.995061e-02 max=1.698800e-01 pos=0.402 gang=Size
+Ewet2 wet2 wet1 tap2 0 0.6
+Atap3 tap3 0 tank4.v 0 min=4.499512e-02 max=1.092739e-01 pos=0.402 gang=Size
+Ewet3 wet3 wet2 tap3 0 -0.6
+Atap4 tap4 0 tank4 0 min=4.694735e-02 max=1.140150e-01 pos=0.402 gang=Size
+Ewet4 wet4 wet3 tap4 0 0.6
+Atap5 tap5 0 tank1 0 min=4.680622e-02 max=1.136723e-01 pos=0.402 gang=Size
+Ewet5 wet5 wet4 tap5 0 -0.6
+Atap6 tap6 0 tank2.v 0 min=4.398374e-03 max=1.068176e-02 pos=0.402 gang=Size
+Ewet6 wet6 wet5 tap6 0 -0.6
+Atap7 tap7 0 tank2 0 min=2.507308e-02 max=6.089177e-02 pos=0.402 gang=Size
+Ewet7 wet7 wet6 tap7 0 -0.6
+* The oscillators, divided down to 65 mV at most. A delay line moves its time by
+* a factor of (max/min)^v for v volts, 2.43 to the v here.
+VMod1 lfo1 0 SIN(0 1 0.83)
+VMod2 lfo2 0 SIN(0 1 1.17)
+Rmod1 lfo1 top1 1e5
+Rmod2 lfo2 top2 1e5
+PMod1 top1 mod1 0 7e3 taper=lin pos=0.4 gang=Mod
+PMod2 top2 mod2 0 7e3 taper=lin pos=0.4 gang=Mod
+
+PMix wet7 out dry 5e4 taper=lin pos=0.4
+Rload out 0 1e6
+.input Vin
+.output out

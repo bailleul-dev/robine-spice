@@ -1,0 +1,66 @@
+Robine swell
+* Written for robine-spice. Not a model of a particular pedal: the auto-swell
+* every "slow gear" shares, which takes the pick off each note and lets it
+* bloom, the way a hand on the volume knob does. It is the first thing an
+* ambient guitar wants, and it needs no delay line: it is a circuit through and
+* through, so it is compared with ngspice like the others.
+*   - Two envelopes follow the signal: a fast one (diode peak detector, 0.2 ms
+*     up, 48 ms down) and a slow one that is the fast one low-passed (100 ms).
+*     At the start of a note the fast envelope is ahead of the slow one; in
+*     the sustain and in the decay it is not.
+*   - A comparator (a gain of 100 on their difference, 50 mV of threshold)
+*     turns a transistor on while the fast envelope leads. It empties the swell
+*     capacitor (2.2 uF).
+*   - When the note has settled the transistor lets go, and the capacitor
+*     charges from 9 V through the Attack resistor (47 kOhm, then up to 1 MOhm
+*     more). Its voltage closes a JFET used as a resistor to ground, the way the
+*     tremolo does: the level goes from about -41 dB, where the pick is, to
+*     nothing taken away. The JFET is only a resistor for a few millivolts
+*     across it, so the signal is taken down by a hundred before it and back up
+*     after.
+*   - At rest the capacitor is full, and the pedal passes the signal untouched.
+* Controls: Sens (how much of the signal reaches the detectors: a note must be
+* louder than about -40 dBV at the top, -10 dBV at the bottom, to be heard as
+* an attack), Attack (the time the swell takes: its time constant goes from 0.1
+* to 2.3 s, and the level is back within a dB of the end after about two of them).
+* Not modelled: the pedal's own supply (the 9 V is an ideal source), the
+* footswitch, the noise of a real JFET. The comparator is an ideal gain with a
+* clamp on one side and the transistor's junction on the other.
+Vin in 0 DC 0
+Rin in 0 1e6
+Ebuffer dry 0 in 0 1
+
+* Sensitivity and detectors.
+PSens dry sens 0 1e4 taper=log pos=0.6
+Eamp amp 0 sens 0 40
+Rattack amp a 1e3
+Dpk a ef d1n914
+Cf ef 0 2.2e-7
+Rf ef 0 2.2e5
+Res ef es 2.2e4
+Ces es 0 4.7e-6
+Vth esth es DC 0.05
+Ecmp cmpi 0 ef esth 100
+Rcmp cmpi cmp 1e5
+Dneg 0 cmp d1n914
+Q1 sw cmp 0 q_npn
+
+* The swell capacitor and what charges it.
+Vcc vcc 0 DC 9
+Rfix vcc a2 4.7e4
+PAttack sw sw a2 1e6 taper=log pos=0.4
+Cswell sw 0 2.2e-6
+
+* The gain: a JFET used as a resistor to ground, its gate following the capacitor
+* upside down, from 0 V (conducting) to -2.5 V (pinched off).
+Egate gate 0 sw 0 -0.28
+Epad pad 0 dry 0 0.01
+Rseries pad mod 2.2e4
+J1 mod gate 0 j_2n5952
+Eout out 0 mod 0 100
+Rload out 0 1e6
+.model d1n914 D(IS=2.52n N=1.752)
+.model q_npn NPN(IS=1e-14 BF=2e2 BR=1e0)
+.model j_2n5952 NJF(VTO=-2.021e0 BETA=1.3143e-3 LAMBDA=4e-3 IS=1e-14)
+.input Vin
+.output out

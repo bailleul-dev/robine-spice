@@ -1,12 +1,13 @@
 # Circuits
 
-54 netlists in the dialect documented in the `robine-spice` crate. Nine are
+57 netlists in the dialect documented in the `robine-spice` crate. Twelve are
 written by hand (see [the Phase 90](#the-phase-90-and-its-oscillator),
 [the powered Distortion +](#the-distortion--on-a-real-supply),
 [the Klon Centaur](#the-klon-centaur),
 [the delay and the reverb](#a-delay-and-a-reverb),
-[the tremolo and the chorus](#a-tremolo-and-a-chorus) and
-[the MOSFET overdrive and the treble booster](#a-mosfet-overdrive-and-a-treble-booster));
+[the tremolo and the chorus](#a-tremolo-and-a-chorus),
+[the MOSFET overdrive and the treble booster](#a-mosfet-overdrive-and-a-treble-booster) and
+[the ambient board](#an-ambient-board));
 the other 45 are converted by `spice-lab convert` (`make spice-convert` in
 [robine-wavelab](https://github.com/bailleul-dev/robine-wavelab)) from the
 test schematics of
@@ -305,3 +306,44 @@ the range of an OC44 and are not measurements of one. Against ngspice its
 error falls by 12 dB per octave of sample rate like any other circuit's,
 which is the check that the stored charges are integrated correctly: -42.8,
 -55.0, -67.2 and -79.4 dB at 48, 96, 192 and 384 kHz for 0.3 V in.
+
+## An ambient board
+
+Three netlists written for ambient guitar, the three things the rest of the
+library lacked for it. They are not models of particular pedals. The survey
+table above was not re-run for them; the figures here were measured with
+`spice-lab render` on plucked-string test signals.
+
+`robine-swell.cir` is the auto-swell every slow-gear pedal shares: it takes the
+pick off each note and lets it bloom. A fast and a slow envelope follow the
+signal; while the fast one leads, a transistor empties a capacitor, and when
+the note has settled the capacitor charges through `Attack` and closes a JFET
+used as a resistor to ground. The attack is taken down by about 41 dB, the
+swell starts about 0.5 s after the onset and is back at 0 dB after 1.2 to
+1.5 s, and at rest the signal passes untouched. It is plain SPICE, so it is
+compared with ngspice: -46.8, -53.8, -68.6 and -82.1 dB at 48, 96, 192 and
+384 kHz for 0.3 V in, no unconverged sample.
+
+`robine-tape-echo.cir` is a tape echo: record filters, a diode pair that
+saturates what is recorded, an ideal delay line, a darker play filter, and
+wow and flutter that move the delay time through the line's `sweep` input.
+`Time` goes from 60 ms to 1.2 s; repeats at 147 ms for `Time` at 0.3, each
+3.7 dB below the one before at `Repeat` 0.6. At `Repeat` 1 the loop gain is
+1.1 and the repeats settle on the limiter at about 1.6 V instead of growing.
+At full `Age` the pitch moves about -3.0 and +3.3 percent. A circuit with a
+swept delay line cannot be written for ngspice, so it is not compared; the
+figures above are measurements of the simulation, not proofs.
+
+`robine-ambient-reverb.cir` is `robine-plate-reverb.cir` with what ambient
+asks of it: a predelay up to 250 ms, a `Size` knob ganged over every delay
+of the network, a loop gain that lets the tail run for tens of seconds, a
+low-cut in the ring, and two slow oscillators moving two of the tank delays
+(`Mod`) so that the tail does not ring. With `Mod` at 0 its impulse response
+correlates at 0.966 with the plate reverb's. T60 is 1.2, 1.8, 3.0 and 9.6 s
+for `Decay` at 0.3, 0.5, 0.7 and 0.9, and stays stable at 1. The roughness of
+the tail's spectrum falls from 9.5 dB (`Mod` 0) to 6.7 dB (`Mod` 0.4). Like
+the echo it has swept delays and is not compared with ngspice. It runs about
+63 times faster than real time.
+
+Not done: a shimmer (it needs a pitch shifter, which this dialect has no
+element for), a freeze, a spring reverb.
