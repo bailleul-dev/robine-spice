@@ -172,9 +172,141 @@
       "evidence": {}
     },
     "klon-centaur": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "B",
+      "score": 70.2,
+      "reason": "score 70",
+      "evidence": {
+        "measured": "2026-10-28",
+        "netlist_hash": "1878ab214f52aac1",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 1819.0
+        },
+        "ngspice": {
+          "db_48k": -52.8,
+          "db_192k": -76.8
+        },
+        "controls": {
+          "verified": 3,
+          "total": 3
+        },
+        "devices": [
+          {
+            "capture": "Tumnus Deluxe Nrm B-5 M-5 T-5 L-6 G-2.nam (Wampler Tumnus Deluxe by outmodedelectronics, robine-studio resources/audio/models/nam/wampler-tumnus-deluxe; Bass and Mids at noon, off per Wampler)",
+            "setting": {
+              "Gain": 0.2,
+              "Output": 0.6,
+              "Treble": 0.5
+            },
+            "esr_preemphasis_db": -8.81,
+            "nmr_db": -2.72,
+            "disturbed_frames": 0.7766,
+            "peaq_odg": -3.679,
+            "measured": "2026-10-28",
+            "netlist_hash": "1878ab214f52aac1"
+          },
+          {
+            "capture": "Tumnus Deluxe Nrm B-5 M-5 T-5 L-6 G-3.nam (Wampler Tumnus Deluxe by outmodedelectronics, robine-studio resources/audio/models/nam/wampler-tumnus-deluxe; Bass and Mids at noon, off per Wampler)",
+            "setting": {
+              "Gain": 0.3,
+              "Output": 0.6,
+              "Treble": 0.5
+            },
+            "esr_preemphasis_db": -17.77,
+            "nmr_db": -10.74,
+            "disturbed_frames": 0.1637,
+            "peaq_odg": -1.576,
+            "measured": "2026-10-28",
+            "netlist_hash": "1878ab214f52aac1"
+          },
+          {
+            "capture": "Tumnus Deluxe Nrm B-5 M-5 T-5 L-6 G-4.nam (Wampler Tumnus Deluxe by outmodedelectronics, robine-studio resources/audio/models/nam/wampler-tumnus-deluxe; Bass and Mids at noon, off per Wampler)",
+            "setting": {
+              "Gain": 0.4,
+              "Output": 0.6,
+              "Treble": 0.5
+            },
+            "esr_preemphasis_db": -17.91,
+            "nmr_db": -12.98,
+            "disturbed_frames": 0.03,
+            "peaq_odg": -0.884,
+            "measured": "2026-10-28",
+            "netlist_hash": "1878ab214f52aac1"
+          },
+          {
+            "capture": "Tumnus Deluxe Nrm B-5 M-5 T-5 L-6 G-5.nam (Wampler Tumnus Deluxe by outmodedelectronics, robine-studio resources/audio/models/nam/wampler-tumnus-deluxe; Bass and Mids at noon, off per Wampler)",
+            "setting": {
+              "Gain": 0.5,
+              "Output": 0.6,
+              "Treble": 0.5
+            },
+            "esr_preemphasis_db": -19.18,
+            "nmr_db": -14.61,
+            "disturbed_frames": 0.0133,
+            "peaq_odg": -0.597,
+            "measured": "2026-10-28",
+            "netlist_hash": "1878ab214f52aac1"
+          },
+          {
+            "capture": "Tumnus Deluxe Nrm B-5 M-5 T-5 L-6 G-6.nam (Wampler Tumnus Deluxe by outmodedelectronics, robine-studio resources/audio/models/nam/wampler-tumnus-deluxe; Bass and Mids at noon, off per Wampler)",
+            "setting": {
+              "Gain": 0.6,
+              "Output": 0.6,
+              "Treble": 0.5
+            },
+            "esr_preemphasis_db": -18.95,
+            "nmr_db": -14.86,
+            "disturbed_frames": 0.0099,
+            "peaq_odg": -0.636,
+            "measured": "2026-10-28",
+            "netlist_hash": "1878ab214f52aac1"
+          },
+          {
+            "capture": "Tumnus Deluxe Nrm B-5 M-5 T-5 L-6 G-7.nam (Wampler Tumnus Deluxe by outmodedelectronics, robine-studio resources/audio/models/nam/wampler-tumnus-deluxe; Bass and Mids at noon, off per Wampler)",
+            "setting": {
+              "Gain": 0.7,
+              "Output": 0.6,
+              "Treble": 0.5
+            },
+            "esr_preemphasis_db": -12.68,
+            "nmr_db": -10.32,
+            "disturbed_frames": 0.0364,
+            "peaq_odg": -1.074,
+            "measured": "2026-10-28",
+            "netlist_hash": "1878ab214f52aac1"
+          },
+          {
+            "capture": "Tumnus Deluxe Nrm B-5 M-5 T-5 L-6 G-8.nam (Wampler Tumnus Deluxe by outmodedelectronics, robine-studio resources/audio/models/nam/wampler-tumnus-deluxe; Bass and Mids at noon, off per Wampler)",
+            "setting": {
+              "Gain": 0.8,
+              "Output": 0.6,
+              "Treble": 0.5
+            },
+            "esr_preemphasis_db": -5.12,
+            "nmr_db": -3.47,
+            "disturbed_frames": 0.8556,
+            "peaq_odg": -3.41,
+            "measured": "2026-10-28",
+            "netlist_hash": "1878ab214f52aac1"
+          },
+          {
+            "capture": "Tumnus Deluxe Nrm B-5 M-5 T-5 L-6 G-10.nam (Wampler Tumnus Deluxe by outmodedelectronics, robine-studio resources/audio/models/nam/wampler-tumnus-deluxe; Bass and Mids at noon, off per Wampler)",
+            "setting": {
+              "Gain": 1.0,
+              "Output": 0.6,
+              "Treble": 0.5
+            },
+            "esr_preemphasis_db": -13.47,
+            "nmr_db": -13.16,
+            "disturbed_frames": 0.0016,
+            "peaq_odg": -0.48,
+            "measured": "2026-10-28",
+            "netlist_hash": "1878ab214f52aac1"
+          }
+        ]
+      }
     },
     "marshall-blues-breaker": {
       "grade": "unknown",
