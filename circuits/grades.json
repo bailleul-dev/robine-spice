@@ -127,9 +127,253 @@
       "evidence": {}
     },
     "big-muff-pi": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "B",
+      "score": 60.7,
+      "reason": "score 61",
+      "evidence": {
+        "measured": "2026-10-28",
+        "netlist_hash": "0e81b1609521ce81",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 2551.0
+        },
+        "ngspice": {
+          "db_48k": -41.3,
+          "db_192k": -62.4
+        },
+        "controls": {
+          "verified": 5,
+          "total": 5
+        },
+        "devices": [
+          {
+            "capture": "1-BigMuff_V3o'clock_T12o'clock_S7o'clock.nam (TONE3000 #78512, EHX Big Muff Pi NYC by @0; input calibrated at 1.7 V full scale on S12)",
+            "setting": {
+              "Sustain": 0.0,
+              "Tone": 0.5,
+              "ToneBypass": 0.0,
+              "Volume": 0.8,
+              "Wicker": 0.0
+            },
+            "esr_preemphasis_db": -8.39,
+            "nmr_db": -6.61,
+            "disturbed_frames": 0.213,
+            "peaq_odg": -2.489,
+            "measured": "2026-10-28",
+            "netlist_hash": "0e81b1609521ce81"
+          },
+          {
+            "capture": "10-BigMuff_V12o'clock_T12o'clock_S4o'clock.nam (TONE3000 #78512, EHX Big Muff Pi NYC by @0; input calibrated at 1.7 V full scale on S12)",
+            "setting": {
+              "Sustain": 0.9,
+              "Tone": 0.5,
+              "ToneBypass": 0.0,
+              "Volume": 0.5,
+              "Wicker": 0.0
+            },
+            "esr_preemphasis_db": -2.96,
+            "nmr_db": -11.0,
+            "disturbed_frames": 0.0214,
+            "peaq_odg": -2.315,
+            "measured": "2026-10-28",
+            "netlist_hash": "0e81b1609521ce81"
+          },
+          {
+            "capture": "11-BigMuff_V12o'clock_T12o'clock_S5o'clock.nam (TONE3000 #78512, EHX Big Muff Pi NYC by @0; input calibrated at 1.7 V full scale on S12)",
+            "setting": {
+              "Sustain": 1.0,
+              "Tone": 0.5,
+              "ToneBypass": 0.0,
+              "Volume": 0.5,
+              "Wicker": 0.0
+            },
+            "esr_preemphasis_db": -2.66,
+            "nmr_db": -9.66,
+            "disturbed_frames": 0.0461,
+            "peaq_odg": -2.962,
+            "measured": "2026-10-28",
+            "netlist_hash": "0e81b1609521ce81"
+          },
+          {
+            "capture": "2-BigMuff_V3o'clock_T12o'clock_S8o'clock.nam (TONE3000 #78512, EHX Big Muff Pi NYC by @0; input calibrated at 1.7 V full scale on S12)",
+            "setting": {
+              "Sustain": 0.1,
+              "Tone": 0.5,
+              "ToneBypass": 0.0,
+              "Volume": 0.8,
+              "Wicker": 0.0
+            },
+            "esr_preemphasis_db": -5.32,
+            "nmr_db": -10.88,
+            "disturbed_frames": 0.0165,
+            "peaq_odg": -1.228,
+            "measured": "2026-10-28",
+            "netlist_hash": "0e81b1609521ce81"
+          },
+          {
+            "capture": "3-BigMuff_V3o'clock_T12o'clock_S9o'clock.nam (TONE3000 #78512, EHX Big Muff Pi NYC by @0; input calibrated at 1.7 V full scale on S12)",
+            "setting": {
+              "Sustain": 0.2,
+              "Tone": 0.5,
+              "ToneBypass": 0.0,
+              "Volume": 0.8,
+              "Wicker": 0.0
+            },
+            "esr_preemphasis_db": -7.05,
+            "nmr_db": -11.51,
+            "disturbed_frames": 0.0091,
+            "peaq_odg": -1.469,
+            "measured": "2026-10-28",
+            "netlist_hash": "0e81b1609521ce81"
+          },
+          {
+            "capture": "4-BigMuff_V2o'clock_T12o'clock_S10o'clock.nam (TONE3000 #78512, EHX Big Muff Pi NYC by @0; input calibrated at 1.7 V full scale on S12)",
+            "setting": {
+              "Sustain": 0.3,
+              "Tone": 0.5,
+              "ToneBypass": 0.0,
+              "Volume": 0.7,
+              "Wicker": 0.0
+            },
+            "esr_preemphasis_db": -6.17,
+            "nmr_db": -11.39,
+            "disturbed_frames": 0.0066,
+            "peaq_odg": -1.484,
+            "measured": "2026-10-28",
+            "netlist_hash": "0e81b1609521ce81"
+          },
+          {
+            "capture": "5-BigMuff_V2o'clock_T12o'clock_S11o'clock.nam (TONE3000 #78512, EHX Big Muff Pi NYC by @0; input calibrated at 1.7 V full scale on S12)",
+            "setting": {
+              "Sustain": 0.4,
+              "Tone": 0.5,
+              "ToneBypass": 0.0,
+              "Volume": 0.7,
+              "Wicker": 0.0
+            },
+            "esr_preemphasis_db": -5.72,
+            "nmr_db": -11.27,
+            "disturbed_frames": 0.0115,
+            "peaq_odg": -1.658,
+            "measured": "2026-10-28",
+            "netlist_hash": "0e81b1609521ce81"
+          },
+          {
+            "capture": "6-BigMuff_V1o'clock_T12o'clock_S12o'clock.nam (TONE3000 #78512, EHX Big Muff Pi NYC by @0; input calibrated at 1.7 V full scale on S12)",
+            "setting": {
+              "Sustain": 0.5,
+              "Tone": 0.5,
+              "ToneBypass": 0.0,
+              "Volume": 0.6,
+              "Wicker": 0.0
+            },
+            "esr_preemphasis_db": -5.3,
+            "nmr_db": -11.03,
+            "disturbed_frames": 0.014,
+            "peaq_odg": -1.882,
+            "measured": "2026-10-28",
+            "netlist_hash": "0e81b1609521ce81"
+          },
+          {
+            "capture": "7-BigMuff_V1o'clock_T12o'clock_S1o'clock.nam (TONE3000 #78512, EHX Big Muff Pi NYC by @0; input calibrated at 1.7 V full scale on S12)",
+            "setting": {
+              "Sustain": 0.6,
+              "Tone": 0.5,
+              "ToneBypass": 0.0,
+              "Volume": 0.6,
+              "Wicker": 0.0
+            },
+            "esr_preemphasis_db": -4.56,
+            "nmr_db": -10.68,
+            "disturbed_frames": 0.0091,
+            "peaq_odg": -2.001,
+            "measured": "2026-10-28",
+            "netlist_hash": "0e81b1609521ce81"
+          },
+          {
+            "capture": "8-BigMuff_V1o'clock_T12o'clock_S2o'clock.nam (TONE3000 #78512, EHX Big Muff Pi NYC by @0; input calibrated at 1.7 V full scale on S12)",
+            "setting": {
+              "Sustain": 0.7,
+              "Tone": 0.5,
+              "ToneBypass": 0.0,
+              "Volume": 0.6,
+              "Wicker": 0.0
+            },
+            "esr_preemphasis_db": -4.27,
+            "nmr_db": -10.81,
+            "disturbed_frames": 0.0099,
+            "peaq_odg": -1.964,
+            "measured": "2026-10-28",
+            "netlist_hash": "0e81b1609521ce81"
+          },
+          {
+            "capture": "9-BigMuff_V12o'clock_T12o'clock_S3o'clock.nam (TONE3000 #78512, EHX Big Muff Pi NYC by @0; input calibrated at 1.7 V full scale on S12)",
+            "setting": {
+              "Sustain": 0.8,
+              "Tone": 0.5,
+              "ToneBypass": 0.0,
+              "Volume": 0.5,
+              "Wicker": 0.0
+            },
+            "esr_preemphasis_db": -3.49,
+            "nmr_db": -9.97,
+            "disturbed_frames": 0.0148,
+            "peaq_odg": -2.377,
+            "measured": "2026-10-28",
+            "netlist_hash": "0e81b1609521ce81"
+          },
+          {
+            "capture": "BIG MUFF V3 T12 S8 -18db.nam (TONE3000 #58283, BIG MUFF Made in USA by daniel8381; input calibrated at 0.7 V full scale on S12)",
+            "setting": {
+              "Sustain": 0.1,
+              "Tone": 0.5,
+              "ToneBypass": 0.0,
+              "Volume": 0.5,
+              "Wicker": 0.0
+            },
+            "esr_preemphasis_db": -8.85,
+            "nmr_db": 10.09,
+            "disturbed_frames": 0.9678,
+            "peaq_odg": -3.888,
+            "measured": "2026-10-28",
+            "netlist_hash": "0e81b1609521ce81"
+          },
+          {
+            "capture": "BIG MUFF V3 T12 S12 -18db.nam (TONE3000 #58283, BIG MUFF Made in USA by daniel8381; input calibrated at 0.7 V full scale on S12)",
+            "setting": {
+              "Sustain": 0.5,
+              "Tone": 0.5,
+              "ToneBypass": 0.0,
+              "Volume": 0.5,
+              "Wicker": 0.0
+            },
+            "esr_preemphasis_db": -9.18,
+            "nmr_db": -11.91,
+            "disturbed_frames": 0.0264,
+            "peaq_odg": -1.629,
+            "measured": "2026-10-28",
+            "netlist_hash": "0e81b1609521ce81"
+          },
+          {
+            "capture": "BIG MUFF V3 T12 Sfull -18db.nam (TONE3000 #58283, BIG MUFF Made in USA by daniel8381; input calibrated at 0.7 V full scale on S12)",
+            "setting": {
+              "Sustain": 1.0,
+              "Tone": 0.5,
+              "ToneBypass": 0.0,
+              "Volume": 0.5,
+              "Wicker": 0.0
+            },
+            "esr_preemphasis_db": -1.2,
+            "nmr_db": -5.64,
+            "disturbed_frames": 0.2208,
+            "peaq_odg": -3.637,
+            "measured": "2026-10-28",
+            "netlist_hash": "0e81b1609521ce81"
+          }
+        ]
+      }
     },
     "boss-super-overdrive-sd-1": {
       "grade": "unknown",

@@ -1,60 +1,99 @@
 Big Muff Pi
-* grade: unknown
-* grade-why: not measured
-* Converted by `spice-lab convert` from the LiveSPICE schematic
-* "Big Muff Pi.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+* grade: B
+* grade-why: score 61
+* EHX Big Muff Pi with Tone Wicker, NYC board (EC-D47), wicker off and tone on by default.
+* Transcribed from the schematic traced by mirosol (freestompboxes.org, "EH BMP w/ Tone
+* Wicker V.0.2", unit serial 20131003...). The tracing may contain errors: the values
+* were checked against the eight NYC captures of philvr (TONE3000) within 1 to 3 dB;
+* see .claude/skills/pedal-creator/SKILL.md, worked example 2.
+* Sustain and Tone `pos` are the knob position, as the captures name them.
+*
+* The two switches are variable resistors on one gang each: a potentiometer has its
+* wiper held to 0.1 % of its track at best, so a switch is a 1:1000 resistor, and what
+* must be off is also shunted to ground. Position 0 or 1 only; against a netlist wired
+* by hand they stay within 0.6 dB (about 0.3 dB of it a flat loss).
+*   ToneBypass 0 = tone stack in circuit, 1 = out of it (the bypass has no resistor).
+*   Wicker     0 = the three feedback caps of the first three stages, 1 = they are out.
+* Which capacitors the 4066 takes out is NOT in the traced drawing: the three largest
+* (430 pF, 470 pF, 470 pF), as the author's text says the small hiss-taming ones, is
+* a hypothesis nothing measured yet. The 4066's own on resistance is not modelled.
 V1 in 0 DC 0
-R1 n1 in 3.9e4
-C1 n2 n1 1e-6
-R2 n2 0 4.7e4
-Q1 n3 n2 n4 q_bc239c
-R3 n4 0 1e2
-R4 n3 n2 4.7e5
-C2 n3 n2 4.7e-10
-R5 n5 n3 1e4
-V2 n5 0 DC 9e0
-C3 n6 n3 1e-6
-R6 n7 0 1e3
-PSustain n6 n8 n7 1e5 taper=lin pos=0.5
-C4 n9 n8 1e-7
-R7 n10 n9 1e4
-R8 n10 0 1e5
-Q2 n11 n10 n12 q_bc239c
-R9 n12 0 1.5e2
-C5 n11 n10 4.7e-10
-R10 n11 n10 4.7e5
-D1 n13 n11 d_1n914
-D2 n11 n13 d_1n914
-C6 n13 n10 1e-6
-R11 n14 n11 1e4
-V3 n14 0 DC 9e0
-R12 n15 n16 1e4
-R13 n15 0 1e5
-Q3 n17 n15 n18 q_bc239c
-R14 n18 0 1.5e2
-C8 n17 n15 4.7e-10
-R15 n17 n15 4.7e5
-D3 n19 n17 d_1n914
-D4 n17 n19 d_1n914
-C9 n19 n15 1e-6
-R16 n20 n17 1e4
-V4 n20 0 DC 9e0
-C7 n16 n11 1e-7
-C10 n21 0 1e-8
-R17 n21 n17 3.9e4
-C11 n22 n17 4e-9
-PTone n22 n23 n21 1e5 taper=lin pos=0.5
-R18 0 n22 2.2e4
-C12 n24 n23 1e-4
-R19 n24 0 1e5
-R20 n25 n24 4.3e5
-Q4 n26 n24 n27 q_bc239c
-R21 n27 0 3.3e3
-R22 n25 n26 1.5e4
-V5 n25 0 DC 9e0
-C13 n28 n26 1e-7
-PVolume n28 out 0 1e5 taper=lin pos=0.5
-.model d_1n914 D(IS=2.52e-9 N=1.752e0)
-.model q_bc239c NPN(IS=1e-14 BF=5.9e2 BR=1e0)
+* supply: 9 V, reverse-protection diode D5, R25 and C14 filter
+VB vbat 0 DC 9
+D5 vbat vd d_1n4002
+R25 vd vcc 120
+C14 vcc 0 220u
+* stage 1
+R24 in 0 2.2e6
+R2 in a 39k
+C1 a b1 1u
+R14 b1 0 100k
+Q1 c1 b1 e1 q_bc550c
+R22 e1 0 120
+R13 vcc c1 10k
+R9 c1 b1 470k
+C10 x1 b1 430p
+C19 c1 b1 27p
+C21 c1 b1 10p
+* sustain
+C4 c1 s1 0.47u
+PSustain s1 w s2 100k taper=log pos=0.5
+R1 s2 0 560
+* stage 2 (clipping)
+C5 w d2 1u
+R19 d2 b2 10k
+R20 b2 0 100k
+Q2 c2 b2 e2 q_bc550c
+R16 e2 0 120
+R18 vcc c2 10k
+R17 c2 b2 470k
+C12 x2 b2 470p
+D1 b2 m2 d_1n4148
+D2 m2 b2 d_1n4148
+C6 m2 c2 1u
+* stage 3 (clipping)
+C13 c2 g3 1u
+R12 g3 b3 10k
+R21 b3 0 100k
+Q3 c3 b3 e3 q_bc550c
+R10 e3 0 120
+R11 vcc c3 10k
+R15 c3 b3 470k
+C11 x3 b3 470p
+D3 b3 m3 d_1n4148
+D4 m3 b3 d_1n4148
+C7 m3 c3 2.2u
+* tone
+C8 c3 t 2.2u
+C9 ti p1 3.3n
+R5 p1 0 27k
+R8 ti p2 27k
+C15 p2 0 10n
+PTone p1 tw p2 100k taper=lin pos=0.5
+* recovery stage and volume
+C3 x b4 0.47u
+R3 b4 0 100k
+Q4 c4 b4 e4 q_bc550c
+R4 e4 0 2.2k
+R6 vcc c4 10k
+R7 c4 b4 470k
+C2 c4 vt 1u
+PVolume vt out 0 500k taper=log pos=0.5
+* switches (kept last: the controls are numbered in netlist order)
+PWs1 c1 c1 x1 3e6 gang=Wicker pos=0
+PWh1 x1 wsh wsh 3e6 gang=Wicker pos=0
+PWs2 c2 c2 x2 3e6 gang=Wicker pos=0
+PWh2 x2 wsh wsh 3e6 gang=Wicker pos=0
+PWs3 c3 c3 x3 3e6 gang=Wicker pos=0
+PWh3 x3 wsh wsh 3e6 gang=Wicker pos=0
+Cwsh wsh 0 10u
+PBi t t ti 3e5 gang=ToneBypass pos=0
+PBo tw tw x 1e5 gang=ToneBypass pos=0
+PBp1 t mb mb 1e6 gang=ToneBypass pos=0
+PBp2 mb x x 1e6 gang=ToneBypass pos=0
+PBs mb mb 0 1e6 gang=ToneBypass pos=0
+.model d_1n4148 D(IS=2.52e-9 N=1.752e0)
+.model d_1n4002 D(IS=14.11e-9 N=1.984e0)
+.model q_bc550c NPN(IS=1e-14 BF=5.9e2 BR=1e0)
 .input V1
 .output out

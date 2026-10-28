@@ -62,7 +62,7 @@ fn mxr_distortion_plus_matches_ngspice() {
 
 #[test]
 fn big_muff_pi_matches_ngspice() {
-    // Measured at -67.5 dB, 1.4e-3 V.
+    // The NYC Tone Wicker board. Measured at -68.9 dB, 1.0e-3 V.
     let (db, worst) = error_against_ngspice("big-muff-pi");
     assert!(db < -66.0 && worst < 2e-3, "{db:.1} dB, {worst:.2e} V");
 }

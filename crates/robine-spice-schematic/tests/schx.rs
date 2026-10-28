@@ -4,15 +4,17 @@ use robine_spice::Circuit;
 use robine_spice_schematic::{catalog::PALETTE, shape, Element, Schematic, Symbol};
 use std::path::PathBuf;
 
-/// `(schematic, the netlist of it kept in circuits/)`.
+/// `(schematic, the netlist of it, from this crate)`: in the circuit
+/// library, or kept beside the schematic when the library has another
+/// board of the same pedal (the Big Muff there is the NYC Tone Wicker).
 const FIXTURES: [(&str, &str); 4] = [
-    ("MXR Distortion +.schx", "mxr-distortion-plus.cir"),
-    ("Big Muff Pi.schx", "big-muff-pi.cir"),
+    ("MXR Distortion +.schx", "../../circuits/mxr-distortion-plus.cir"),
+    ("Big Muff Pi.schx", "tests/fixtures/big-muff-pi-livespice.cir"),
     (
         "Marshall JCM800 2203 Preamp.schx",
-        "marshall-jcm800-2203-preamp.cir",
+        "../../circuits/marshall-jcm800-2203-preamp.cir",
     ),
-    ("Fender 5e3.schx", "fender-5e3.cir"),
+    ("Fender 5e3.schx", "../../circuits/fender-5e3.cir"),
 ];
 
 fn root() -> PathBuf {
@@ -47,7 +49,7 @@ fn the_netlist_is_the_one_in_the_circuit_library() {
             .unwrap()
             .to_netlist(name)
             .unwrap();
-        let kept = std::fs::read_to_string(root().join("../../circuits").join(netlist)).unwrap();
+        let kept = std::fs::read_to_string(root().join(netlist)).unwrap();
         assert_eq!(code(&ours), code(&kept), "{name}");
         Circuit::parse(&ours).unwrap().build(48_000.0).unwrap();
     }
