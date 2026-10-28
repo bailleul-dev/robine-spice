@@ -95,18 +95,18 @@ again, because the grade is a claim about the old file.
 
 ## How a grade is made
 
-The tools are in
+The grading is driven from this repository; the tools are in
 [robine-wavelab](https://github.com/bailleul-dev/robine-wavelab), the
 procedure is the `circuit-grader` skill of this repository.
 
 ```sh
-make spice-grade-measure ONLY=big-muff-pi   # solver, ngspice, controls (needs ngspice)
-make spice-grade-device  ...                # a comparison with a real device
-make spice-grade-check                      # the stored grades are what the evidence gives
-make spice-grade-table                      # the table of the README
+make grade-measure ONLY=big-muff-pi   # solver, ngspice, controls (needs ngspice)
+make grade-device  ...                # a comparison with a real device
+make grade-check                      # the stored grades are what the evidence gives
+make grade-table                      # the table of the README
 ```
 
-Only the first two add evidence; `make spice-grade-table` writes the grade lines into the netlists. The rating is a function of the evidence
+Only the first two add evidence; `make grade-table` writes the grade lines into the netlists. The rating is a function of the evidence
 (`crates/spice-lab/src/rating.rs`, tested without ngspice), so a grade cannot
 be edited by hand: `spice-lab grade rate --check` fails if one is, or if a netlist
 does not carry the grade its entry gives.

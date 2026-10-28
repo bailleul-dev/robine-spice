@@ -4,8 +4,13 @@
 # benchmarks, listening renders, golden fixtures) are in ../robine-wavelab:
 #   make -C ../robine-wavelab spice-compare | spice-survey | spice-bench |
 #                             spice-golden | spice-convert | spice-listen | judge
+#
+# Grading the circuits (circuits/GRADES.md) is driven from here, with the same
+# tools:  make grade-measure | grade-device | grade-check | grade-table
+WAVELAB ?= ../robine-wavelab
 
-.PHONY: all build test fmt clippy clean aidecl-check editor editor-test plugins validate
+.PHONY: all build test fmt clippy clean aidecl-check editor editor-test plugins validate \
+	grade-measure grade-device grade-check grade-table
 
 all: build
 
@@ -49,6 +54,27 @@ PLUGINVAL ?= /Applications/pluginval.app/Contents/MacOS/pluginval
 validate: plugins
 	clap-validator validate target/bundled/robine-spice-editor.clap
 	$(PLUGINVAL) --validate "$(CURDIR)/target/bundled/robine-spice-editor.vst3" --strictness-level 5
+
+## Grades, from F to A+ (circuits/GRADES.md; the procedure is the circuit-grader skill).
+## Measure the solver, ngspice and the controls (needs ngspice): all circuits, or
+##   make grade-measure ONLY="big-muff-pi fuzz-face"
+grade-measure:
+	$(MAKE) -C $(WAVELAB) spice-grade-measure SPICE=$(CURDIR) ONLY="$(ONLY)"
+
+## Record a comparison with a real device, from `wavelab null --json --peaq`:
+##   make grade-device CIRCUIT=big-muff-pi.cir CAPTURE="nyc.nam (where from)" \
+##     SET="Sustain=0.7 Tone=0.5" NULL=../robine-wavelab/out/null.json
+grade-device:
+	$(MAKE) -C $(WAVELAB) spice-grade-device SPICE=$(CURDIR) CIRCUIT="$(CIRCUIT)" \
+		CAPTURE="$(CAPTURE)" SET="$(SET)" NULL="$(abspath $(NULL))"
+
+## Every stored grade is what its evidence gives, and every netlist carries it
+grade-check:
+	$(MAKE) -C $(WAVELAB) spice-grade-check SPICE=$(CURDIR)
+
+## Rate again, write the grades into the netlists and the table of circuits/README.md
+grade-table:
+	$(MAKE) -C $(WAVELAB) spice-grade-table SPICE=$(CURDIR)
 
 clean:
 	cargo clean

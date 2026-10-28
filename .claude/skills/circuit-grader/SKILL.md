@@ -10,9 +10,11 @@ sounds. The rubric is `circuits/GRADES.md`; the grades and the evidence they
 are made from are `circuits/grades.json`. Read the rubric before explaining
 a grade to anyone: the point of the letter is what it refuses to claim.
 
-The tool is `spice-lab grade` in the sibling repository `../robine-wavelab`
-(`make spice-grade-*` there). Rating is a pure function of the evidence
-(`crates/spice-lab/src/rating.rs`).
+Grading is driven from this repository, by `make grade-measure`,
+`grade-device`, `grade-check` and `grade-table`. They call `spice-lab grade`
+in the sibling repository `../robine-wavelab`, which also has the
+measurement tools. Rating is a pure function of the evidence
+(`crates/spice-lab/src/rating.rs` there).
 
 ## Rules
 
@@ -49,9 +51,8 @@ The tool is `spice-lab grade` in the sibling repository `../robine-wavelab`
 ## 1. See where things stand
 
 ```sh
-cd ../robine-wavelab
-make spice-grade-check                 # are the stored grades what their evidence gives?
-target/release/spice-lab grade table --circuits ../robine-spice/circuits | grep <circuit>
+make grade-check                 # are the stored grades what their evidence gives?
+grep -A1 '^\* grade' circuits/<circuit>.cir
 ```
 
 `(stale)` means the netlist changed since it was measured: the grade is a
@@ -62,7 +63,7 @@ looked at the rest.
 ## 2. Measure the machine-checkable part
 
 ```sh
-make spice-grade-measure ONLY="big-muff-pi fuzz-face"
+make grade-measure ONLY="big-muff-pi fuzz-face"
 ```
 
 It runs the circuit for a second (builds, finite, how many samples Newton
@@ -88,18 +89,17 @@ This is the only way past `C`. One capture is one setting; `B` needs one,
 For each setting:
 
 ```sh
-cd ../robine-wavelab
-make build
-W=target/release; OUT=out/grade/<circuit>-<setting>; mkdir -p $OUT
+make -C ../robine-wavelab build
+W=../robine-wavelab/target/release; OUT=../robine-wavelab/out/grade/<circuit>-<setting>; mkdir -p $OUT
 $W/wavelab probe -o $OUT/probe.wav
 $W/nam-lab render -m <capture.nam> -i $OUT/probe.wav -o $OUT/reference.wav
-$W/spice-lab render -c ../robine-spice/circuits/<circuit>.cir -i $OUT/probe.wav \
+$W/spice-lab render -c circuits/<circuit>.cir -i $OUT/probe.wav \
     -o $OUT/candidate.wav --volts <V> --set <Control>=<value> ...
 $W/wavelab judge -r $OUT/reference.wav -c $OUT/candidate.wav     # read it
 # the same on a guitar take, then:
 $W/wavelab null -r $OUT/reference-guitar.wav -c $OUT/candidate-guitar.wav \
     --peaq --json > $OUT/null.json
-make spice-grade-device CIRCUIT=<circuit>.cir CAPTURE="<capture, where from>" \
+make grade-device CIRCUIT=<circuit>.cir CAPTURE="<capture, where from>" \
     SET="<Control>=<value> ..." NULL=$OUT/null.json
 ```
 
@@ -128,10 +128,10 @@ make spice-grade-device CIRCUIT=<circuit>.cir CAPTURE="<capture, where from>" \
 ## 4. Publish
 
 ```sh
-cd ../robine-wavelab && make spice-grade-table      # rate again, fill circuits/README.md
+make grade-table      # rate again, write the grades into the netlists and circuits/README.md
 ```
 
-Commit `circuits/grades.json` and `circuits/README.md` in `robine-spice`,
+Commit `circuits/grades.json`, `circuits/README.md` and the netlists in `robine-spice`,
 with the tool changes, if any, in `robine-wavelab`. Say which circuits
 moved.
 
