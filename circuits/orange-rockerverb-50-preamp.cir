@@ -1,4 +1,6 @@
 Orange Rockerverb 50 preamp
+* grade: unknown
+* grade-why: not measured
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Orange Rockerverb 50 Preamp.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 R9 n1 n2 1e4

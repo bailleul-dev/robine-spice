@@ -1,4 +1,6 @@
 Robine MOSFET overdrive
+* grade: unknown
+* grade-why: not measured
 * Written for robine-spice. Not a model of a particular pedal: the two uses
 * pedals make of a small MOSFET, one after the other.
 *   - M1 is a common-source booster on 9 V, biased from its own drain (Rf,

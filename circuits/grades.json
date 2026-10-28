@@ -1,0 +1,290 @@
+{
+  "rubric": 1,
+  "circuits": {
+    "59-bassman-preamp-plus-tone-stack": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/59-bassman-preamp": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/59-bassman-tone-stack": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/active-1storder-highpass-rc": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/active-1storder-lowpass-rc": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/diode-rectifier": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/floating-diode-clipper": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/floating-input": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/floating-voltage-source": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/half-rectifier": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/jfet": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/op-amp-inverting": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/op-amp-non-inverting": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/op-amp-saturation": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/parallel-capacitors-1": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/parallel-capacitors-2": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/passive-1storder-highpass-rc": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/passive-1storder-lowpass-rl": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/passive-2ndorder-bandpass-rlc": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/passive-2ndorder-lowpass-rc": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/passive-2ndorder-lowpass-rlc": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/rectifier": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/sp3t": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/spdt": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "basics/transformer": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "big-muff-pi": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "boss-super-overdrive-sd-1": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "bridge-rectifier": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "common-cathode-triode-amplifier": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "common-emitter-transistor-amplifier": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "dunlop-cry-baby-gcb-95": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "fender-5e3": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "fuzz-face": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "ibanez-tube-screamer-ts-9": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "klon-centaur": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "marshall-blues-breaker": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "marshall-jcm2000-dsl-preamp": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "marshall-jcm800-2203-preamp": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "marshall-jcm800-2203-preamp-modded": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "mxr-distortion-plus": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "mxr-distortion-plus-powered": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "mxr-phase-90": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "mxr-phase-90-sweeping": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "orange-rockerverb-50-preamp": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "orange-squeezer-compressor": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "passive-1storder-lowpass-rc": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "pro-co-rat": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "robine-ambient-reverb": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "robine-analog-delay": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "robine-chorus": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "robine-mosfet-overdrive": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "robine-plate-reverb": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "robine-swell": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "robine-tape-echo": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "robine-treble-booster": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "robine-tremolo": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    },
+    "triode-stage": {
+      "grade": "unknown",
+      "reason": "not measured",
+      "evidence": {}
+    }
+  }
+}

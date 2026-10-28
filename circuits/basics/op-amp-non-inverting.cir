@@ -1,4 +1,6 @@
 Op-Amp Non-Inverting.schx
+* grade: unknown
+* grade-why: not measured
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Op-Amp Non-Inverting.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 R1 n1 0 1e2

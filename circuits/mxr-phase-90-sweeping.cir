@@ -1,4 +1,6 @@
 MXR Phase 90 with its sweep oscillator
+* grade: unknown
+* grade-why: not measured
 * The phase-shift stages, values and device models come from the LiveSPICE
 * schematic "MXR Phase 90.schx" (MIT licensed, (c) Dillon Sharlet), as
 * converted in mxr-phase-90.cir. In that schematic the sweep oscillator is

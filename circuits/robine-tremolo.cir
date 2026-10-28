@@ -1,4 +1,6 @@
 Robine tremolo
+* grade: unknown
+* grade-why: not measured
 * Written for robine-spice. Not a model of a particular pedal: the oldest
 * way to make a tremolo with a transistor, a JFET used as a resistor to
 * ground that an oscillator opens and closes.

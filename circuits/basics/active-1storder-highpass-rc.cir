@@ -1,4 +1,6 @@
 Active 1stOrder Highpass RC.schx
+* grade: unknown
+* grade-why: not measured
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Active 1stOrder Highpass RC.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 X1 0 n1 out opamp_0_norails

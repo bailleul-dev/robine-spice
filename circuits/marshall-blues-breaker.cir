@@ -1,4 +1,6 @@
 Marshall Blues Breaker 1992
+* grade: unknown
+* grade-why: not measured
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Marshall Blues Breaker.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 EX1 n1 0 n2 n3 1e6

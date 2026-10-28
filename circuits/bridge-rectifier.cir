@@ -1,4 +1,6 @@
 Bridge Rectifier.schx
+* grade: unknown
+* grade-why: not measured
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Bridge Rectifier.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 VTX1 n2 TX1_s DC 0
