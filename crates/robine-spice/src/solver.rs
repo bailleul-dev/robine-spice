@@ -207,9 +207,11 @@ impl Layout {
                 }
                 Kind::Capacitor { .. } => l.states.push((ei, Probe::between(nd[0], nd[1]))),
                 Kind::Diode(model) => {
-                    // A diode back to back with an earlier one shares its
-                    // port: one unknown for the pair instead of two.
-                    let reversed = Probe::between(nd[1], nd[0]);
+                    // The junction is between the anode inside the series
+                    // resistance and the cathode. A diode back to back with
+                    // an earlier one shares its port: one unknown for the
+                    // pair instead of two.
+                    let reversed = Probe::between(nd[1], nd[2]);
                     let mate = l.devices.iter_mut().find(|(device, at)| {
                         matches!(device, Device::Diode(_)) && l.ports[*at] == reversed
                     });
@@ -217,7 +219,7 @@ impl Layout {
                         Some((device, _)) => *device = device.with_reverse_diode(model),
                         None => {
                             l.devices.push((Device::diode(model), l.ports.len()));
-                            l.ports.push(Probe::between(nd[0], nd[1]));
+                            l.ports.push(Probe::between(nd[2], nd[1]));
                         }
                     }
                 }
@@ -240,7 +242,10 @@ impl Layout {
                     }
                 }
                 Kind::Bjt(model) => {
-                    let (c, b, em) = (nd[0], nd[1], nd[2]);
+                    // The junctions are between the nodes inside the
+                    // resistances; a varying base resistance is a third
+                    // port.
+                    let (c, b, em) = (nd[3], nd[4], nd[5]);
                     l.devices.push((Device::bjt(model), l.ports.len()));
                     if model.pnp {
                         l.ports.push(Probe::between(em, b));
@@ -248,6 +253,13 @@ impl Layout {
                     } else {
                         l.ports.push(Probe::between(b, em));
                         l.ports.push(Probe::between(b, c));
+                    }
+                    if model.varying_base() {
+                        l.ports.push(if model.pnp {
+                            Probe::between(b, nd[1])
+                        } else {
+                            Probe::between(nd[1], b)
+                        });
                     }
                 }
                 Kind::Jfet(model) => {
@@ -514,15 +526,30 @@ impl Reduced {
                     }
                     // Tubes have no junction, hence no GMIN.
                     Kind::Triode(_) | Kind::Pentode(_) => {}
-                    Kind::Diode(_) => a.conductance(node(0), node(1), GMIN),
+                    Kind::Diode(m) => {
+                        a.conductance(node(2), node(1), GMIN);
+                        if m.rs > 0.0 {
+                            a.conductance(node(0), node(2), 1.0 / m.rs);
+                        }
+                    }
                     // Bulk to source and bulk to drain.
                     Kind::Mosfet(_) => {
                         a.conductance(node(3), node(2), GMIN);
                         a.conductance(node(3), node(0), GMIN);
                     }
-                    Kind::Bjt(_) => {
-                        a.conductance(node(1), node(2), GMIN);
-                        a.conductance(node(1), node(0), GMIN);
+                    Kind::Bjt(m) => {
+                        a.conductance(node(4), node(5), GMIN);
+                        a.conductance(node(4), node(3), GMIN);
+                        for (outer, inner, r) in [(0, 3, m.rc), (2, 5, m.re)] {
+                            if r > 0.0 {
+                                a.conductance(node(outer), node(inner), 1.0 / r);
+                            }
+                        }
+                        // A varying base resistance is `rb` here and the
+                        // rest in a port of the device.
+                        if m.rb > 0.0 {
+                            a.conductance(node(1), node(4), 1.0 / m.rb);
+                        }
                     }
                     Kind::Delay { .. } => {
                         let k = l.branch[ei].unwrap();

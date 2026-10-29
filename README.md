@@ -97,13 +97,21 @@ so a control move is a low-rank correction of the reduced matrices (about a
 microsecond) rather than a new factorisation.
 
 Semiconductors follow SPICE: Shockley diodes with SPICE's reverse-bias
-tail, the transport form of the Ebers-Moll transistor with its Early
-effect, the level-1 JFET and MOSFET, `GMIN` across every junction, 27 °C.
-That is what makes ngspice usable as a reference. The parameters simulated
-are the static ones (`IS N` for a diode, `IS BF BR VAF VAR` for a
-transistor, `VTO BETA LAMBDA IS` for a JFET, `VTO KP LAMBDA IS W L` for a
-MOSFET) and those of the charge a junction stores (`CJO VJ M FC TT`, `CJE
-VJE MJE CJC VJC MJC TF TR`, `CGS CGD PB`); others are reported by
+tail and breakdown, the Gummel-Poon transistor, the level-1 JFET and
+MOSFET, `GMIN` across every junction, 27 °C. That is what makes ngspice
+usable as a reference. The parameters simulated are the static ones (`IS N
+RS BV IBV` for a diode; `IS BF BR NF NR ISE NE ISC NC VAF VAR IKF IKR RB
+IRB RBM RE RC` for a transistor; `VTO BETA LAMBDA IS` for a JFET; `VTO KP
+LAMBDA IS W L` for a MOSFET) and those of the charge a junction stores
+(`CJO VJ M FC TT`, `CJE VJE MJE CJC VJC MJC TF XTF VTF ITF TR`, `CGS CGD
+PB`), with a diode's or a transistor's area factor. A series resistance
+is a resistor between the terminal and a node inside the device; a base
+resistance that falls with the current (`RBM`, `IRB`) keeps `RB` there and
+puts what it conducts beyond it in a port of the transistor. Parameters
+that only act away from 27 °C or on noise (`EG XTI XTB KF AF`) are read
+and have no effect; a model measured at another `TNOM`, excess phase
+(`PTF`), a split base-collector capacitance (`XCJC`) and a substrate
+junction (`CJS`) are refused; others are reported by
 `Circuit::warnings()`.
 
 A stored charge is a capacitance that depends on the voltage across it, so
@@ -179,10 +187,9 @@ of the number of ports, and for tubes by the power laws of their models.
   Op-amps are either subcircuits (gain stage with one pole, diode clamps to
   the rails, output resistance) or a bare high-gain source that never
   clips.
-* **Device detail.** No temperature, no series resistances (`RS`, `RB`,
-  `RC`, `RE`), no breakdown (`BV`: a zener is a plain diode), no high
-  injection (`IKF`). A MOSFET is level 1 without body effect and without
-  gate or junction capacitance; its body diode is there.
+* **Device detail.** No temperature: the circuit is at 27 °C, where
+  vendor models are measured. A MOSFET is level 1 without body effect and
+  without gate or junction capacitance; its body diode is there.
 * **A swept delay line reads its sweep voltage one sample late**, and has
   no equivalent in SPICE: a circuit that uses one is not compared with
   ngspice.

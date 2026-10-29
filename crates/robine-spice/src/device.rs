@@ -112,14 +112,20 @@ impl Depletion {
     }
 }
 
-/// A diode: SPICE's static junction, plus the charge it stores (`tt` times
-/// its current, and the depletion layer).
+/// A diode: SPICE's static junction and its breakdown, plus the charge it
+/// stores (`tt` times its current, and the depletion layer). Its series
+/// resistance is a resistor of the circuit, before the junction.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct DiodeModel {
     pub is: f64,
     pub n: f64,
     pub tt: f64,
     pub depletion: Depletion,
+    /// Reverse breakdown voltage, zero for none, and the current at it.
+    pub bv: f64,
+    pub ibv: f64,
+    /// Series resistance.
+    pub rs: f64,
 }
 
 /// One junction of a device.
@@ -130,6 +136,32 @@ pub(crate) struct Junction {
     vcrit: f64,
     tt: f64,
     depletion: Depletion,
+    /// Where the breakdown starts, moved from `bv` so that the current at
+    /// `bv` is `ibv` (SPICE's `tBrkdwnV`); infinite for none.
+    breakdown: f64,
+}
+
+/// SPICE's breakdown knee: the voltage past which the reverse current runs
+/// up an exponential, chosen so that `ibv` flows at `bv`. As in ngspice, the
+/// exponential has the diode's emission coefficient and the slope of the
+/// saturation current the bare thermal voltage.
+fn breakdown_knee(is: f64, nvt: f64, bv: f64, ibv: f64) -> f64 {
+    if bv <= 0.0 {
+        return f64::INFINITY;
+    }
+    if ibv < is * bv / VT {
+        return bv;
+    }
+    let tol = 1e-9 * ibv;
+    let mut xbv = bv - nvt * (1.0 + ibv / is).ln();
+    for _ in 0..25 {
+        xbv = bv - nvt * (ibv / is + 1.0 - xbv / VT).ln();
+        let xcbv = is * (((bv - xbv) / nvt).exp() - 1.0 + xbv / VT);
+        if (xcbv - ibv).abs() <= tol {
+            break;
+        }
+    }
+    xbv
 }
 
 impl Junction {
@@ -141,6 +173,30 @@ impl Junction {
             vcrit: critical_voltage(model.is, nvt),
             tt: model.tt,
             depletion: model.depletion,
+            breakdown: breakdown_knee(model.is, nvt, model.bv, model.ibv),
+        }
+    }
+
+    /// Current and conductance at junction voltage `v`: the junction law,
+    /// and past the breakdown knee an exponential the other way.
+    #[inline]
+    fn current(&self, v: f64) -> (f64, f64) {
+        if v >= -self.breakdown {
+            junction(v, self.is, self.nvt)
+        } else {
+            let e = (-(self.breakdown + v) / self.nvt).min(EXP_KNEE).exp();
+            (-self.is * e, self.is * e / self.nvt)
+        }
+    }
+
+    /// SPICE's limiting, on whichever side of the junction the step goes.
+    #[inline]
+    fn limit(&self, new: f64, old: f64) -> f64 {
+        if new < -self.breakdown {
+            let (n, o) = (-(new + self.breakdown), -(old + self.breakdown));
+            -(limit_junction(n, o, self.nvt, self.vcrit) + self.breakdown)
+        } else {
+            limit_junction(new, old, self.nvt, self.vcrit)
         }
     }
 
@@ -153,7 +209,7 @@ impl Junction {
     fn charge(&self, v: f64) -> (f64, f64) {
         let (q, c) = self.depletion.at(v);
         if self.tt > 0.0 {
-            let (i, g) = junction(v, self.is, self.nvt);
+            let (i, g) = self.current(v);
             (q + self.tt * i, c + self.tt * g)
         } else {
             (q, c)
@@ -235,23 +291,155 @@ pub(crate) struct JfetModel {
     pub gd: Depletion,
 }
 
-/// Bipolar transistor: the transport form of the Ebers-Moll model, with
-/// SPICE's Early effect and stored charge.
+/// Bipolar transistor: SPICE's Gummel-Poon model. The transport current is
+/// divided by the base charge, which the Early effect and high injection
+/// raise; the base current adds the recombination of each junction to the
+/// diffusion; the forward transit time grows with the current and the
+/// collector voltage. The emitter and collector resistances are resistors
+/// of the circuit; the base resistance is one too when it is constant, and
+/// a third port of the device when it falls with the base current.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct BjtModel {
     pub pnp: bool,
     pub is: f64,
     pub bf: f64,
     pub br: f64,
+    /// Emission coefficients of the transport current, forward and reverse.
+    pub nf: f64,
+    pub nr: f64,
+    /// Recombination of the base-emitter and base-collector junctions:
+    /// saturation currents (zero for none) and emission coefficients.
+    pub ise: f64,
+    pub ne: f64,
+    pub isc: f64,
+    pub nc: f64,
     /// Inverses of the forward and reverse Early voltages; zero for none.
     pub inv_vaf: f64,
     pub inv_var: f64,
+    /// Inverses of the forward and reverse knee currents of high
+    /// injection; zero for none.
+    pub inv_ikf: f64,
+    pub inv_ikr: f64,
     /// Forward and reverse transit times.
     pub tf: f64,
     pub tr: f64,
+    /// How the forward transit time grows: by up to `xtf` times, with the
+    /// current around `itf`, and with the base-collector voltage over
+    /// `1.44 vtf` (`inv_vtf` is `1 / (1.44 vtf)`, zero for none).
+    pub xtf: f64,
+    pub inv_vtf: f64,
+    pub itf: f64,
     /// Depletion layers of the base-emitter and base-collector junctions.
     pub be: Depletion,
     pub bc: Depletion,
+    /// Base resistance at low current, its least value at high current,
+    /// and the current where it is half way (zero: it follows the base
+    /// charge instead).
+    pub rb: f64,
+    pub rbm: f64,
+    pub irb: f64,
+    /// Emitter and collector resistances.
+    pub re: f64,
+    pub rc: f64,
+}
+
+impl BjtModel {
+    /// Whether the base resistance depends on the operating point, so that
+    /// it has to be a port of the device.
+    pub(crate) fn varying_base(&self) -> bool {
+        self.rb > 0.0 && self.rbm != self.rb
+    }
+}
+
+/// The static part of a Gummel-Poon transistor at one operating point.
+struct Gummel {
+    /// Forward diffusion current and its slope.
+    cbe: f64,
+    gbe: f64,
+    /// Base charge and its derivatives with respect to `vbe` and `vbc`.
+    qb: f64,
+    dqb_be: f64,
+    dqb_bc: f64,
+    /// Port currents and Jacobian, base-emitter then base-collector.
+    i: [f64; 2],
+    j: [f64; 4],
+    /// Base current and its derivatives.
+    ib: f64,
+    dib_be: f64,
+    dib_bc: f64,
+}
+
+/// SPICE's `bjtload`, the static currents.
+#[inline]
+fn gummel_poon(m: &BjtModel, inv_bf: f64, inv_br: f64, vbe: f64, vbc: f64) -> Gummel {
+    let (cbe, gbe) = junction(vbe, m.is, m.nf * VT);
+    let (cbc, gbc) = junction(vbc, m.is, m.nr * VT);
+    let (cben, gben) = if m.ise > 0.0 {
+        junction(vbe, m.ise, m.ne * VT)
+    } else {
+        (0.0, 0.0)
+    };
+    let (cbcn, gbcn) = if m.isc > 0.0 {
+        junction(vbc, m.isc, m.nc * VT)
+    } else {
+        (0.0, 0.0)
+    };
+    let q1 = 1.0 / (1.0 - vbc * m.inv_vaf - vbe * m.inv_var);
+    let q2 = m.inv_ikf * cbe + m.inv_ikr * cbc;
+    // Without high injection `q2` is zero and the base charge is `q1`.
+    let arg = (1.0 + 4.0 * q2).max(0.0);
+    let sq = if arg > 0.0 { arg.sqrt() } else { 1.0 };
+    let qb = q1 * (1.0 + sq) / 2.0;
+    let dqb_be = q1 * (qb * m.inv_var + m.inv_ikf * gbe / sq);
+    let dqb_bc = q1 * (qb * m.inv_vaf + m.inv_ikr * gbc / sq);
+    // Transport current: collector to emitter, which is into the
+    // base-emitter port and out of the base-collector one.
+    let it = (cbe - cbc) / qb;
+    let dit_be = (gbe - it * dqb_be) / qb;
+    let dit_bc = (-gbc - it * dqb_bc) / qb;
+    let (ibe, gibe) = (cbe * inv_bf + cben, gbe * inv_bf + gben);
+    let (ibc, gibc) = (cbc * inv_br + cbcn, gbc * inv_br + gbcn);
+    Gummel {
+        cbe,
+        gbe,
+        qb,
+        dqb_be,
+        dqb_bc,
+        i: [ibe + it, ibc - it],
+        j: [gibe + dit_be, dit_bc, -dit_be, gibc - dit_bc],
+        ib: ibe + ibc,
+        dib_be: gibe,
+        dib_bc: gibc,
+    }
+}
+
+/// SPICE's base resistance at base current `ib` and base charge `qb`, with
+/// its derivatives with respect to them.
+#[inline]
+fn base_resistance(m: &BjtModel, ib: f64, qb: f64) -> (f64, f64, f64) {
+    let spread = m.rb - m.rbm;
+    if m.irb > 0.0 {
+        // Hauser's crowding of the base current to the edge of the
+        // emitter: `rbm + 3 (rb - rbm) (tan z - z) / (z tan^2 z)`.
+        let ratio = ib / m.irb;
+        let (x, dx) = if ratio > 1e-9 {
+            (ratio, 1.0 / m.irb)
+        } else {
+            (1e-9, 0.0)
+        };
+        let (rx, s) = (x.sqrt(), (1.0 + 14.59025 * x).sqrt());
+        let z = (s - 1.0) / (2.4317 * rx);
+        let dz = (14.59025 / (2.0 * s) * rx - (s - 1.0) / (2.0 * rx)) / (2.4317 * x);
+        let t = z.tan();
+        let (num, den) = (t - z, z * t * t);
+        let d_num = t * t;
+        let d_den = t * t + 2.0 * z * t * (1.0 + t * t);
+        let f = num / den;
+        let df = (d_num * den - num * d_den) / (den * den);
+        (m.rbm + 3.0 * spread * f, 3.0 * spread * df * dz * dx, 0.0)
+    } else {
+        (m.rbm + spread / qb, 0.0, -spread / (qb * qb))
+    }
 }
 
 /// MOSFET, SPICE level 1 (Shichman-Hodges) without body effect: the square
@@ -324,7 +512,9 @@ pub(crate) enum Device {
         reverse: Junction,
     },
     /// Two ports: base-emitter then base-collector (reversed for a PNP, so
-    /// the same equations serve both polarities).
+    /// the same equations serve both polarities), and, when the base
+    /// resistance varies, what it conducts beyond `rb`, external to
+    /// internal base.
     Bjt {
         model: BjtModel,
         inv_bf: f64,
@@ -393,6 +583,7 @@ impl Device {
     pub(crate) fn ports(&self) -> usize {
         match self {
             Device::Diode(_) | Device::DiodePair { .. } => 1,
+            Device::Bjt { model, .. } if model.varying_base() => 3,
             Device::Bjt { .. }
             | Device::Jfet { .. }
             | Device::Triode(_)
@@ -430,29 +621,59 @@ impl Device {
                 q[0] = fq - rq;
                 c[0] = fc + rc;
             }
-            Device::Bjt { model, .. } => {
+            Device::Bjt {
+                model,
+                inv_bf,
+                inv_br,
+                ..
+            } => {
                 let (be, c_be) = model.be.at(v[0]);
                 let (bc, c_bc) = model.bc.at(v[1]);
-                let (fwd, gf) = junction(v[0], model.is, VT);
-                let (rev, gr) = junction(v[1], model.is, VT);
-                // SPICE divides the forward diffusion charge by the base
-                // charge once the junction conducts, as it does the
-                // transport current.
-                let (width, d_be, d_bc) = if v[0] > 0.0 {
+                let (rev, gr) = junction(v[1], model.is, model.nr * VT);
+                // The forward diffusion charge is the transit time times
+                // the forward current; SPICE divides it by the base charge,
+                // as it does the transport current, once the junction
+                // conducts, and lets the transit time grow with the
+                // current and the collector voltage.
+                let g = gummel_poon(&model, inv_bf, inv_br, v[0], v[1]);
+                let (diff, d_be, d_bc) = if model.tf > 0.0 && v[0] > 0.0 {
+                    let (mut grow, mut grow_be, mut grow_bc) = (0.0, 0.0, 0.0);
+                    if model.xtf > 0.0 {
+                        let e = (v[1] * model.inv_vtf).exp();
+                        let (t, dt) = if model.itf > 0.0 {
+                            let sum = g.cbe + model.itf;
+                            (g.cbe / sum, g.gbe * model.itf / (sum * sum))
+                        } else {
+                            (1.0, 0.0)
+                        };
+                        grow = model.xtf * e * t * t;
+                        grow_be = model.xtf * e * 2.0 * t * dt;
+                        grow_bc = grow * model.inv_vtf;
+                    }
+                    let diff = model.tf * g.cbe * (1.0 + grow) / g.qb;
                     (
-                        1.0 - v[1] * model.inv_vaf - v[0] * model.inv_var,
-                        -model.inv_var,
-                        -model.inv_vaf,
+                        diff,
+                        model.tf * (g.gbe * (1.0 + grow) + g.cbe * grow_be) / g.qb
+                            - diff * g.dqb_be / g.qb,
+                        model.tf * g.cbe * grow_bc / g.qb - diff * g.dqb_bc / g.qb,
                     )
                 } else {
-                    (1.0, 0.0, 0.0)
+                    (model.tf * g.cbe, model.tf * g.gbe, 0.0)
                 };
-                q[0] = be + model.tf * fwd * width;
+                q[0] = be + diff;
                 q[1] = bc + model.tr * rev;
-                c[0] = c_be + model.tf * (gf * width + fwd * d_be);
-                c[1] = model.tf * fwd * d_bc;
+                c[0] = c_be + d_be;
+                c[1] = d_bc;
                 c[3] = 0.0;
                 c[4] = c_bc + model.tr * gr;
+                if model.varying_base() {
+                    q[2] = 0.0;
+                    c[2] = 0.0;
+                    c[5] = 0.0;
+                    c[6] = 0.0;
+                    c[7] = 0.0;
+                    c[8] = 0.0;
+                }
             }
             Device::Jfet { model, .. } => {
                 (q[0], c[0]) = model.gs.at(v[0]);
@@ -471,13 +692,13 @@ impl Device {
     pub(crate) fn eval(&self, v: &[f64], i: &mut [f64], j: &mut [f64; 9]) {
         match *self {
             Device::Diode(d) => {
-                let (id, gd) = junction(v[0], d.is, d.nvt);
+                let (id, gd) = d.current(v[0]);
                 i[0] = id;
                 j[0] = gd;
             }
             Device::DiodePair { forward, reverse } => {
-                let (fi, fg) = junction(v[0], forward.is, forward.nvt);
-                let (ri, rg) = junction(-v[0], reverse.is, reverse.nvt);
+                let (fi, fg) = forward.current(v[0]);
+                let (ri, rg) = reverse.current(-v[0]);
                 i[0] = fi - ri;
                 j[0] = fg + rg;
             }
@@ -487,24 +708,28 @@ impl Device {
                 inv_br,
                 ..
             } => {
-                // Transport model: `it` flows collector to emitter, which
-                // is into the base-emitter port and out of the
-                // base-collector one.
-                let (fwd, gf) = junction(v[0], model.is, VT);
-                let (rev, gr) = junction(v[1], model.is, VT);
-                // Early effect: the base narrows as the junctions are
-                // reverse biased, and the transport current grows with it.
-                // This is the inverse of SPICE's base charge `qb`.
-                let width = 1.0 - v[1] * model.inv_vaf - v[0] * model.inv_var;
-                let it = (fwd - rev) * width;
-                let d_be = gf * width - (fwd - rev) * model.inv_var;
-                let d_bc = -gr * width - (fwd - rev) * model.inv_vaf;
-                i[0] = fwd * inv_bf + it;
-                i[1] = rev * inv_br - it;
-                j[0] = gf * inv_bf + d_be;
-                j[1] = d_bc;
-                j[3] = -d_be;
-                j[4] = gr * inv_br - d_bc;
+                let g = gummel_poon(&model, inv_bf, inv_br, v[0], v[1]);
+                i[0] = g.i[0];
+                i[1] = g.i[1];
+                j[0] = g.j[0];
+                j[1] = g.j[1];
+                j[3] = g.j[2];
+                j[4] = g.j[3];
+                if model.varying_base() {
+                    // The base current crosses the base resistance, which
+                    // it lowers. `rb` itself is a resistor of the circuit,
+                    // so that the internal base is never tied to the rest by
+                    // the junctions alone; this port carries what the lower
+                    // resistance lets through on top of it.
+                    let (rx, d_ib, d_qb) = base_resistance(&model, g.ib, g.qb);
+                    let k = -v[2] / (rx * rx);
+                    i[2] = v[2] * (1.0 / rx - 1.0 / model.rb);
+                    j[2] = 0.0;
+                    j[5] = 0.0;
+                    j[6] = k * (d_ib * g.dib_be + d_qb * g.dqb_be);
+                    j[7] = k * (d_ib * g.dib_bc + d_qb * g.dqb_bc);
+                    j[8] = 1.0 / rx - 1.0 / model.rb;
+                }
             }
             Device::Jfet { model, .. } => {
                 let (igs, ggs) = junction(v[0], model.is, VT);
@@ -633,14 +858,15 @@ impl Device {
     #[inline]
     pub(crate) fn limit(&self, port: usize, new: f64, old: f64) -> f64 {
         match *self {
-            Device::Diode(d) => limit_junction(new, old, d.nvt, d.vcrit),
+            Device::Diode(d) => d.limit(new, old),
             Device::DiodePair { forward, reverse } => {
                 if new >= 0.0 {
-                    limit_junction(new, old, forward.nvt, forward.vcrit)
+                    forward.limit(new, old)
                 } else {
-                    -limit_junction(-new, -old, reverse.nvt, reverse.vcrit)
+                    -reverse.limit(-new, -old)
                 }
             }
+            Device::Bjt { .. } if port == 2 => new,
             Device::Bjt { vcrit, .. } | Device::Jfet { vcrit, .. } => {
                 limit_junction(new, old, VT, vcrit)
             }
@@ -791,12 +1017,28 @@ mod tests {
         is: 1e-14,
         bf: 200.0,
         br: 2.0,
+        nf: 1.0,
+        nr: 1.0,
+        ise: 0.0,
+        ne: 1.5,
+        isc: 0.0,
+        nc: 2.0,
         inv_vaf: 0.0,
         inv_var: 0.0,
+        inv_ikf: 0.0,
+        inv_ikr: 0.0,
         tf: 0.0,
         tr: 0.0,
+        xtf: 0.0,
+        inv_vtf: 0.0,
+        itf: 0.0,
         be: Depletion::NONE,
         bc: Depletion::NONE,
+        rb: 0.0,
+        rbm: 0.0,
+        irb: 0.0,
+        re: 0.0,
+        rc: 0.0,
     };
 
     const LAYER: Depletion = Depletion {
@@ -812,6 +1054,9 @@ mod tests {
             n,
             tt: 0.0,
             depletion: Depletion::NONE,
+            bv: 0.0,
+            ibv: 1e-3,
+            rs: 0.0,
         }
     }
 
@@ -858,10 +1103,9 @@ mod tests {
     #[test]
     fn stored_charges_and_their_capacitances() {
         let slow = Device::diode(DiodeModel {
-            is: 1e-9,
-            n: 1.8,
             tt: 5e-6,
             depletion: LAYER,
+            ..plain(1e-9, 1.8)
         });
         assert!(slow.stores_charge());
         assert!(!Device::diode(plain(1e-9, 1.8)).stores_charge());
@@ -898,6 +1142,118 @@ mod tests {
         for v in [[-1.0, -6.0], [0.5, 0.45]] {
             check_capacitances(j, &v);
         }
+    }
+
+    /// Nexperia's BC850C (42/2018), the parameters this crate simulates.
+    const BC850C: BjtModel = BjtModel {
+        is: 1.641e-14,
+        nf: 0.9969,
+        ise: 1.151e-16,
+        ne: 1.208,
+        bf: 509.0,
+        inv_ikf: 1.0 / 0.0863,
+        inv_vaf: 1.0 / 66.64,
+        nr: 0.9953,
+        isc: 1.068e-14,
+        nc: 1.357,
+        br: 9.832,
+        inv_ikr: 1.0 / 0.1524,
+        inv_var: 1.0 / 25.0,
+        rb: 360.0,
+        irb: 2.5e-5,
+        rbm: 0.8,
+        re: 0.6403,
+        rc: 0.5461,
+        be: Depletion {
+            cj0: 1.119e-11,
+            vj: 0.6755,
+            m: 0.3391,
+            fc: 0.9552,
+        },
+        tf: 5.25e-10,
+        xtf: 22.74,
+        inv_vtf: 1.0 / (1.44 * 2.0),
+        itf: 0.368,
+        bc: Depletion {
+            cj0: 3.693e-12,
+            vj: 0.5083,
+            m: 0.3642,
+            fc: 0.9552,
+        },
+        tr: 0.0008,
+        ..BC
+    };
+
+    #[test]
+    fn gummel_poon_jacobian_and_capacitances() {
+        let q = Device::bjt(BC850C);
+        assert_eq!(q.ports(), 3);
+        for v in [
+            [0.65, -5.0, 0.01],
+            [0.75, 0.6, 0.2],
+            [-1.0, -1.0, -0.001],
+            [0.2, 0.68, 0.05],
+            [0.85, -2.0, 1.0],
+            [0.3, -5.0, 1e-6],
+            [0.45, -5.0, 1e-4],
+            [0.5, -8.9, 1e-3],
+        ] {
+            check_jacobian(q, &v);
+            check_capacitances(q, &v);
+        }
+        // Without IRB the base resistance follows the base charge.
+        let charge = Device::bjt(BjtModel { irb: 0.0, ..BC850C });
+        for v in [[0.65, -5.0, 0.01], [0.85, -2.0, 1.0]] {
+            check_jacobian(charge, &v);
+        }
+        // A constant base resistance is the circuit's, not a port.
+        assert_eq!(
+            Device::bjt(BjtModel {
+                rbm: 360.0,
+                ..BC850C
+            })
+            .ports(),
+            2
+        );
+    }
+
+    #[test]
+    fn high_injection_and_recombination_lower_the_gain() {
+        let q = Device::bjt(BjtModel {
+            rb: 0.0,
+            rbm: 0.0,
+            ..BC850C
+        });
+        let beta = |vbe: f64| {
+            let (mut i, mut j) = ([0.0; 2], [0.0; 9]);
+            q.eval(&[vbe, vbe - 5.0], &mut i, &mut j);
+            -i[1] / (i[0] + i[1])
+        };
+        // The gain peaks in the middle: recombination takes it at low
+        // current, high injection at high current.
+        let (low, mid, high) = (beta(0.4), beta(0.65), beta(0.85));
+        assert!(mid > low && mid > high, "{low} {mid} {high}");
+        assert!(mid > 400.0 && mid < 700.0, "{mid}");
+    }
+
+    #[test]
+    fn breakdown_carries_ibv_at_bv() {
+        let d = Device::diode(DiodeModel {
+            bv: 110.0,
+            ibv: 1e-4,
+            ..plain(4.352e-9, 1.906)
+        });
+        let (mut i, mut j) = ([0.0], [0.0; 9]);
+        d.eval(&[-110.0], &mut i, &mut j);
+        // SPICE places the knee so that the exponential and the slope of
+        // the saturation current, `is (xbv / vt - 1)`, carry `ibv`.
+        let Device::Diode(junction) = d else { panic!() };
+        let slope = 4.352e-9 * (junction.breakdown / VT - 1.0);
+        assert!(((slope - i[0]) / 1e-4 - 1.0).abs() < 1e-3, "{}", i[0]);
+        check_jacobian(d, &[-111.0]);
+        check_jacobian(d, &[-50.0]);
+        // A step far past the knee is limited, as a forward one is.
+        assert!(d.limit(0, -200.0, -109.0) > -115.0);
     }
 
     #[test]

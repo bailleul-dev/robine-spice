@@ -375,6 +375,16 @@ fn model_spec(kind: &str) -> Option<ModelSpec> {
             ("vj", 1.0, Pos),
             ("m", 0.5, Pos),
             ("fc", 0.5, Zero),
+            ("rs", 0.0, Zero),
+            ("bv", 0.0, Zero),
+            ("ibv", 1e-3, Pos),
+            // What only matters away from the nominal temperature, or for
+            // noise: read, and without effect at 27 °C.
+            ("eg", 1.11, Any),
+            ("xti", 3.0, Any),
+            ("kf", 0.0, Any),
+            ("af", 1.0, Any),
+            ("tnom", 27.0, Any),
         ],
         // An Early voltage of zero stands for none, as in SPICE.
         "npn" | "pnp" => &[
@@ -392,6 +402,38 @@ fn model_spec(kind: &str) -> Option<ModelSpec> {
             ("vjc", 0.75, Pos),
             ("mjc", 0.33, Pos),
             ("fc", 0.5, Zero),
+            // Gummel-Poon: zero stands for none, as in SPICE; `rbm` is
+            // `rb` unless given.
+            ("nf", 1.0, Pos),
+            ("nr", 1.0, Pos),
+            ("ise", 0.0, Zero),
+            ("ne", 1.5, Pos),
+            ("isc", 0.0, Zero),
+            ("nc", 2.0, Pos),
+            ("ikf", 0.0, Zero),
+            ("ikr", 0.0, Zero),
+            ("rb", 0.0, Zero),
+            ("irb", 0.0, Zero),
+            ("rbm", f64::NAN, Any),
+            ("re", 0.0, Zero),
+            ("rc", 0.0, Zero),
+            ("xtf", 0.0, Zero),
+            ("vtf", 0.0, Zero),
+            ("itf", 0.0, Zero),
+            // Not simulated: refused below unless at their default.
+            ("ptf", 0.0, Any),
+            ("xcjc", 1.0, Any),
+            ("cjs", 0.0, Any),
+            ("vjs", 0.75, Any),
+            ("mjs", 0.0, Any),
+            // What only matters away from the nominal temperature, or for
+            // noise: read, and without effect at 27 °C.
+            ("xtb", 0.0, Any),
+            ("eg", 1.11, Any),
+            ("xti", 3.0, Any),
+            ("kf", 0.0, Any),
+            ("af", 1.0, Any),
+            ("tnom", 27.0, Any),
         ],
         "njf" | "pjf" => &[
             ("vto", -2.0, Any),
@@ -534,25 +576,77 @@ fn parse_model(line: &Line, warnings: &mut Vec<String>) -> Result<(String, Model
             simulated.join(", ")
         ));
     }
+    let get = |key: &str| v[spec.iter().position(|p| p.0 == key).unwrap()];
+    // The simulation runs at 27 °C: parameters measured at another
+    // temperature would need moving to it, which is not done.
+    if matches!(kind.as_str(), "d" | "npn" | "pnp") && get("tnom") != 27.0 {
+        return err(
+            line.no,
+            format!("model `{name}`: TNOM other than 27 °C is not supported"),
+        );
+    }
     let model = match kind.as_str() {
         "d" => Model::Diode(DiodeModel {
             is: v[0],
             n: v[1],
             tt: v[2],
             depletion: layer(v[3], v[4], v[5], v[6])?,
+            rs: get("rs"),
+            bv: get("bv"),
+            ibv: get("ibv"),
         }),
-        "npn" | "pnp" => Model::Bjt(BjtModel {
-            pnp: kind == "pnp",
-            is: v[0],
-            bf: v[1],
-            br: v[2],
-            inv_vaf: inverse(v[3]),
-            inv_var: inverse(v[4]),
-            tf: v[5],
-            tr: v[6],
-            be: layer(v[7], v[8], v[9], v[13])?,
-            bc: layer(v[10], v[11], v[12], v[13])?,
-        }),
+        "npn" | "pnp" => {
+            for (key, default, what) in [
+                ("ptf", 0.0, "excess phase (PTF)"),
+                (
+                    "xcjc",
+                    1.0,
+                    "a base-collector capacitance split across the base resistance (XCJC)",
+                ),
+                ("cjs", 0.0, "a substrate junction (CJS)"),
+            ] {
+                if get(key) != default {
+                    return err(line.no, format!("model `{name}`: {what} is not supported"));
+                }
+            }
+            let rb = get("rb");
+            let rbm = if get("rbm").is_nan() { rb } else { get("rbm") };
+            if rbm > rb {
+                return err(
+                    line.no,
+                    format!("model `{name}`: `rbm` must not exceed `rb`"),
+                );
+            }
+            let vtf = get("vtf");
+            Model::Bjt(BjtModel {
+                pnp: kind == "pnp",
+                is: v[0],
+                bf: v[1],
+                br: v[2],
+                nf: get("nf"),
+                nr: get("nr"),
+                ise: get("ise"),
+                ne: get("ne"),
+                isc: get("isc"),
+                nc: get("nc"),
+                inv_vaf: inverse(v[3]),
+                inv_var: inverse(v[4]),
+                inv_ikf: inverse(get("ikf")),
+                inv_ikr: inverse(get("ikr")),
+                tf: v[5],
+                tr: v[6],
+                xtf: get("xtf"),
+                inv_vtf: inverse(1.44 * vtf),
+                itf: get("itf"),
+                be: layer(v[7], v[8], v[9], v[13])?,
+                bc: layer(v[10], v[11], v[12], v[13])?,
+                rb,
+                rbm,
+                irb: get("irb"),
+                re: get("re"),
+                rc: get("rc"),
+            })
+        }
         // SPICE's JFET junctions grade as a square root.
         "njf" | "pjf" => Model::Jfet(JfetModel {
             p_channel: kind == "pjf",
@@ -602,6 +696,33 @@ fn parse_model(line: &Line, warnings: &mut Vec<String>) -> Result<(String, Model
         }),
     };
     Ok((name, model))
+}
+
+/// A diode `area` times the size of its model: currents and capacitances
+/// grow with it, the series resistance shrinks.
+fn diode_of_area(mut d: DiodeModel, area: f64) -> DiodeModel {
+    d.is *= area;
+    d.ibv *= area;
+    d.depletion.cj0 *= area;
+    d.rs /= area;
+    d
+}
+
+/// A transistor `area` times the size of its model, as SPICE scales it.
+fn bjt_of_area(mut q: BjtModel, area: f64) -> BjtModel {
+    q.is *= area;
+    q.ise *= area;
+    q.isc *= area;
+    q.inv_ikf /= area;
+    q.inv_ikr /= area;
+    q.itf *= area;
+    q.be.cj0 *= area;
+    q.bc.cj0 *= area;
+    q.rb /= area;
+    q.rbm /= area;
+    q.re /= area;
+    q.rc /= area;
+    q
 }
 
 struct Builder {
@@ -686,6 +807,29 @@ impl Builder {
         Ok((1..=count)
             .map(|i| self.node(&line.tokens[i], scope))
             .collect())
+    }
+
+    /// The area factor of a device, `t[at]` if given (bare or as
+    /// `area=...`), one if not; nothing may follow it.
+    fn area(&mut self, line: &Line, at: usize) -> Result<f64, Error> {
+        let t = &line.tokens;
+        let area = match t.len().saturating_sub(at) {
+            0 => return Ok(1.0),
+            1 => number(line, &t[at])?,
+            3 if t[at].eq_ignore_ascii_case("area") && t[at + 1] == "=" => {
+                number(line, &t[at + 2])?
+            }
+            _ => {
+                return err(
+                    line.no,
+                    format!("`{}`: `{}` is not supported", t[0], t[at..].join(" ")),
+                )
+            }
+        };
+        if area <= 0.0 {
+            return err(line.no, format!("`{}`: the area must be positive", t[0]));
+        }
+        Ok(area)
     }
 
     /// Value of a two-terminal passive, plus a warning for anything after it.
@@ -875,32 +1019,60 @@ impl Builder {
                 else {
                     return err(line.no, format!("`{model}` is not a known diode model"));
                 };
-                if t.len() > 4 {
-                    return err(
-                        line.no,
-                        format!("`{}`: `{}` is not supported", t[0], t[4..].join(" ")),
-                    );
-                }
+                let area = self.area(line, 4)?;
+                let diode = diode_of_area(diode, area);
+                // Anode, cathode, and the anode inside the series
+                // resistance.
+                let mut nodes = nodes;
+                let inner = if diode.rs > 0.0 {
+                    self.node(&format!("{}#a", t[0]), scope)
+                } else {
+                    nodes[0]
+                };
+                nodes.push(inner);
                 self.push(line, scope, nodes, Kind::Diode(diode))
             }
             'q' => {
-                // Q c b e [substrate] model
-                let model_at = match t.len() {
-                    5 => 4,
-                    6 => 5,
-                    _ => {
-                        return err(
-                            line.no,
-                            format!("`{}` needs collector, base, emitter and a model", t[0]),
+                // Q c b e [substrate] model [area]
+                let known = |at: usize| {
+                    t.get(at).is_some_and(|m| {
+                        matches!(
+                            self.models.get(&m.to_ascii_lowercase()),
+                            Some(Model::Bjt(_))
                         )
-                    }
+                    })
                 };
-                let nodes = self.nodes(line, scope, 3)?;
-                let model = &t[model_at];
-                let Some(Model::Bjt(bjt)) = self.models.get(&model.to_ascii_lowercase()).copied()
-                else {
+                let model_at = if known(4) {
+                    4
+                } else if known(5) {
+                    5
+                } else if t.len() < 5 {
+                    return err(
+                        line.no,
+                        format!("`{}` needs collector, base, emitter and a model", t[0]),
+                    );
+                } else {
+                    let model = &t[t.len().min(6) - 1];
                     return err(line.no, format!("`{model}` is not a known BJT model"));
                 };
+                let mut nodes = self.nodes(line, scope, 3)?;
+                let Some(Model::Bjt(bjt)) =
+                    self.models.get(&t[model_at].to_ascii_lowercase()).copied()
+                else {
+                    unreachable!("checked above");
+                };
+                let area = self.area(line, model_at + 1)?;
+                let bjt = bjt_of_area(bjt, area);
+                // Collector, base, emitter, then the same three inside
+                // their resistances.
+                for (at, r, tag) in [(0, bjt.rc, "c"), (1, bjt.rb, "b"), (2, bjt.re, "e")] {
+                    let inner = if r > 0.0 {
+                        self.node(&format!("{}#{tag}", t[0]), scope)
+                    } else {
+                        nodes[at]
+                    };
+                    nodes.push(inner);
+                }
                 self.push(line, scope, nodes, Kind::Bjt(bjt))
             }
             'm' => {
@@ -1466,7 +1638,7 @@ mod tests {
              D1 in out ge\n\
              Q1 out in 0 bc\n\
              .model ge D (IS=200n N=1.3)\n\
-             .model bc NPN IS = 10f BF=590 BR=1 VAF=100 IKF=0.1\n",
+             .model bc NPN IS = 10f BF=590 BR=1 VAF=100 IKF=0.1 QCO=1\n",
         )
         .unwrap();
         assert!(matches!(
@@ -1476,10 +1648,56 @@ mod tests {
         assert!(matches!(
             n.elements[2].kind,
             Kind::Bjt(q) if !q.pnp && q.is == 10e-15 && q.bf == 590.0 && q.br == 1.0
-                && q.inv_vaf == 0.01 && q.inv_var == 0.0 && q.tf == 0.0
+                && q.inv_vaf == 0.01 && q.inv_var == 0.0 && q.tf == 0.0 && q.inv_ikf == 10.0
         ));
         assert_eq!(n.warnings.len(), 1);
-        assert!(n.warnings[0].contains("ikf"), "{:?}", n.warnings);
+        assert!(n.warnings[0].contains("qco"), "{:?}", n.warnings);
+    }
+
+    #[test]
+    fn areas_and_resistances_inside_devices() {
+        let n = parse(
+            "t\n\
+             Vin in 0\n\
+             D1 in out d 2\n\
+             Q1 out in 0 q 0.5\n\
+             Q2 out in 0 0 q area=4\n\
+             Q3 out in 0 plain\n\
+             .model d D IS=1n RS=1 CJO=1p\n\
+             .model q NPN IS=1f IKF=0.1 RB=100 RBM=10 IRB=1u RE=1 RC=2\n\
+             .model plain NPN\n",
+        )
+        .unwrap();
+        assert!(n.warnings.is_empty(), "{:?}", n.warnings);
+        let Kind::Diode(d) = n.elements[1].kind else {
+            panic!()
+        };
+        assert_eq!((d.is, d.rs, d.depletion.cj0), (2e-9, 0.5, 2e-12));
+        // The anode inside the series resistance is a node of its own.
+        assert_eq!(n.nodes[n.elements[1].nodes[2]], "D1#a");
+        let Kind::Bjt(q) = n.elements[2].kind else {
+            panic!()
+        };
+        assert_eq!(
+            (q.is, q.inv_ikf, q.rb, q.rbm, q.re, q.rc),
+            (0.5e-15, 20.0, 200.0, 20.0, 2.0, 4.0)
+        );
+        assert!(q.varying_base());
+        let inner: Vec<&str> = n.elements[2].nodes[3..]
+            .iter()
+            .map(|&i| n.nodes[i].as_str())
+            .collect();
+        assert_eq!(inner, ["Q1#c", "Q1#b", "Q1#e"]);
+        let Kind::Bjt(q) = n.elements[3].kind else {
+            panic!()
+        };
+        assert_eq!(q.is, 4e-15);
+        // Without resistances the junctions are on the terminals.
+        assert_eq!(n.elements[4].nodes[3..], n.elements[4].nodes[..3]);
+        for unsupported in ["PTF=10", "XCJC=0.5", "CJS=1p", "TNOM=25"] {
+            let text = format!("t\nVin in 0\nQ1 out in 0 q\n.model q NPN {unsupported}\n");
+            assert!(parse(&text).is_err(), "{unsupported}");
+        }
     }
 
     #[test]

@@ -198,6 +198,12 @@ impl Circuit {
                             d.cj0, d.vj, d.m, d.fc
                         );
                     }
+                    if m.rs > 0.0 {
+                        let _ = write!(models, " RS={:e}", m.rs);
+                    }
+                    if m.bv > 0.0 {
+                        let _ = write!(models, " BV={:e} IBV={:e}", m.bv, m.ibv);
+                    }
                     models.push_str(")\n");
                     writeln!(out, "{name} {} {} m{ei}", node(0), node(1))
                 }
@@ -214,6 +220,22 @@ impl Circuit {
                         ("VAR", m.inv_var, m.inv_var > 0.0, true),
                         ("TF", m.tf, m.tf > 0.0, false),
                         ("TR", m.tr, m.tr > 0.0, false),
+                        ("NF", m.nf, m.nf != 1.0, false),
+                        ("NR", m.nr, m.nr != 1.0, false),
+                        ("ISE", m.ise, m.ise > 0.0, false),
+                        ("NE", m.ne, m.ise > 0.0, false),
+                        ("ISC", m.isc, m.isc > 0.0, false),
+                        ("NC", m.nc, m.isc > 0.0, false),
+                        ("IKF", m.inv_ikf, m.inv_ikf > 0.0, true),
+                        ("IKR", m.inv_ikr, m.inv_ikr > 0.0, true),
+                        ("XTF", m.xtf, m.xtf > 0.0, false),
+                        ("VTF", m.inv_vtf * 1.44, m.inv_vtf > 0.0, true),
+                        ("ITF", m.itf, m.xtf > 0.0, false),
+                        ("RB", m.rb, m.rb > 0.0, false),
+                        ("RBM", m.rbm, m.rb > 0.0, false),
+                        ("IRB", m.irb, m.irb > 0.0, false),
+                        ("RE", m.re, m.re > 0.0, false),
+                        ("RC", m.rc, m.rc > 0.0, false),
                     ];
                     for (key, value, given, inverted) in extras {
                         if given {
