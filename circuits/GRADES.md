@@ -1,6 +1,7 @@
 # Grades
 
-Each circuit has a grade, from `F` to `A+`, or `unknown`. It says how far the
+Each circuit has a grade: a medal, from `tin` to `platinum`, or none
+(`unknown`, `broken`). It says how far the
 model is known to be right, not how good the pedal sounds: a grade is what
 has been measured, and what has not been measured leaves the grade where it
 is. The table is in [README.md](README.md#grades). The grade is written in
@@ -20,18 +21,21 @@ again afterwards.
 
 | grade | what it says |
 |:-----:|--------------|
-| `unknown` | Nothing has proved or disproved it. Either it was never measured, or it runs clean and was never compared with anything. |
-| `F` | Broken: the netlist does not build, the output is not finite, or Newton is left unconverged on some samples. |
-| `D` | It runs, and is far from ngspice. |
-| `C` | The solver is right: it agrees with ngspice. Nothing shows the netlist is the pedal. **This is the most a circuit gets without a real device to compare with.** |
-| `B` | Compared with a real device at one setting, and close. |
-| `A` | Compared with a real device at three distinct settings, and close at each. |
-| `A+` | Compared with a real device at five distinct settings, and close at each. |
+| `unknown` | No medal. Nothing has proved or disproved it. Either it was never measured, or it runs clean and was never compared with anything. |
+| `broken` | No medal. The netlist does not build, the output is not finite, or Newton is left unconverged on some samples. |
+| `tin` | It runs, and is far from ngspice. |
+| `bronze` | The solver is right: it agrees with ngspice. Nothing shows the netlist is the pedal. **This is the most a circuit gets without a setting close to a real device.** |
+| `silver` | Close to a real device at one setting. |
+| `gold` | Close to a real device at three distinct settings. |
+| `platinum` | Close to a real device at five distinct settings. |
+
+Tin comes below bronze because bronze is copper and tin: the base metal of
+the alloy, not yet the alloy.
 
 A grade is the lesser of two things: the **score** of the evidence, and the
 **ceiling** the evidence allows. The score alone would let a circuit that
-agrees perfectly with ngspice reach `A+`, and it would then say nothing of
-whether the pedal is modelled; the ceiling is what keeps the letter honest.
+agrees perfectly with ngspice reach platinum, and it would then say nothing
+of whether the pedal is modelled; the ceiling is what keeps the medal honest.
 
 ## The score
 
@@ -54,17 +58,24 @@ measures it):
 | share of frames where the difference is under the ear's masking threshold | none | all |
 | PEAQ objective difference grade, when `--peaq` was asked | -3.5 | -0.5 |
 
-The score gives a letter from `D` up: below 40 is `D`, then `C` from 40, `B`
-from 60, `A` from 80, `A+` from 92. `F` comes only from the solver.
+The score gives a medal from tin up: below 40 is tin, then bronze from 40,
+silver from 60, gold from 80, platinum from 92. `broken` comes only from the
+solver.
 
 ## The ceiling
 
-| settings compared with a real device | the grade cannot be above |
-|-------------------------------------:|:-------------------------:|
-| 0 | `C` |
-| 1 or 2 | `B` |
-| 3 or 4 | `A` |
-| 5 or more | `A+` |
+| settings close to a real device | the grade cannot be above |
+|--------------------------------:|:-------------------------:|
+| 0 | bronze |
+| 1 or 2 | silver |
+| 3 or 4 | gold |
+| 5 or more | platinum |
+
+A setting counts only when its comparison, on its own, is **close**: an
+error-to-signal ratio (pre-emphasised) of -10 dB or better, and a PEAQ grade
+of -2 or better when PEAQ was measured. A setting compared but not close
+still counts in the score, and does not raise the ceiling: a circuit
+compared at many settings, and far at each, is not shown to be the pedal.
 
 Settings are distinct control positions: the same setting measured against
 three captures is one setting. A comparison names its capture, so that a
@@ -117,4 +128,4 @@ Every circuit starts `unknown`: grades were introduced before anything was
 measured for them. The survey table of [README.md](README.md#what-was-measured)
 holds numbers from before grades existed, and they were not entered as
 evidence. `grade measure` is what takes a circuit out of `unknown`, and a
-comparison with a real device is what takes it past `C`.
+close comparison with a real device is what takes it past bronze.

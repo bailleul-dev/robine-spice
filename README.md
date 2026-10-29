@@ -11,8 +11,8 @@ knobs included.
 
 It is proved against [ngspice](https://ngspice.sourceforge.io) and comes
 with 57 circuits, most of them imported from
-[LiveSPICE](https://www.livespice.org), each graded from `F` to `A+` by how far
-it is known to be right ([grades](circuits/GRADES.md)). The tools that do the proving and
+[LiveSPICE](https://www.livespice.org), each given a medal, from tin to platinum, by
+how far it is known to be right ([grades](circuits/GRADES.md)). The tools that do the proving and
 the importing are in
 [robine-wavelab](https://github.com/bailleul-dev/robine-wavelab).
 

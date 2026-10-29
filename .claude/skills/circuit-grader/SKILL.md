@@ -1,6 +1,6 @@
 ---
 name: circuit-grader
-description: Grade a robine-spice circuit from F to A+ (or unknown) by how far it is proved to model its pedal — measure the solver against ngspice, move its controls, compare it with a real device (a NAM capture) at several settings, record the evidence, and read why a grade is what it is. Use when asked to grade, re-grade, evaluate or "note" a circuit or model, to raise a grade, to explain one, to add a comparison with a capture, or after a netlist changed and its grade is stale.
+description: Grade a robine-spice circuit with a medal from tin to platinum (or none: unknown, broken) by how far it is proved to model its pedal — measure the solver against ngspice, move its controls, compare it with a real device (a NAM capture) at several settings, record the evidence, and read why a grade is what it is. Use when asked to grade, re-grade, evaluate or "note" a circuit or model, to raise a grade, to explain one, to add a comparison with a capture, or after a netlist changed and its grade is stale.
 ---
 
 # Grading a circuit
@@ -8,7 +8,7 @@ description: Grade a robine-spice circuit from F to A+ (or unknown) by how far i
 A grade says **how far a model is known to be right**, not how good it
 sounds. The rubric is `circuits/GRADES.md`; the grades and the evidence they
 are made from are `circuits/grades.json`. Read the rubric before explaining
-a grade to anyone: the point of the letter is what it refuses to claim.
+a grade to anyone: the point of the medal is what it refuses to claim.
 
 Grading is driven from this repository, by `make grade-measure`,
 `grade-device`, `grade-check` and `grade-table`. They call `spice-lab grade`
@@ -72,19 +72,21 @@ moves each control to 0, 0.5 and 1 (healthy and within -20 dB of ngspice).
 Controls make it slow: ngspice runs three times per control. It keeps the
 comparisons with a device already recorded.
 
-* `F` here is a finding, not a verdict to hide: read the reason (does not
+* `broken` here is a finding, not a verdict to hide: read the reason (does not
   build, not finite, unconverged samples) and find the cause in the
   netlist. An unconverged sample at a control position is usually a
   component pushed outside its model, or a node with nothing to hold it.
-* A circuit whose ngspice distance is poor (`D`) is worth the same
+* A circuit whose ngspice distance is poor (tin) is worth the same
   attention before any device comparison: the solver is not yet right. At a
   higher rate the distance falls; if it does not, suspect the model of a
   device, not the discretisation.
 
 ## 3. Compare with the real device
 
-This is the only way past `C`. One capture is one setting; `B` needs one,
-`A` three, `A+` five, at settings that differ.
+This is the only way past bronze. One capture is one setting, and it counts
+only when it is close on its own (error-to-signal -10 dB or better, PEAQ -2
+or better): silver needs one, gold three, platinum five, at settings that
+differ.
 
 For each setting:
 
@@ -118,7 +120,7 @@ make grade-device CIRCUIT=<circuit>.cir CAPTURE="<capture, where from>" \
   criterion (frequency response, dynamics, harmonics, attack, recovery) that
   disagrees, which points at a part of the circuit. Do not record a
   comparison you have not understood and call it done; but do record a
-  poor one once you have: a `D` with a reason is more useful than an
+  poor one once you have: a low medal with a reason is more useful than an
   absent comparison, and it is the honest state.
 * **What cannot be concluded.** A NAM capture has its own noise floor
   (around -36 dB below full scale for a typical one) and its own level

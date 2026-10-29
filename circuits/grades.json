@@ -1,5 +1,5 @@
 {
-  "rubric": 1,
+  "rubric": 2,
   "circuits": {
     "59-bassman-preamp-plus-tone-stack": {
       "grade": "unknown",
@@ -127,9 +127,9 @@
       "evidence": {}
     },
     "big-muff-pi": {
-      "grade": "B",
+      "grade": "bronze",
       "score": 60.7,
-      "reason": "score 61",
+      "reason": "score 61, held at bronze: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-28",
         "netlist_hash": "0e81b1609521ce81",
@@ -416,7 +416,7 @@
       "evidence": {}
     },
     "klon-centaur": {
-      "grade": "B",
+      "grade": "silver",
       "score": 70.2,
       "reason": "score 70",
       "evidence": {
