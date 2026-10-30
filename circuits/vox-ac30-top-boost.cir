@@ -2,6 +2,9 @@ Vox AC30C2 Top Boost channel (whole amp, into a load)
 * grade: tin
 * grade-why: score 33: 0 of 1 settings close to a real device
 * grade-facts: score=33 ngspice=-27.1 compared=11 close=0
+* rated: 30 W into 8 ohm
+*   (its name, and Vox's rating of the AC30C2). Its output is the voltage on its load; whoever plays it
+*   brings it to a line level, as a load box does (ENG-016.8).
 * Drawn by hand from Vox R&D's own drawings for the AC30C2, issue ISS3a
 * (15/12/2009, D Clarke): sheet 1 "AC30C2 PreAmp", sheet 2 "AC30C2 Rev/FX",
 * sheet 3 "AC30C2 Power Amp". Part names on each line are the drawing's.
@@ -195,18 +198,20 @@ R116 gn 0 1e6
 * shared cathode R119 50R 10W || C74 220u 50V (the scan reads "220nF" next
 * to an electrolytic's symbol rated 50 V: as a bypass of 50 ohms, 220 nF would
 * act only above 14 kHz; read as 220 uF).
-R61 gn g4 3.3e3
-R81 gn g5 3.3e3
-R101 gp g6 3.3e3
-R108 gp g7 3.3e3
-R79 b2 s4 4.7e2
-R95 b2 s5 4.7e2
-R104 b2 s6 4.7e2
-R117 b2 s7 4.7e2
-UV4 pla g4 s4 kp el84
-UV5 pla g5 s5 kp el84
-UV6 plb g6 s6 kp el84
-UV7 plb g7 s7 kp el84
+* Each pair is one element: V4 and V5 share their plate, their cathode, the
+* node their grid stoppers come from and the one their screen resistors come
+* from, through equal parts, so with equal tubes their grids and screens
+* are always at the same voltages and the pair is one tube conducting twice
+* the current (KG1, KG2 and RGK halved: every current of the model is
+* inversely proportional to one of them) behind half the stopper and half
+* the screen resistor. Rendered both ways, the outputs differ by -191 dB;
+* one element instead of two runs the amp 1.5 times faster.
+R61 gn g4 1.65e3
+R101 gp g6 1.65e3
+R79 b2 s4 2.35e2
+R104 b2 s6 2.35e2
+UV4 pla g4 s4 kp el84pair
+UV6 plb g6 s6 kp el84pair
 R119 kp 0 50
 C74 kp 0 2.2e-4
 *
@@ -269,6 +274,7 @@ Gout 0 out stage out 1e-2
 * EL84: Koren pentode parameters of LiveSPICE's "EL84-JJ"
 * (Circuit/Components/Tubes.xml, github.com/dsharlet/LiveSPICE, MIT), with
 * Koren's grid: conducting from 0 V through 1k (his RGI = 1k).
-.model el84 PENTODE(MU=19.56 EX=1.35 KG1=593 KG2=4500 KP=131.34 KVB=17.5 RGK=1e3 VG=1 KN=1)
+* Two of them in parallel: KG1 593, KG2 4500 and RGK 1k halved.
+.model el84pair PENTODE(MU=19.56 EX=1.35 KG1=296.5 KG2=2250 KP=131.34 KVB=17.5 RGK=5e2 VG=1 KN=1)
 .input Vin
 .output out

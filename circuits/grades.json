@@ -498,12 +498,12 @@
       "reason": "score 81, held at bronze: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
-        "netlist_hash": "c46d5121394fb023",
+        "netlist_hash": "a1d2e8c4325dce66",
         "solver": {
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 10243.0
+          "ns_per_sample": 9948.0
         },
         "ngspice": {
           "db_48k": -35.8,
@@ -526,12 +526,12 @@
       "reason": "score 8: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
-        "netlist_hash": "5f4fd70ca18d266e",
+        "netlist_hash": "c12b6f20348b5f09",
         "solver": {
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 5597.0
+          "ns_per_sample": 4906.0
         },
         "ngspice": {},
         "devices": [
@@ -547,7 +547,7 @@
             "disturbed_frames": 0.9414,
             "peaq_odg": -3.879,
             "measured": "2026-10-30",
-            "netlist_hash": "5f4fd70ca18d266e"
+            "netlist_hash": "c12b6f20348b5f09"
           },
           {
             "capture": "5E3 In1 V1-2 V2-0 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -561,7 +561,7 @@
             "disturbed_frames": 0.8753,
             "peaq_odg": -3.877,
             "measured": "2026-10-30",
-            "netlist_hash": "5f4fd70ca18d266e"
+            "netlist_hash": "c12b6f20348b5f09"
           },
           {
             "capture": "5E3 In1 V1-2 V2-0 T-10.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -575,7 +575,7 @@
             "disturbed_frames": 0.5264,
             "peaq_odg": -3.763,
             "measured": "2026-10-30",
-            "netlist_hash": "5f4fd70ca18d266e"
+            "netlist_hash": "c12b6f20348b5f09"
           },
           {
             "capture": "5E3 In1 V1-2 V2-5 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -589,7 +589,7 @@
             "disturbed_frames": 0.8712,
             "peaq_odg": -3.877,
             "measured": "2026-10-30",
-            "netlist_hash": "5f4fd70ca18d266e"
+            "netlist_hash": "c12b6f20348b5f09"
           },
           {
             "capture": "5E3 In1 V1-2 V2-7 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -603,7 +603,7 @@
             "disturbed_frames": 0.8661,
             "peaq_odg": -3.884,
             "measured": "2026-10-30",
-            "netlist_hash": "5f4fd70ca18d266e"
+            "netlist_hash": "c12b6f20348b5f09"
           },
           {
             "capture": "5E3 In1 V1-5 V2-0 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -617,7 +617,7 @@
             "disturbed_frames": 0.8489,
             "peaq_odg": -3.874,
             "measured": "2026-10-30",
-            "netlist_hash": "5f4fd70ca18d266e"
+            "netlist_hash": "c12b6f20348b5f09"
           },
           {
             "capture": "5E3 In1 V1-8 V2-0 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -631,7 +631,7 @@
             "disturbed_frames": 0.7607,
             "peaq_odg": -3.877,
             "measured": "2026-10-30",
-            "netlist_hash": "5f4fd70ca18d266e"
+            "netlist_hash": "c12b6f20348b5f09"
           },
           {
             "capture": "5E3 In1 V1-10 V2-0 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -645,7 +645,7 @@
             "disturbed_frames": 0.5878,
             "peaq_odg": -3.823,
             "measured": "2026-10-30",
-            "netlist_hash": "5f4fd70ca18d266e"
+            "netlist_hash": "c12b6f20348b5f09"
           },
           {
             "capture": "5E3 In1 V1-10 V2-5 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -659,7 +659,7 @@
             "disturbed_frames": 0.5701,
             "peaq_odg": -3.834,
             "measured": "2026-10-30",
-            "netlist_hash": "5f4fd70ca18d266e"
+            "netlist_hash": "c12b6f20348b5f09"
           }
         ]
       }
@@ -1123,12 +1123,12 @@
       "reason": "score 3: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
-        "netlist_hash": "22eee82408de92e2",
+        "netlist_hash": "c7e6dd78f8c116ff",
         "solver": {
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 21471.0
+          "ns_per_sample": 20754.0
         },
         "ngspice": {},
         "devices": [
@@ -1147,7 +1147,7 @@
             "disturbed_frames": 0.8866,
             "peaq_odg": -2.885,
             "measured": "2026-10-30",
-            "netlist_hash": "22eee82408de92e2"
+            "netlist_hash": "c7e6dd78f8c116ff"
           },
           {
             "capture": "JCM800 2203 - P5 B5 M5 T5 MV5 G3 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
@@ -1164,7 +1164,7 @@
             "disturbed_frames": 0.893,
             "peaq_odg": -3.61,
             "measured": "2026-10-30",
-            "netlist_hash": "22eee82408de92e2"
+            "netlist_hash": "c7e6dd78f8c116ff"
           },
           {
             "capture": "JCM800 2203 - P5 B5 M5 T5 MV5 G5 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
@@ -1181,7 +1181,7 @@
             "disturbed_frames": 0.9626,
             "peaq_odg": -3.606,
             "measured": "2026-10-30",
-            "netlist_hash": "22eee82408de92e2"
+            "netlist_hash": "c7e6dd78f8c116ff"
           },
           {
             "capture": "JCM800 2203 - P5 B5 M5 T5 MV5 G7 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
@@ -1198,7 +1198,7 @@
             "disturbed_frames": 0.9934,
             "peaq_odg": -3.848,
             "measured": "2026-10-30",
-            "netlist_hash": "22eee82408de92e2"
+            "netlist_hash": "c7e6dd78f8c116ff"
           },
           {
             "capture": "JCM800 2203 - P5 B5 M5 T5 MV5 G10 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
@@ -1215,7 +1215,7 @@
             "disturbed_frames": 0.9959,
             "peaq_odg": -3.828,
             "measured": "2026-10-30",
-            "netlist_hash": "22eee82408de92e2"
+            "netlist_hash": "c7e6dd78f8c116ff"
           },
           {
             "capture": "JCM800 2203 - P5 B5 M5 T5 MV7 G5 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
@@ -1232,7 +1232,7 @@
             "disturbed_frames": 0.9826,
             "peaq_odg": -3.016,
             "measured": "2026-10-30",
-            "netlist_hash": "22eee82408de92e2"
+            "netlist_hash": "c7e6dd78f8c116ff"
           },
           {
             "capture": "JCM800 2203 - P5 B5 M5 T5 MV7 G10 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
@@ -1249,7 +1249,7 @@
             "disturbed_frames": 0.9975,
             "peaq_odg": -3.538,
             "measured": "2026-10-30",
-            "netlist_hash": "22eee82408de92e2"
+            "netlist_hash": "c7e6dd78f8c116ff"
           }
         ]
       }
@@ -2147,20 +2147,20 @@
       "reason": "score 33: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
-        "netlist_hash": "0a9df5569e730b6d",
+        "netlist_hash": "2e46abc95c405d98",
         "solver": {
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 27396.0
+          "ns_per_sample": 18045.0
         },
         "ngspice": {
           "db_48k": -27.1,
           "db_192k": -48.7
         },
         "controls": {
-          "verified": 2,
-          "total": 2
+          "verified": 3,
+          "total": 3
         },
         "devices": [
           {
@@ -2177,7 +2177,7 @@
             "disturbed_frames": 0.9527,
             "peaq_odg": -3.876,
             "measured": "2026-10-30",
-            "netlist_hash": "0a9df5569e730b6d"
+            "netlist_hash": "2e46abc95c405d98"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V2_TC10_B5_T5_NOON_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
@@ -2193,7 +2193,7 @@
             "disturbed_frames": 0.9799,
             "peaq_odg": -3.886,
             "measured": "2026-10-30",
-            "netlist_hash": "0a9df5569e730b6d"
+            "netlist_hash": "2e46abc95c405d98"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V3_TC0_B7_T7_PUSH_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
@@ -2209,7 +2209,7 @@
             "disturbed_frames": 0.8043,
             "peaq_odg": -3.815,
             "measured": "2026-10-30",
-            "netlist_hash": "0a9df5569e730b6d"
+            "netlist_hash": "2e46abc95c405d98"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V3_TC4_B1_T5_STREETS_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
@@ -2225,7 +2225,7 @@
             "disturbed_frames": 0.8134,
             "peaq_odg": -3.755,
             "measured": "2026-10-30",
-            "netlist_hash": "0a9df5569e730b6d"
+            "netlist_hash": "2e46abc95c405d98"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V5_TC0_B5_T5_NOON_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
@@ -2241,7 +2241,7 @@
             "disturbed_frames": 0.6025,
             "peaq_odg": -3.822,
             "measured": "2026-10-30",
-            "netlist_hash": "0a9df5569e730b6d"
+            "netlist_hash": "2e46abc95c405d98"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V5_TC0_B10_T10_CRANKED_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
@@ -2257,7 +2257,7 @@
             "disturbed_frames": 0.4802,
             "peaq_odg": -3.765,
             "measured": "2026-10-30",
-            "netlist_hash": "0a9df5569e730b6d"
+            "netlist_hash": "2e46abc95c405d98"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V5_TC7_B7_T4_WARM_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
@@ -2273,7 +2273,7 @@
             "disturbed_frames": 0.6228,
             "peaq_odg": -3.815,
             "measured": "2026-10-30",
-            "netlist_hash": "0a9df5569e730b6d"
+            "netlist_hash": "2e46abc95c405d98"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V7_TC0_B5_T5_NOON_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
@@ -2289,7 +2289,7 @@
             "disturbed_frames": 0.5949,
             "peaq_odg": -3.877,
             "measured": "2026-10-30",
-            "netlist_hash": "0a9df5569e730b6d"
+            "netlist_hash": "2e46abc95c405d98"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V8_TC0_B1_T6_LOCUT_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
@@ -2305,7 +2305,7 @@
             "disturbed_frames": 0.3748,
             "peaq_odg": -3.766,
             "measured": "2026-10-30",
-            "netlist_hash": "0a9df5569e730b6d"
+            "netlist_hash": "2e46abc95c405d98"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V8_TC2_B0_T0_MIDS_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
@@ -2321,7 +2321,7 @@
             "disturbed_frames": 0.387,
             "peaq_odg": -3.8,
             "measured": "2026-10-30",
-            "netlist_hash": "0a9df5569e730b6d"
+            "netlist_hash": "2e46abc95c405d98"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V10_TC0_B10_T10_FULLCRANK_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
@@ -2337,7 +2337,7 @@
             "disturbed_frames": 0.4086,
             "peaq_odg": -3.762,
             "measured": "2026-10-30",
-            "netlist_hash": "0a9df5569e730b6d"
+            "netlist_hash": "2e46abc95c405d98"
           }
         ]
       }

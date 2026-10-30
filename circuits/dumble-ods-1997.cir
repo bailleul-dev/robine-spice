@@ -2,6 +2,9 @@ Dumble Overdrive Special 1997 (whole amp, into a load)
 * grade: bronze
 * grade-why: score 81, held at bronze: 0 of 1 settings close to a real device
 * grade-facts: score=81 ngspice=-35.8 compared=0 close=0
+* rated: 50 W into 8 ohm
+*   (the trace: "50 W, 2 x EL34"). Its output is the voltage on its load; whoever plays it
+*   brings it to a line level, as a load box does (ENG-016.8).
 * Transcribed from the traced schematic "1997 Humble Overdraft Specimen,
 * Revision 1.2" (el34world.com/charts/Schematics/files/Dumble/97fullschem.pdf):
 * an ODS of 1997, 50 W, 2 x EL34, clean and overdrive channels, with an HRM

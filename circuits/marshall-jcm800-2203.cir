@@ -2,6 +2,9 @@ Marshall JCM800 2203 (whole amp, into a load)
 * grade: tin
 * grade-why: score 3: 0 of 1 settings close to a real device
 * grade-facts: score=3 compared=7 close=0
+* rated: 100 W into 4 ohm
+*   (Marshall's rating of the 2203). Its output is the voltage on its load; whoever plays it
+*   brings it to a line level, as a load box does (ENG-016.8).
 * The preamp is `marshall-jcm800-2203-preamp.cir` (converted from the
 * LiveSPICE schematic "Marshall JCM800 2203 Preamp.schx", MIT, (c) Dillon
 * Sharlet), checked against Marshall's own drawings: "2203 STD Preamp" and
