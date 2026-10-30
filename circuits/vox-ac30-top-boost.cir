@@ -1,0 +1,274 @@
+Vox AC30C2 Top Boost channel (whole amp, into a load)
+* grade: tin
+* grade-why: score 33: 0 of 1 settings close to a real device
+* grade-facts: score=33 ngspice=-27.1 compared=11 close=0
+* Drawn by hand from Vox R&D's own drawings for the AC30C2, issue ISS3a
+* (15/12/2009, D Clarke): sheet 1 "AC30C2 PreAmp", sheet 2 "AC30C2 Rev/FX",
+* sheet 3 "AC30C2 Power Amp". Part names on each line are the drawing's.
+* The AC30CH head is the AC30C2 chassis with a built-in attenuator, set to
+* "30W" (off) for the captures compared with this file.
+* The Top Boost channel only, from its High input: V1 (ECC83, the Top Boost
+* half, sharing its cathode with the Normal half), the Top Boost Volume, V2
+* (gain stage and DC-coupled cathode follower), the Treble/Bass stack, the
+* op-amp channel mixer, the effects-loop and reverb-mixer op-amps (loop
+* bypassed, reverb level at 0), the long-tail-pair phase inverter (V3), the
+* Tone Cut and Master between its two outputs, 4 x EL84 cathode biased with
+* no negative feedback, the output transformer, the load.
+* Known differences from the real amp, not modelled:
+* - HT: ideal sources. B+1 (output transformer centre tap) is set to the
+*   voltage the drawing's own rectifier gives at idle (see VB1); B+2..B+5 are
+*   the drawing's droppers and caps, so the preamp and screen supplies sag
+*   with their own currents, but B+1 does not: no rectifier, no sag.
+* - Normal channel: input unplugged, its Volume at 0 (the captures do not
+*   say); its half of V1 is kept because it shares V1's cathode.
+* - Tremolo off: its depth pot and LFO hang on the centre of the master
+*   network (R118/R115), a common-mode point; left out.
+* - Effects loop bypassed: the -10 dB send (R41 R38 R36) is wired straight
+*   to the return buffer (U1A), as SW1 "FX loop bypass" does; the jack-side
+*   RF parts (ferrites, 22p/470p) and the return zeners D1 D2 (27 V) are out.
+* - Op-amps (NJM2147 on the drawing): the behavioural op-amp of
+*   klon-centaur.cir (open-loop 2e5, 15 Hz pole, output 2 V inside the
+*   rails) on +-27 V. The NJM2147's own slew and bandwidth are not modelled.
+* - Output transformer: ideal, centre-tapped, with a magnetising and a
+*   leakage inductance; 4k plate to plate (Hammond 1750T, sold as the AC30
+*   reissue replacement: 4,000 CT, 8/16 ohm), on the 8 ohm tap. Winding
+*   resistance and inductances are typical values, not measured on this
+*   transformer. No winding capacitance.
+* - Load: a matched 8 ohm resistor. The captures were made into a Suhr
+*   Reactive Load, whose impedance follows a speaker's; its curve is not
+*   published.
+*
+* ---- input and V1 (ECC83) ----
+* High input (J9, ferrite R4 taken as a wire): R9 1M to ground, then R7 and
+* R8 56k both to the Top Boost grid (two jacks' resistors in parallel).
+Vin in 0 DC 0
+R9 in 0 1e6
+R7 in g1 5.6e4
+R8 in g1 5.6e4
+* Top Boost half: R14 220k from B+5; Normal half: R12 100k from B+5.
+* Shared cathode R16 1k5 || C11 22u. C13 120p from the Top Boost plate to
+* the cathode.
+UV1A p1 g1 k1 u_12ax7
+R14 b5 p1 2.2e5
+C13 p1 k1 1.2e-10
+UV1B p1n g1n k1 u_12ax7
+R12 b5 p1n 1e5
+R16 k1 0 1.5e3
+C11 k1 0 2.2e-5
+* Normal grid: R20 || R18 56k to the unplugged Normal jack (shorted), R17 1M.
+R20 g1n 0 5.6e4
+R18 g1n 0 5.6e4
+* Normal plate load: C7 47n, R13 330k (C8 120p across it), Volume VR1 A500K
+* at 0, so its wiper (to the mixer's R37) is ground.
+C7 p1n nn1 4.7e-8
+R13 nn1 nn2 3.3e5
+C8 nn1 nn2 1.2e-10
+RVR1 nn2 0 5e5
+* Interelectrode capacitances of an ECC83 (RCA/GE 12AX7 data: grid-plate
+* 1.7 pF, input 1.6 pF, output 0.46 pF), as in orange-rockerverb-50-preamp.cir:
+* the DZTRIODE has none, and they set the Miller pole of a stage fed from
+* hundreds of kilohms.
+CGP1 g1 p1 1.7e-12
+CGK1 g1 k1 1.6e-12
+CPK1 p1 k1 4.6e-13
+*
+* ---- Top Boost Volume and V2 ----
+* C9 470p from the plate to VR2 (A500K, "TB VOL"); C82 10p from its top to
+* ground; C15 120p from its top to its wiper; wiper straight to V2a's grid.
+C9 p1 tv 4.7e-10
+C82 tv 0 1e-11
+C15 tv g2 1.2e-10
+PVolume tv g2 0 5e5 taper=log pos=0.5
+* V2a: R32 100k from B+4, cathode R26 1k5 || C18 22u.
+UV2A p2 g2 k2 u_12ax7
+R32 b4 p2 1e5
+R26 k2 0 1.5e3
+C18 k2 0 2.2e-5
+CGP2 g2 p2 1.7e-12
+CGK2 g2 k2 1.6e-12
+CPK2 p2 k2 4.6e-13
+* V2b: cathode follower, grid on V2a's plate, plate on B+4, R21 56k 1W to
+* ground, C84 1n from the cathode to ground.
+UV2B b4 p2 cf u_12ax7
+R21 cf 0 5.6e4
+C84 cf 0 1e-9
+*
+* ---- Top Boost tone stack ----
+* C23 56p to the top of Treble VR3 (A1M); R19 100k to a node feeding C28 22n
+* (to the bottom of VR3 = top of Bass VR4, A1M) and C38 22n (to the bottom
+* of VR4, which its wiper joins); R47 10k from there to ground.
+C23 cf tt 5.6e-11
+R19 cf ta 1e5
+C28 ta tb 2.2e-8
+C38 ta tc 2.2e-8
+PTreble tt tw tb 1e6 taper=log pos=0.5
+PBass tb tb tc 1e6 taper=log pos=0.5
+R47 tc 0 1e4
+* Treble wiper: C25 220n, R34 330k, R35 120k to ground.
+C25 tw td 2.2e-7
+R34 td mx 3.3e5
+R35 mx 0 1.2e5
+*
+* ---- channel mixer U1B (+-27 V) ----
+* Top Boost into the non-inverting input; R37 470k from the Normal Volume
+* wiper (ground here) to the inverting input; R40 820k feedback.
+R37 um 0 4.7e5
+R40 um snd 8.2e5
+XU1B mx um snd vpos vneg opamp_njm2147
+*
+* ---- effects loop, bypassed (sheet 2) ----
+* Send: C35 10u, R41 470R, R38 4k7 to the "-10dB" node, R36 1k8 || C31 100p
+* to ground.
+C35 snd s1 1e-5
+R41 s1 s2 4.7e2
+R38 s2 s10 4.7e3
+R36 s10 0 1.8e3
+C31 s10 0 1e-10
+* Return: R33 68k to ground, C27 220n, R29 1M, U1A with R30 5k1 / R31 1k8.
+R33 s10 0 6.8e4
+C27 s10 r1 2.2e-7
+R29 r1 0 1e6
+R31 r2 0 1.8e3
+R30 r2 r3 5.1e3
+XU1A r1 r2 r3 vpos vneg opamp_njm2147
+* C24 220n, R28 220k: the dry line, also loaded by the reverb driver's input
+* (R42 47k, R43 1M, C37 560p, R44 1M).
+C24 r3 dry 2.2e-7
+R28 dry 0 2.2e5
+R42 dry rd1 4.7e4
+R43 rd1 0 1e6
+C37 rd1 rd2 5.6e-10
+R44 rd2 0 1e6
+* Reverb mixer U5B: R85 56k (dry) and R84 56k (from the Reverb Level VR6
+* wiper, at 0 = ground) into the non-inverting input with R83 22k || C85 10p
+* to ground; R82 1k / R80 3k9 feedback.
+R85 dry rm 5.6e4
+R84 rm 0 5.6e4
+R83 rm 0 2.2e4
+C85 rm 0 1e-11
+R82 rn 0 1e3
+R80 rn ret 3.9e3
+XU5B rm rn ret vpos vneg opamp_njm2147
+*
+* ---- phase inverter V3 (ECC83 long-tail pair), B+3 ----
+* C45 100n in; grid leaks R57 R63 1M to the tail top; R55 1k2 cathodes to
+* tail; R60 47k tail to ground; C48 100n grounds the second grid.
+C45 ret gi1 1e-7
+R57 gi1 tl 1e6
+R63 gi2 tl 1e6
+C48 gi2 0 1e-7
+UV3A pa gi1 kpi u_12ax7
+UV3B pb gi2 kpi u_12ax7
+R55 kpi tl 1.2e3
+R60 tl 0 4.7e4
+CGP3 gi1 pa 1.7e-12
+CGK3 gi1 kpi 1.6e-12
+* plates R67 R70 100k, C42 47p between them
+R67 b3 pa 1e5
+R70 b3 pb 1e5
+C42 pa pb 4.7e-11
+*
+* ---- Tone Cut and Master, between the two phases ----
+* C50 100n and C51 100n out. Tone Cut VR9 (B220K, one end and wiper) and
+* C80 4.7n in series from C51's side to C50's side: 10 = no resistance, the
+* most treble cut.
+C50 pa oa 1e-7
+C51 pb ob 1e-7
+PCut ob cw cw 2.2e5 taper=lin pos=0.5
+C80 cw oa 4.7e-9
+* R112 / R105 10k to the two grid lines; Master VR10 (A500K, wiper to one
+* end) between them: 10 = the whole 500k, the least shunting.
+R112 oa gp 1e4
+R105 ob gn 1e4
+PMaster gn gn gp 5e5 taper=log pos=1
+* R118 R115 220k in series between the lines, R114 1M from their centre to
+* ground (the tremolo's injection point); R113 R116 1M grid leaks.
+R118 gp tc0 2.2e5
+R115 tc0 gn 2.2e5
+R114 tc0 0 1e6
+R113 gp 0 1e6
+R116 gn 0 1e6
+*
+* ---- power amp: 4 x EL84, cathode bias, no feedback ----
+* OP- drives V4 V5, OP+ drives V6 V7 (sheet 3), through 3k3 grid stoppers
+* (R61 R81 R101 R108); 470R screen resistors (R79 R95 R104 R117) from B+2;
+* shared cathode R119 50R 10W || C74 220u 50V (the scan reads "220nF" next
+* to an electrolytic's symbol rated 50 V: as a bypass of 50 ohms, 220 nF would
+* act only above 14 kHz; read as 220 uF).
+R61 gn g4 3.3e3
+R81 gn g5 3.3e3
+R101 gp g6 3.3e3
+R108 gp g7 3.3e3
+R79 b2 s4 4.7e2
+R95 b2 s5 4.7e2
+R104 b2 s6 4.7e2
+R117 b2 s7 4.7e2
+UV4 pla g4 s4 kp el84
+UV5 pla g5 s5 kp el84
+UV6 plb g6 s6 kp el84
+UV7 plb g7 s7 kp el84
+R119 kp 0 50
+C74 kp 0 2.2e-4
+*
+* ---- output transformer, 4k plate to plate : 8 ohm ----
+* As in marshall-jcm800-2203.cir: each half an E and an F around a zero-volt
+* sense source, ratio per half sqrt(4000/8)/2 = 11.18. Winding resistance
+* 100 ohm per half, magnetising inductance 20 H per half, leakage 15 mH
+* plate to plate put on the secondary (15m / 22.36^2 = 30 uH): typical
+* values, not measured.
+RWA pla nta 100
+LMA b1 nta 20
+VTA nta tta DC 0
+ETA tta b1 0 nlk 11.18
+FTA 0 nlk VTA -11.18
+RWB plb ntb 100
+LMB ntb b1 20
+VTB tbb ntb DC 0
+ETB b1 tbb 0 nlk 11.18
+FTB 0 nlk VTB -11.18
+LLK nlk out 3e-5
+RLOAD out 0 8
+*
+* ---- HT (sheet 3) ----
+* B+1: the centre tap. The drawing's rectifier: 262 V a.c. per half winding
+* (marked on sheet 3), full wave through 2 x 1N4007 and R107/R109 22R per
+* leg, into C72 47u. Simulated alone (1N4007: IS=7.03n N=1.81 RS=0.034)
+* and loaded with this file's idle current (214 mA), it gives 340.7 V mean,
+* 34 V of ripple. The mean is taken, as an ideal source. Vox's chart for the
+* AC30CC2 (GZ34 rectifier, same output stage) reads 339-341 V there.
+VB1 b1 0 DC 340
+* B+1 -> R120 1k 10W -> B+2 (screens; C68 100u, C65 10n)
+* B+2 -> R74 22k 1W -> B+3 (inverter; C58 10u)
+* B+2 -> R22 10k -> B+4 (V2; C20 10u)
+* B+2 -> R15 22k -> B+5 (V1; C10 10u)
+R120 b1 b2 1e3
+C68 b2 0 1e-4
+R74 b2 b3 2.2e4
+C58 b3 0 1e-5
+R22 b2 b4 1e4
+C20 b4 0 1e-5
+R15 b2 b5 2.2e4
+C10 b5 0 1e-5
+* op-amp rails: +-27 V (zeners D11 D6 on sheet 3)
+Vpos vpos 0 DC 27
+Vneg vneg 0 DC -27
+*
+.subckt opamp_njm2147 inp inn out vcc vee
+Rin inp inn 1e12
+Ggain 0 stage inp inn 2e2
+Rstage stage 0 1e3
+Cstage stage 0 1.0610329539459689e-5
+Vhigh vcc top DC 2
+Dhigh stage top opamp_clamp
+Vlow bottom vee DC 2
+Dlow bottom stage opamp_clamp
+Gout 0 out stage out 1e-2
+.ends
+.model opamp_clamp D(IS=8e-16 N=1)
+.model u_12ax7 DZTRIODE(G=2.242e-3 MU=8.35e1 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* EL84: Koren pentode parameters of LiveSPICE's "EL84-JJ"
+* (Circuit/Components/Tubes.xml, github.com/dsharlet/LiveSPICE, MIT), with
+* Koren's grid: conducting from 0 V through 1k (his RGI = 1k).
+.model el84 PENTODE(MU=19.56 EX=1.35 KG1=593 KG2=4500 KP=131.34 KVB=17.5 RGK=1e3 VG=1 KN=1)
+.input Vin
+.output out

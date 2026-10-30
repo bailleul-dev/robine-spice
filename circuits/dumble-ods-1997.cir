@@ -1,0 +1,289 @@
+Dumble Overdrive Special 1997 (whole amp, into a load)
+* grade: bronze
+* grade-why: score 81, held at bronze: 0 of 1 settings close to a real device
+* grade-facts: score=81 ngspice=-35.8 compared=0 close=0
+* Transcribed from the traced schematic "1997 Humble Overdraft Specimen,
+* Revision 1.2" (el34world.com/charts/Schematics/files/Dumble/97fullschem.pdf):
+* an ODS of 1997, 50 W, 2 x EL34, clean and overdrive channels, with an HRM
+* tone stack in the overdrive section. The trace colours its values: red is
+* "confirmed value or component", blue is "probable value or component"
+* (its legend). Some values are drawn in purple or black, which the legend
+* does not define: they are marked "unmarked" here, and are less certain
+* than red. Each line says which.
+* The trace's voltage chart (rails B+1..B+5, plates and cathodes) is the
+* operating point this netlist is checked against.
+*
+* Known differences from the real amp, not modelled:
+* - B+1 is an ideal 465 V source (the chart's value): no transformer, no
+*   rectifier, no reservoir, so no sag. B+2..B+5 are the trace's dropping
+*   resistors and filter caps, so their voltages are a prediction.
+* - the choke is its resistance only. Its inductance is not on the trace,
+*   and with an ideal B+1 there is no ripple for it to filter. Its resistance
+*   is not on the trace either: 740 ohm drops the chart's 7 V (B+1 465 to
+*   B+2 458) at the current the chart itself implies there: 25 V across the
+*   3k (8.3 mA), the 940k bleeder (0.5 mA) and two screens (0.6 mA). That is
+*   more than a usual choke's resistance; it stands for the measured drop.
+* - bias: the trace draws a "Bias Adj 10kB" trimmer without a voltage. Set
+*   to the idle current of the Mullard EL34 data for two valves in
+*   push-pull, fixed bias: 2 x 30 mA (that sheet's 375-400 V plates; here
+*   they are at 465 V).
+* - output transformer: not on the trace. 3.5 k plate to plate, the load of
+*   the same Mullard EL34 push-pull operating point. Ideal, centre-tapped,
+*   with the typical inductances of marshall-jcm800-2203.cir (10 H
+*   magnetising per half, 20 mH leakage plate to plate, 30 ohm per half),
+*   not measured on any ODS transformer.
+* - load: a resistor of 8 ohm on an 8 ohm tap. The trace has one speaker
+*   jack and does not give the tap; the 4k7 feedback is taken from it.
+* - the trace's Standby switch and its FET input are absent; the input is
+*   the normal one drawn on the trace.
+* - no Bright, Mid, Rock/Jazz, Deep or PAB switch: the trace has none.
+*
+* Controls (pos = knob rotation, 0..1):
+*   Treble, Middle, Bass, Volume: clean tone stack and volume (V1B -> V1A).
+*   CleanMaster: level of the clean channel.
+*   ODTrim: the internal trimmer feeding the overdrive (100kB on the trace).
+*   Drive: between the two overdrive stages.
+*   ODTreble, ODBass, ODMiddle, ODLevel: HRM stack and level of the OD channel.
+*   Presence: in the feedback shunt; 1 = no resistance, most treble.
+*   Channel: 0 = clean, 1 = overdrive (the trace's two-pole switch).
+*
+* ---- input and V1B (12AX7) ----
+Vin in 0 DC 0
+R1 in 0 1e6
+* 1.0M input resistor: confirmed (red)
+R2 in g1b 2.2e4
+* 22k grid stopper: confirmed
+U1B p1b g1b k1b u_12ax7
+RP1B b5 p1b 2.2e5
+* 220k plate load: confirmed
+RK1B k1b 0 3.3e3
+* 3k3 cathode: confirmed
+CK1B k1b 0 5e-6
+* 5.0uF bypass: confirmed
+*
+* ---- clean tone stack (V1B plate) ----
+CT1 p1b tt1 3.3e-10
+* 330pF treble cap: confirmed
+RS1 p1b x1 1.5e5
+* 150k slope resistor: confirmed
+CB1 x1 tb1 1e-7
+* .1uF bass cap: confirmed
+CM1 x1 mm1 1e-8
+* .01uF mid cap: confirmed
+PTreble tt1 tw1 tb1 2.5e5 taper=lin pos=0.5
+* 250kB Treble: confirmed
+PBass tb1 tb1 bb1 5e5 taper=log pos=0.5
+* 500kA Bass, a variable resistor (resistance grows with rotation): confirmed
+CBX tb1 bb1 1e-9
+* .001uF across the Bass: confirmed
+R9K8 bb1 0 9.8e3
+* 9k8 under the Bass: confirmed
+PMiddle mm1 mm1 0 2.5e5 taper=log pos=0.5
+* 250kA Middle, a variable resistor to ground: confirmed
+PVolume tw1 vw 0 1e6 taper=log pos=0.5
+* 1MA Volume: confirmed
+R3 vw g1a 2.2e5
+* 220k into V1A: confirmed
+C3 vw g1a 3.9e-10
+* 390pF across it: confirmed
+*
+* ---- V1A (12AX7) ----
+U1A p1a g1a k1a u_12ax7
+RP1A b5 p1a 1.5e5
+* 150k plate load: confirmed
+RK1A k1a 0 3.3e3
+* 3k3 cathode: confirmed
+CK1A k1a 0 5e-6
+* 5.0uF bypass: confirmed
+C4 p1a m 4.7e-8
+* .047uF coupling: confirmed
+PCleanMaster m cmw 0 1e6 taper=log pos=0.5
+* 1MA Clean Master: confirmed
+*
+* ---- overdrive section ----
+R4 s2 t1 1e5
+* 100kB (a fixed resistor) feeding the OD Trim: unmarked (purple)
+PODTrim t1 tw 0 1e5 taper=lin pos=0.5
+* 100kB OD Trim: unmarked (purple)
+R5 tw g2a 6.8e4
+* 68k grid stopper: confirmed
+U2A p2a g2a k2a u_12ax7
+RP2A b4 p2a 1.8e5
+* 180k plate load: confirmed
+RK2A k2a 0 2.7e3
+* 2k7 cathode: confirmed
+CK2A k2a 0 5e-6
+* 5.0uF bypass: confirmed
+C5 p2a d1 2.2e-9
+* .0022uF coupling: confirmed
+R6 d1 dt 1e5
+* 100k into the Drive: confirmed
+PDrive dt dw 0 2.5e5 taper=log pos=0.5
+* 250kA Drive: confirmed
+R7 dw g2b 1.8e5
+* 180k grid stopper: confirmed
+U2B p2b g2b k2b u_12ax7
+RP2B b4 p2b 1.2e5
+* 120k plate load: confirmed
+RK2B k2b 0 1.8e3
+* 1k8 cathode: confirmed
+CK2B k2b 0 1e-6
+* 1.0uF bypass: confirmed
+*
+* ---- HRM tone stack (V2B plate) ----
+CT2 p2b tt2 3.3e-10
+* 330pF treble cap: confirmed
+RS2 p2b y2 3.3e4
+* 33k slope resistor: unmarked (purple)
+CB2 y2 tb2 2.2e-8
+* .022uF bass cap: confirmed
+CM2 y2 bb2 2.2e-8
+* .022uF mid cap: confirmed
+PODTreble tt2 tw2 tb2 2.5e5 taper=lin pos=0.5
+* 250kB Treble: confirmed
+PODBass tb2 tb2 bb2 1e6 taper=lin pos=0.5
+* 1MB Bass, a variable resistor: confirmed
+PODMiddle bb2 bb2 0 2e4 taper=lin pos=0.5
+* 20kB Middle, a variable resistor to ground: confirmed
+PODLevel tw2 ow 0 1e6 taper=log pos=0.5
+* 1MA OD Level: confirmed
+*
+* ---- phase inverter V3 (12AX7 long tail pair) ----
+CIN pre gpa 1e-8
+* .01uF in: probable (blue)
+RGA gpa gt 1e6
+* 1M grid leak: probable
+RGB gpb gt 1e6
+* 1M grid leak: probable
+CGB gpb fb 1e-7
+* .1uF, second grid to the feedback node: probable
+RK3 gt kpi 820
+* 820R cathode bias: probable
+RT fb gt 2.4e4
+* 24k tail, returned to the feedback node: probable
+U3A ppa gpa kpi u_12ax7
+U3B ppb gpb kpi u_12ax7
+RPA b3 ppa 9.1e4
+* 91k plate load: confirmed
+RPB b3 ppb 1.1e5
+* 110k plate load: confirmed
+*
+* ---- feedback and presence ----
+R390 fb 0 390
+* 390R feedback shunt: confirmed
+PPresence fb pp pp 2e3 taper=lin pos=0.5
+* 2kB Presence, a variable resistor: confirmed
+CPR pp 0 1e-6
+* 1.0uF: confirmed
+RNFB spk fb 4.7e3
+* 4k7 from the speaker output: unmarked (purple)
+*
+* ---- power amp: 2 x EL34, fixed bias ----
+CCA ppa nga 1e-7
+* 0.1uF coupling: probable
+CCB ppb ngb 1e-7
+* 0.1uF coupling: probable
+RGA2 nga nbias 2e5
+* 200k grid leak: probable
+RGB2 ngb nbias 2e5
+* 200k grid leak: probable
+VBias nbias 0 DC -45.3
+* not on the trace: set for 30 mA per tube at idle (Mullard EL34 data, see header)
+RS4 nga g4 5.1e3
+* 5k1 grid stopper: unmarked (purple)
+RS5 ngb g5 5.1e3
+* 5k1 grid stopper: unmarked (purple)
+RSC4 b2 sc4 1e3
+* 1K/5W screen resistor: confirmed
+RSC5 b2 sc5 1e3
+* 1K/5W screen resistor: confirmed
+UV4 pla g4 sc4 0 el34
+UV5 plb g5 sc5 0 el34
+*
+* ---- output transformer, 3.5k plate to plate : 8 ohm ----
+* Ideal centre-tapped transformer as in marshall-jcm800-2203.cir; ratio per
+* half sqrt(3500/8)/2 = 10.46. Leakage 20 mH plate to plate, put on the
+* secondary side: 20m / 20.92^2 = 46 uH.
+* Which end of the secondary is grounded is not on the trace. It is the one
+* that makes the 4k7 feedback negative (V3A drives V4, as drawn): wired the
+* other way, the gain with the feedback is 13.5 dB above the gain without it.
+RWA pla nta 30
+LMA b1 nta 10
+VTA nta tta DC 0
+ETA tta b1 nlk 0 10.46
+FTA nlk 0 VTA -10.46
+RWB plb ntb 30
+LMB ntb b1 10
+VTB tbb ntb DC 0
+ETB b1 tbb nlk 0 10.46
+FTB nlk 0 VTB -10.46
+LLK nlk spk 4.6e-5
+RLOAD spk 0 8
+*
+* ---- HT: ideal B+1, then the trace's choke and dropping string ----
+VB1 b1 0 DC 465
+* B+1 465 V: the trace's chart
+RCH b1 b2 740
+* choke: resistance only (see header)
+C2 b2 0 2.35e-5
+* 47uF + 47uF in series: unmarked (black)
+RB2 b2 0 9.4e5
+* 470k + 470k bleeders: unmarked
+R3K b2 b3 3e3
+* 3k/2W: unmarked
+C3B b3 0 2.35e-5
+RB3 b3 0 9.4e5
+R12K b3 b4 1.2e4
+* 12k/2W: unmarked
+C4B b4 0 2.35e-5
+RB4 b4 0 9.4e5
+R10K b4 b5 1e4
+* 10k/2W: unmarked
+C5B b5 0 2.35e-5
+RB5 b5 0 9.4e5
+*
+* ---- 12AX7 interelectrode capacitances ----
+* RCA/GE 12AX7 data, as in orange-rockerverb-50-preamp.cir: grid-plate
+* 1.7 pF, grid-cathode 1.6 pF, plate-cathode 0.46 pF. Not on the trace: the
+* triode model has none, and without them each stage's Miller pole is missing.
+CGP1B g1b p1b 1.7e-12
+CGK1B g1b k1b 1.6e-12
+CPK1B p1b k1b 4.6e-13
+CGP1A g1a p1a 1.7e-12
+CGK1A g1a k1a 1.6e-12
+CPK1A p1a k1a 4.6e-13
+CGP2A g2a p2a 1.7e-12
+CGK2A g2a k2a 1.6e-12
+CPK2A p2a k2a 4.6e-13
+CGP2B g2b p2b 1.7e-12
+CGK2B g2b k2b 1.6e-12
+CPK2B p2b k2b 4.6e-13
+CGP3A gpa ppa 1.7e-12
+CGK3A gpa kpi 1.6e-12
+CGP3B gpb ppb 1.7e-12
+CGK3B gpb kpi 1.6e-12
+*
+* ---- Channel switch (kept last: controls are numbered in netlist order) ----
+* The trace's two-pole switch: pole 1 sends the Clean Master wiper (clean)
+* or the OD Level wiper (overdrive) to the phase inverter; pole 2 feeds the
+* overdrive section from the V1A coupling node (overdrive) or grounds its
+* input (clean). Each pole is a gang of variable resistors (a wiper stops at
+* 0.1 % of its track, so a section is 1:1000): pole 1 is a series-shunt-
+* series T on each side, so the unused wiper is cut off and grounded without
+* loading its pot; pole 2 is series to the V1A node, shunt to ground.
+* 0 = clean, 1 = overdrive. Validated against the two states wired by hand.
+PCh1 cmw cmw xc 1e7 gang=Channel pos=0
+PCh2 xc xc pre 1e7 gang=Channel pos=0
+PCh3 xc 0 0 1e8 gang=Channel pos=0
+PCh4 ow xo xo 1e7 gang=Channel pos=0
+PCh5 xo pre pre 1e7 gang=Channel pos=0
+PCh6 xo xo 0 1e8 gang=Channel pos=0
+PCh7 m s2 s2 3e6 gang=Channel pos=0
+PCh8 s2 s2 0 1e7 gang=Channel pos=0
+.model u_12ax7 DZTRIODE(G=2.242e-3 MU=8.35e1 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* EL34: Koren pentode parameters of LiveSPICE's "EL34-JJ", as in
+* marshall-jcm800-2203.cir (Circuit/Components/Tubes.xml,
+* github.com/dsharlet/LiveSPICE, MIT), with Koren's grid: RGK = 1k.
+.model el34 PENTODE(MU=11.55 EX=1.35 KG1=650.2 KG2=6000 KP=51.85 KVB=25.4 RGK=1e3 VG=1 KN=1)
+.input Vin
+.output spk

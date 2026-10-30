@@ -492,6 +492,29 @@
         ]
       }
     },
+    "dumble-ods-1997": {
+      "grade": "bronze",
+      "score": 81.1,
+      "reason": "score 81, held at bronze: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "c46d5121394fb023",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 10243.0
+        },
+        "ngspice": {
+          "db_48k": -35.8,
+          "db_192k": -60.2
+        },
+        "controls": {
+          "verified": 12,
+          "total": 12
+        }
+      }
+    },
     "dunlop-cry-baby-gcb-95": {
       "grade": "unknown",
       "reason": "not measured",
@@ -2116,6 +2139,207 @@
           "verified": 1,
           "total": 1
         }
+      }
+    },
+    "vox-ac30-top-boost": {
+      "grade": "tin",
+      "score": 33.4,
+      "reason": "score 33: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "0a9df5569e730b6d",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 27396.0
+        },
+        "ngspice": {
+          "db_48k": -27.1,
+          "db_192k": -48.7
+        },
+        "controls": {
+          "verified": 2,
+          "total": 2
+        },
+        "devices": [
+          {
+            "capture": "SLAMMIN_VOX_AC30_TB_V2_TC0_B5_T5_NOON_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
+            "setting": {
+              "Bass": 0.247,
+              "Cut": 0.0,
+              "Master": 1.0,
+              "Treble": 0.247,
+              "Volume": 0.1138
+            },
+            "esr_preemphasis_db": -2.87,
+            "nmr_db": 4.78,
+            "disturbed_frames": 0.9527,
+            "peaq_odg": -3.876,
+            "measured": "2026-10-30",
+            "netlist_hash": "0a9df5569e730b6d"
+          },
+          {
+            "capture": "SLAMMIN_VOX_AC30_TB_V2_TC10_B5_T5_NOON_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
+            "setting": {
+              "Bass": 0.247,
+              "Cut": 1.0,
+              "Master": 1.0,
+              "Treble": 0.247,
+              "Volume": 0.1138
+            },
+            "esr_preemphasis_db": -4.41,
+            "nmr_db": 2.96,
+            "disturbed_frames": 0.9799,
+            "peaq_odg": -3.886,
+            "measured": "2026-10-30",
+            "netlist_hash": "0a9df5569e730b6d"
+          },
+          {
+            "capture": "SLAMMIN_VOX_AC30_TB_V3_TC0_B7_T7_PUSH_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
+            "setting": {
+              "Bass": 0.6855,
+              "Cut": 0.0,
+              "Master": 1.0,
+              "Treble": 0.6855,
+              "Volume": 0.1623
+            },
+            "esr_preemphasis_db": -1.98,
+            "nmr_db": 3.98,
+            "disturbed_frames": 0.8043,
+            "peaq_odg": -3.815,
+            "measured": "2026-10-30",
+            "netlist_hash": "0a9df5569e730b6d"
+          },
+          {
+            "capture": "SLAMMIN_VOX_AC30_TB_V3_TC4_B1_T5_STREETS_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
+            "setting": {
+              "Bass": 0.0601,
+              "Cut": 0.4,
+              "Master": 1.0,
+              "Treble": 0.247,
+              "Volume": 0.1623
+            },
+            "esr_preemphasis_db": -2.04,
+            "nmr_db": 0.5,
+            "disturbed_frames": 0.8134,
+            "peaq_odg": -3.755,
+            "measured": "2026-10-30",
+            "netlist_hash": "0a9df5569e730b6d"
+          },
+          {
+            "capture": "SLAMMIN_VOX_AC30_TB_V5_TC0_B5_T5_NOON_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
+            "setting": {
+              "Bass": 0.247,
+              "Cut": 0.0,
+              "Master": 1.0,
+              "Treble": 0.247,
+              "Volume": 0.247
+            },
+            "esr_preemphasis_db": -2.37,
+            "nmr_db": 1.79,
+            "disturbed_frames": 0.6025,
+            "peaq_odg": -3.822,
+            "measured": "2026-10-30",
+            "netlist_hash": "0a9df5569e730b6d"
+          },
+          {
+            "capture": "SLAMMIN_VOX_AC30_TB_V5_TC0_B10_T10_CRANKED_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
+            "setting": {
+              "Bass": 1.0,
+              "Cut": 0.0,
+              "Master": 1.0,
+              "Treble": 1.0,
+              "Volume": 0.247
+            },
+            "esr_preemphasis_db": -1.34,
+            "nmr_db": 4.48,
+            "disturbed_frames": 0.4802,
+            "peaq_odg": -3.765,
+            "measured": "2026-10-30",
+            "netlist_hash": "0a9df5569e730b6d"
+          },
+          {
+            "capture": "SLAMMIN_VOX_AC30_TB_V5_TC7_B7_T4_WARM_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
+            "setting": {
+              "Bass": 0.6855,
+              "Cut": 0.7,
+              "Master": 1.0,
+              "Treble": 0.2064,
+              "Volume": 0.247
+            },
+            "esr_preemphasis_db": -2.65,
+            "nmr_db": -0.02,
+            "disturbed_frames": 0.6228,
+            "peaq_odg": -3.815,
+            "measured": "2026-10-30",
+            "netlist_hash": "0a9df5569e730b6d"
+          },
+          {
+            "capture": "SLAMMIN_VOX_AC30_TB_V7_TC0_B5_T5_NOON_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
+            "setting": {
+              "Bass": 0.247,
+              "Cut": 0.0,
+              "Master": 1.0,
+              "Treble": 0.247,
+              "Volume": 0.6855
+            },
+            "esr_preemphasis_db": -2.01,
+            "nmr_db": 5.85,
+            "disturbed_frames": 0.5949,
+            "peaq_odg": -3.877,
+            "measured": "2026-10-30",
+            "netlist_hash": "0a9df5569e730b6d"
+          },
+          {
+            "capture": "SLAMMIN_VOX_AC30_TB_V8_TC0_B1_T6_LOCUT_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
+            "setting": {
+              "Bass": 0.0601,
+              "Cut": 0.0,
+              "Master": 1.0,
+              "Treble": 0.5128,
+              "Volume": 0.8135
+            },
+            "esr_preemphasis_db": -3.9,
+            "nmr_db": 2.82,
+            "disturbed_frames": 0.3748,
+            "peaq_odg": -3.766,
+            "measured": "2026-10-30",
+            "netlist_hash": "0a9df5569e730b6d"
+          },
+          {
+            "capture": "SLAMMIN_VOX_AC30_TB_V8_TC2_B0_T0_MIDS_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
+            "setting": {
+              "Bass": 0.0,
+              "Cut": 0.2,
+              "Master": 1.0,
+              "Treble": 0.0,
+              "Volume": 0.8135
+            },
+            "esr_preemphasis_db": -1.54,
+            "nmr_db": 3.98,
+            "disturbed_frames": 0.387,
+            "peaq_odg": -3.8,
+            "measured": "2026-10-30",
+            "netlist_hash": "0a9df5569e730b6d"
+          },
+          {
+            "capture": "SLAMMIN_VOX_AC30_TB_V10_TC0_B10_T10_FULLCRANK_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
+            "setting": {
+              "Bass": 1.0,
+              "Cut": 0.0,
+              "Master": 1.0,
+              "Treble": 1.0,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": -0.99,
+            "nmr_db": -0.35,
+            "disturbed_frames": 0.4086,
+            "peaq_odg": -3.762,
+            "measured": "2026-10-30",
+            "netlist_hash": "0a9df5569e730b6d"
+          }
+        ]
       }
     }
   }
