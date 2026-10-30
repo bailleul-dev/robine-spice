@@ -16,6 +16,9 @@ C1 out n3 1e-7
 R1 out 0 1e5
 V3 n4 0 DC 3.25e2
 UV2 n3 n2 n5 u_12ax7
-.model u_12ax7 DZTRIODE(G=2.242e-3 MU=8.35e1 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* 12AX7: Dempwolf and Zolzer, "A physically-motivated triode model for circuit
+* simulations", DAFx-11, Table 1, RSD-1 (https://dafx.de/paper-archive/2011/Papers/76_e.pdf).
+* MU is the paper's 103.2; the 83.5 it was is LiveSPICE's Child-Langmuir mu.
+.model u_12ax7 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
 .input V1
 .output out

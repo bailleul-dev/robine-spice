@@ -1369,9 +1369,10 @@ mod tests {
         assert!((a[0] - b[1]).abs() < 1e-15 && (a[1] - b[0]).abs() < 1e-15);
     }
 
+    // Dempwolf and Zölzer, DAFx-11, Table 1, RSD-1.
     const ECC83: TriodeModel = TriodeModel::DempwolfZolzer {
         g: 2.242e-3,
-        mu: 83.5,
+        mu: 103.2,
         gamma: 1.26,
         c: 3.4,
         gg: 6.177e-4,

@@ -205,3 +205,18 @@ fn a_sine_source_drawn_from_the_palette_oscillates() {
     let again = Schematic::parse(&schematic.to_xml()).unwrap();
     assert_eq!(again, schematic);
 }
+
+#[test]
+fn a_new_triode_plays_the_papers_12ax7() {
+    let mut schematic = Schematic::default();
+    let triode = Symbol::new("Triode", (0, 0), &schematic).unwrap();
+    schematic.elements.push(Element::Symbol(triode));
+    for (kind, at) in [("Input", (-120, 0)), ("Speaker", (120, 0))] {
+        let symbol = Symbol::new(kind, at, &schematic).unwrap();
+        schematic.elements.push(Element::Symbol(symbol));
+    }
+    // LiveSPICE's own µ in the file, the paper's in the netlist.
+    assert!(schematic.to_xml().contains("Mu=\"83.5\""));
+    let netlist = schematic.to_netlist("t").unwrap();
+    assert!(netlist.contains("MU=1.032e2"), "{netlist}");
+}

@@ -1,7 +1,7 @@
 Robine swell
 * grade: bronze
-* grade-why: score 87, held at bronze: 0 of 1 settings close to a real device
-* grade-facts: score=87 ngspice=-42.8 compared=0 close=0
+* grade-why: score 83, held at bronze: 0 of 1 settings close to a real device
+* grade-facts: score=83 ngspice=-38.6 compared=0 close=0
 * Written for robine-spice. Not a model of a particular pedal: the auto-swell
 * every "slow gear" shares, which takes the pick off each note and lets it
 * bloom, the way a hand on the volume knob does. It is the first thing an

@@ -83,7 +83,15 @@ compared at many settings, and far at each, is not shown to be the pedal.
 
 Settings are distinct control positions: the same setting measured against
 three captures is one setting. A comparison names its capture, so that a
-reader can find it again.
+reader can find it again. A capture is one setting of one device, so
+recording the same capture again replaces its earlier comparison, also
+when the circuit is set otherwise for it (a knob read again through a
+corrected taper).
+
+A setting is given as the rotation of each control, from 0 to 1: a knob at
+"5" of 10 is 0.5, whatever its taper. The netlist's taper turns the
+rotation into the share of the track; `log` is an "A" pot, 10 % of the track
+at half rotation (the CTS 450G datasheet), and `antilog` is its mirror.
 
 ## What a grade does not say
 

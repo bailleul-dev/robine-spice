@@ -55,32 +55,35 @@ fn error_against_ngspice(name: &str) -> (f64, f64) {
 
 #[test]
 fn mxr_distortion_plus_matches_ngspice() {
-    // Measured at -73.7 dB, 2.5e-4 V.
+    // Measured at -68.9 dB, 1.5e-3 V (the Drive at half rotation is 90 % of
+    // its antilog track since the A/C taper is the datasheet's, more gain
+    // than the 73 % of LiveSPICE's curve, which measured -73.7 dB).
     let (db, worst) = error_against_ngspice("mxr-distortion-plus");
-    assert!(db < -72.0 && worst < 4e-4, "{db:.1} dB, {worst:.2e} V");
+    assert!(db < -67.0 && worst < 2.2e-3, "{db:.1} dB, {worst:.2e} V");
 }
 
 #[test]
 fn big_muff_pi_matches_ngspice() {
-    // The NYC Tone Wicker board. Measured at -68.9 dB, 1.0e-3 V.
+    // The NYC Tone Wicker board. Measured at -72.5 dB, 2.2e-4 V.
     let (db, worst) = error_against_ngspice("big-muff-pi");
-    assert!(db < -66.0 && worst < 2e-3, "{db:.1} dB, {worst:.2e} V");
+    assert!(db < -70.0 && worst < 4e-4, "{db:.1} dB, {worst:.2e} V");
 }
 
 #[test]
 fn pro_co_rat_matches_ngspice() {
     // Op-amp macro-model, diode pair and a JFET buffer. Measured at
-    // -62.7 dB, 1.1e-3 V.
+    // -56.9 dB, 5.4e-4 V, its three audio pots at half rotation (10 % of
+    // the track; -62.7 dB at the 27 % of LiveSPICE's curve).
     let (db, worst) = error_against_ngspice("pro-co-rat");
-    assert!(db < -61.0 && worst < 2e-3, "{db:.1} dB, {worst:.2e} V");
+    assert!(db < -55.0 && worst < 1e-3, "{db:.1} dB, {worst:.2e} V");
 }
 
 #[test]
 fn marshall_jcm800_preamp_matches_ngspice() {
-    // Four triodes; the output swings tens of volts. Measured at -62.9 dB,
-    // 7.5e-2 V.
+    // Four triodes; the output swings tens of volts. Measured at -60.4 dB,
+    // 6.4e-2 V.
     let (db, worst) = error_against_ngspice("marshall-jcm800-2203-preamp");
-    assert!(db < -61.0 && worst < 0.12, "{db:.1} dB, {worst:.2e} V");
+    assert!(db < -59.0 && worst < 0.08, "{db:.1} dB, {worst:.2e} V");
 }
 
 #[test]
@@ -95,7 +98,7 @@ fn fender_5e3_matches_ngspice() {
 fn robine_mosfet_overdrive_matches_ngspice() {
     // Three level 1 MOSFETs, two of them clipping through their channel and
     // their body diode. Its capacitors are large, so there is next to no
-    // discretisation error to see: measured at -116.3 dB, 1.6e-6 V.
+    // discretisation error to see: measured at -118.5 dB, 2.1e-6 V.
     let (db, worst) = error_against_ngspice("robine-mosfet-overdrive");
     assert!(db < -100.0 && worst < 1e-5, "{db:.1} dB, {worst:.2e} V");
 }

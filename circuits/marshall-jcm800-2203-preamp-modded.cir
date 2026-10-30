@@ -1,7 +1,7 @@
 Marshall JCM800 2203 preamp
 * grade: bronze
 * grade-why: score 85, held at bronze: 0 of 1 settings close to a real device
-* grade-facts: score=85 ngspice=-40.5 compared=0 close=0
+* grade-facts: score=85 ngspice=-41.2 compared=0 close=0
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Marshall JCM800 2203 preamp modded.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 R8 n1 n2 6.8e4
@@ -56,6 +56,9 @@ C6 n5 n19 1e-9
 C7 n20 n5 2.2e-9
 C8 n15 0 6.8e-7
 C9 n7 n8 3.3e-10
-.model u_12ax7 DZTRIODE(G=2.242e-3 MU=8.35e1 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* 12AX7: Dempwolf and Zolzer, "A physically-motivated triode model for circuit
+* simulations", DAFx-11, Table 1, RSD-1 (https://dafx.de/paper-archive/2011/Papers/76_e.pdf).
+* MU is the paper's 103.2; the 83.5 it was is LiveSPICE's Child-Langmuir mu.
+.model u_12ax7 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
 .input V7
 .output out

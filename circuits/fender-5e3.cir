@@ -1,7 +1,7 @@
 Fender 5e3.schx
 * grade: tin
-* grade-why: score 8: 0 of 1 settings close to a real device
-* grade-facts: score=8 compared=9 close=0
+* grade-why: score 10: 0 of 1 settings close to a real device
+* grade-facts: score=10 compared=9 close=0
 * rated: 15 W into 16 ohm
 *   (about 15 W, as the 5E3 is usually rated (en.wikipedia.org/wiki/Fender_Deluxe); RS1 16 ohm is its load). Its output is the voltage on its load; whoever plays it
 *   brings it to a line level, as a load box does (ENG-016.8).
@@ -61,7 +61,10 @@ PTone n25 n17 n26 1e6 taper=log pos=0.75
 C11 n26 0 5e-9
 C12 n22 n25 5e-10
 V1 B_1 0 DC 3.7e2
-.model u_12ax7 DZTRIODE(G=2.242e-3 MU=8.35e1 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* 12AX7: Dempwolf and Zolzer, "A physically-motivated triode model for circuit
+* simulations", DAFx-11, Table 1, RSD-1 (https://dafx.de/paper-archive/2011/Papers/76_e.pdf).
+* MU is the paper's 103.2; the 83.5 it was is LiveSPICE's Child-Langmuir mu.
+.model u_12ax7 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
 .model u_8 PENTODE(MU=1.07e1 EX=1.5e0 KG1=1.672e3 KG2=4.5e3 KP=4.116e1 KVB=1.27e1 RGK=2e4 VG=1.3e1 KN=3e0)
 .model u_9 PENTODE(MU=1.07e1 EX=1.5e0 KG1=1.672e3 KG2=4.5e3 KP=4.116e1 KVB=1.27e1 RGK=2e4 VG=1.3e1 KN=3e0)
 .output out

@@ -128,20 +128,20 @@
     },
     "big-muff-pi": {
       "grade": "bronze",
-      "score": 60.7,
-      "reason": "score 61, held at bronze: 0 of 1 settings close to a real device",
+      "score": 63.3,
+      "reason": "score 63, held at bronze: 0 of 1 settings close to a real device",
       "evidence": {
-        "measured": "2026-10-28",
+        "measured": "2026-10-30",
         "netlist_hash": "0e81b1609521ce81",
         "solver": {
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 2551.0
+          "ns_per_sample": 3005.0
         },
         "ngspice": {
-          "db_48k": -41.3,
-          "db_192k": -62.4
+          "db_48k": -44.6,
+          "db_192k": -65.2
         },
         "controls": {
           "verified": 5,
@@ -157,11 +157,11 @@
               "Volume": 0.8,
               "Wicker": 0.0
             },
-            "esr_preemphasis_db": -8.39,
-            "nmr_db": -6.61,
-            "disturbed_frames": 0.213,
-            "peaq_odg": -2.489,
-            "measured": "2026-10-28",
+            "esr_preemphasis_db": -8.38,
+            "nmr_db": -6.46,
+            "disturbed_frames": 0.2395,
+            "peaq_odg": -2.539,
+            "measured": "2026-10-30",
             "netlist_hash": "0e81b1609521ce81"
           },
           {
@@ -173,11 +173,11 @@
               "Volume": 0.5,
               "Wicker": 0.0
             },
-            "esr_preemphasis_db": -2.96,
-            "nmr_db": -11.0,
-            "disturbed_frames": 0.0214,
-            "peaq_odg": -2.315,
-            "measured": "2026-10-28",
+            "esr_preemphasis_db": -2.21,
+            "nmr_db": -11.3,
+            "disturbed_frames": 0.0338,
+            "peaq_odg": -2.263,
+            "measured": "2026-10-30",
             "netlist_hash": "0e81b1609521ce81"
           },
           {
@@ -189,11 +189,11 @@
               "Volume": 0.5,
               "Wicker": 0.0
             },
-            "esr_preemphasis_db": -2.66,
-            "nmr_db": -9.66,
-            "disturbed_frames": 0.0461,
-            "peaq_odg": -2.962,
-            "measured": "2026-10-28",
+            "esr_preemphasis_db": -2.64,
+            "nmr_db": -9.58,
+            "disturbed_frames": 0.047,
+            "peaq_odg": -2.987,
+            "measured": "2026-10-30",
             "netlist_hash": "0e81b1609521ce81"
           },
           {
@@ -205,11 +205,11 @@
               "Volume": 0.8,
               "Wicker": 0.0
             },
-            "esr_preemphasis_db": -5.32,
-            "nmr_db": -10.88,
-            "disturbed_frames": 0.0165,
-            "peaq_odg": -1.228,
-            "measured": "2026-10-28",
+            "esr_preemphasis_db": -6.57,
+            "nmr_db": -7.88,
+            "disturbed_frames": 0.0726,
+            "peaq_odg": -0.981,
+            "measured": "2026-10-30",
             "netlist_hash": "0e81b1609521ce81"
           },
           {
@@ -221,11 +221,11 @@
               "Volume": 0.8,
               "Wicker": 0.0
             },
-            "esr_preemphasis_db": -7.05,
-            "nmr_db": -11.51,
-            "disturbed_frames": 0.0091,
-            "peaq_odg": -1.469,
-            "measured": "2026-10-28",
+            "esr_preemphasis_db": -5.05,
+            "nmr_db": -8.65,
+            "disturbed_frames": 0.0437,
+            "peaq_odg": -0.988,
+            "measured": "2026-10-30",
             "netlist_hash": "0e81b1609521ce81"
           },
           {
@@ -237,11 +237,11 @@
               "Volume": 0.7,
               "Wicker": 0.0
             },
-            "esr_preemphasis_db": -6.17,
-            "nmr_db": -11.39,
-            "disturbed_frames": 0.0066,
-            "peaq_odg": -1.484,
-            "measured": "2026-10-28",
+            "esr_preemphasis_db": -4.4,
+            "nmr_db": -8.43,
+            "disturbed_frames": 0.056,
+            "peaq_odg": -1.103,
+            "measured": "2026-10-30",
             "netlist_hash": "0e81b1609521ce81"
           },
           {
@@ -253,11 +253,11 @@
               "Volume": 0.7,
               "Wicker": 0.0
             },
-            "esr_preemphasis_db": -5.72,
-            "nmr_db": -11.27,
-            "disturbed_frames": 0.0115,
-            "peaq_odg": -1.658,
-            "measured": "2026-10-28",
+            "esr_preemphasis_db": -4.08,
+            "nmr_db": -8.53,
+            "disturbed_frames": 0.0544,
+            "peaq_odg": -1.121,
+            "measured": "2026-10-30",
             "netlist_hash": "0e81b1609521ce81"
           },
           {
@@ -269,11 +269,11 @@
               "Volume": 0.6,
               "Wicker": 0.0
             },
-            "esr_preemphasis_db": -5.3,
-            "nmr_db": -11.03,
-            "disturbed_frames": 0.014,
-            "peaq_odg": -1.882,
-            "measured": "2026-10-28",
+            "esr_preemphasis_db": -3.99,
+            "nmr_db": -8.38,
+            "disturbed_frames": 0.0618,
+            "peaq_odg": -1.216,
+            "measured": "2026-10-30",
             "netlist_hash": "0e81b1609521ce81"
           },
           {
@@ -285,11 +285,11 @@
               "Volume": 0.6,
               "Wicker": 0.0
             },
-            "esr_preemphasis_db": -4.56,
-            "nmr_db": -10.68,
-            "disturbed_frames": 0.0091,
-            "peaq_odg": -2.001,
-            "measured": "2026-10-28",
+            "esr_preemphasis_db": -2.57,
+            "nmr_db": -10.11,
+            "disturbed_frames": 0.0107,
+            "peaq_odg": -1.785,
+            "measured": "2026-10-30",
             "netlist_hash": "0e81b1609521ce81"
           },
           {
@@ -301,11 +301,11 @@
               "Volume": 0.6,
               "Wicker": 0.0
             },
-            "esr_preemphasis_db": -4.27,
-            "nmr_db": -10.81,
-            "disturbed_frames": 0.0099,
-            "peaq_odg": -1.964,
-            "measured": "2026-10-28",
+            "esr_preemphasis_db": -4.21,
+            "nmr_db": -10.7,
+            "disturbed_frames": 0.0074,
+            "peaq_odg": -1.951,
+            "measured": "2026-10-30",
             "netlist_hash": "0e81b1609521ce81"
           },
           {
@@ -317,11 +317,11 @@
               "Volume": 0.5,
               "Wicker": 0.0
             },
-            "esr_preemphasis_db": -3.49,
-            "nmr_db": -9.97,
-            "disturbed_frames": 0.0148,
-            "peaq_odg": -2.377,
-            "measured": "2026-10-28",
+            "esr_preemphasis_db": -3.62,
+            "nmr_db": -10.16,
+            "disturbed_frames": 0.0181,
+            "peaq_odg": -2.39,
+            "measured": "2026-10-30",
             "netlist_hash": "0e81b1609521ce81"
           },
           {
@@ -333,11 +333,11 @@
               "Volume": 0.5,
               "Wicker": 0.0
             },
-            "esr_preemphasis_db": -8.85,
-            "nmr_db": 10.09,
-            "disturbed_frames": 0.9678,
-            "peaq_odg": -3.888,
-            "measured": "2026-10-28",
+            "esr_preemphasis_db": -11.24,
+            "nmr_db": 3.01,
+            "disturbed_frames": 0.7083,
+            "peaq_odg": -3.761,
+            "measured": "2026-10-30",
             "netlist_hash": "0e81b1609521ce81"
           },
           {
@@ -349,11 +349,11 @@
               "Volume": 0.5,
               "Wicker": 0.0
             },
-            "esr_preemphasis_db": -9.18,
-            "nmr_db": -11.91,
-            "disturbed_frames": 0.0264,
-            "peaq_odg": -1.629,
-            "measured": "2026-10-28",
+            "esr_preemphasis_db": -5.83,
+            "nmr_db": -7.96,
+            "disturbed_frames": 0.0462,
+            "peaq_odg": -0.986,
+            "measured": "2026-10-30",
             "netlist_hash": "0e81b1609521ce81"
           },
           {
@@ -365,11 +365,11 @@
               "Volume": 0.5,
               "Wicker": 0.0
             },
-            "esr_preemphasis_db": -1.2,
-            "nmr_db": -5.64,
-            "disturbed_frames": 0.2208,
-            "peaq_odg": -3.637,
-            "measured": "2026-10-28",
+            "esr_preemphasis_db": -1.22,
+            "nmr_db": -5.59,
+            "disturbed_frames": 0.2249,
+            "peaq_odg": -3.643,
+            "measured": "2026-10-30",
             "netlist_hash": "0e81b1609521ce81"
           }
         ]
@@ -406,7 +406,7 @@
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 698.0
+          "ns_per_sample": 944.0
         },
         "ngspice": {
           "db_48k": -41.9,
@@ -425,7 +425,7 @@
             "esr_preemphasis_db": -8.27,
             "nmr_db": -5.59,
             "disturbed_frames": 0.8343,
-            "peaq_odg": -2.407,
+            "peaq_odg": -2.406,
             "measured": "2026-10-30",
             "netlist_hash": "3e4ceb6244eb3440"
           },
@@ -437,7 +437,7 @@
             "esr_preemphasis_db": -8.41,
             "nmr_db": -5.9,
             "disturbed_frames": 0.8111,
-            "peaq_odg": -2.301,
+            "peaq_odg": -2.298,
             "measured": "2026-10-30",
             "netlist_hash": "3e4ceb6244eb3440"
           },
@@ -449,7 +449,7 @@
             "esr_preemphasis_db": -8.43,
             "nmr_db": -5.48,
             "disturbed_frames": 0.8148,
-            "peaq_odg": -2.449,
+            "peaq_odg": -2.447,
             "measured": "2026-10-30",
             "netlist_hash": "3e4ceb6244eb3440"
           },
@@ -461,7 +461,7 @@
             "esr_preemphasis_db": -8.13,
             "nmr_db": -5.57,
             "disturbed_frames": 0.8322,
-            "peaq_odg": -2.327,
+            "peaq_odg": -2.326,
             "measured": "2026-10-30",
             "netlist_hash": "3e4ceb6244eb3440"
           },
@@ -485,7 +485,7 @@
             "esr_preemphasis_db": -7.82,
             "nmr_db": -6.29,
             "disturbed_frames": 0.7581,
-            "peaq_odg": -2.29,
+            "peaq_odg": -2.291,
             "measured": "2026-10-30",
             "netlist_hash": "3e4ceb6244eb3440"
           }
@@ -494,24 +494,24 @@
     },
     "dumble-ods-1997": {
       "grade": "bronze",
-      "score": 81.1,
-      "reason": "score 81, held at bronze: 0 of 1 settings close to a real device",
+      "score": 88.9,
+      "reason": "score 89, held at bronze: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
-        "netlist_hash": "a1d2e8c4325dce66",
+        "netlist_hash": "b32ec43f578f0c94",
         "solver": {
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 9948.0
+          "ns_per_sample": 13150.0
         },
         "ngspice": {
-          "db_48k": -35.8,
-          "db_192k": -60.2
+          "db_48k": -45.8,
+          "db_192k": -69.3
         },
         "controls": {
-          "verified": 12,
-          "total": 12
+          "verified": 13,
+          "total": 13
         }
       }
     },
@@ -522,16 +522,16 @@
     },
     "fender-5e3": {
       "grade": "tin",
-      "score": 8.0,
-      "reason": "score 8: 0 of 1 settings close to a real device",
+      "score": 9.7,
+      "reason": "score 10: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
-        "netlist_hash": "c12b6f20348b5f09",
+        "netlist_hash": "c4963f09811f22e7",
         "solver": {
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 4906.0
+          "ns_per_sample": 8573.0
         },
         "ngspice": {},
         "devices": [
@@ -542,12 +542,12 @@
               "Unused": 0.0,
               "Volume": 0.2
             },
-            "esr_preemphasis_db": -2.97,
-            "nmr_db": 3.93,
-            "disturbed_frames": 0.9414,
-            "peaq_odg": -3.879,
+            "esr_preemphasis_db": -3.69,
+            "nmr_db": -2.47,
+            "disturbed_frames": 0.7077,
+            "peaq_odg": -3.801,
             "measured": "2026-10-30",
-            "netlist_hash": "c12b6f20348b5f09"
+            "netlist_hash": "c4963f09811f22e7"
           },
           {
             "capture": "5E3 In1 V1-2 V2-0 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -556,12 +556,12 @@
               "Unused": 0.0,
               "Volume": 0.2
             },
-            "esr_preemphasis_db": -1.73,
-            "nmr_db": 3.36,
-            "disturbed_frames": 0.8753,
-            "peaq_odg": -3.877,
+            "esr_preemphasis_db": -1.9,
+            "nmr_db": -0.36,
+            "disturbed_frames": 0.8167,
+            "peaq_odg": -3.842,
             "measured": "2026-10-30",
-            "netlist_hash": "c12b6f20348b5f09"
+            "netlist_hash": "c4963f09811f22e7"
           },
           {
             "capture": "5E3 In1 V1-2 V2-0 T-10.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -570,12 +570,12 @@
               "Unused": 0.0,
               "Volume": 0.2
             },
-            "esr_preemphasis_db": -1.28,
-            "nmr_db": -4.61,
-            "disturbed_frames": 0.5264,
-            "peaq_odg": -3.763,
+            "esr_preemphasis_db": -1.19,
+            "nmr_db": -5.27,
+            "disturbed_frames": 0.5116,
+            "peaq_odg": -3.715,
             "measured": "2026-10-30",
-            "netlist_hash": "c12b6f20348b5f09"
+            "netlist_hash": "c4963f09811f22e7"
           },
           {
             "capture": "5E3 In1 V1-2 V2-5 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -584,12 +584,12 @@
               "Unused": 0.5,
               "Volume": 0.2
             },
-            "esr_preemphasis_db": -1.79,
-            "nmr_db": 3.19,
-            "disturbed_frames": 0.8712,
-            "peaq_odg": -3.877,
+            "esr_preemphasis_db": -1.97,
+            "nmr_db": -0.09,
+            "disturbed_frames": 0.8291,
+            "peaq_odg": -3.846,
             "measured": "2026-10-30",
-            "netlist_hash": "c12b6f20348b5f09"
+            "netlist_hash": "c4963f09811f22e7"
           },
           {
             "capture": "5E3 In1 V1-2 V2-7 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -598,12 +598,12 @@
               "Unused": 0.7,
               "Volume": 0.2
             },
-            "esr_preemphasis_db": -1.93,
-            "nmr_db": 4.35,
-            "disturbed_frames": 0.8661,
-            "peaq_odg": -3.884,
+            "esr_preemphasis_db": -2.11,
+            "nmr_db": 0.66,
+            "disturbed_frames": 0.8215,
+            "peaq_odg": -3.854,
             "measured": "2026-10-30",
-            "netlist_hash": "c12b6f20348b5f09"
+            "netlist_hash": "c4963f09811f22e7"
           },
           {
             "capture": "5E3 In1 V1-5 V2-0 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -612,12 +612,12 @@
               "Unused": 0.0,
               "Volume": 0.5
             },
-            "esr_preemphasis_db": -1.61,
-            "nmr_db": 1.93,
-            "disturbed_frames": 0.8489,
-            "peaq_odg": -3.874,
+            "esr_preemphasis_db": -1.63,
+            "nmr_db": -0.71,
+            "disturbed_frames": 0.8026,
+            "peaq_odg": -3.85,
             "measured": "2026-10-30",
-            "netlist_hash": "c12b6f20348b5f09"
+            "netlist_hash": "c4963f09811f22e7"
           },
           {
             "capture": "5E3 In1 V1-8 V2-0 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -626,12 +626,12 @@
               "Unused": 0.0,
               "Volume": 0.8
             },
-            "esr_preemphasis_db": -1.46,
-            "nmr_db": 2.56,
-            "disturbed_frames": 0.7607,
-            "peaq_odg": -3.877,
+            "esr_preemphasis_db": -1.9,
+            "nmr_db": 2.93,
+            "disturbed_frames": 0.75,
+            "peaq_odg": -3.876,
             "measured": "2026-10-30",
-            "netlist_hash": "c12b6f20348b5f09"
+            "netlist_hash": "c4963f09811f22e7"
           },
           {
             "capture": "5E3 In1 V1-10 V2-0 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -640,12 +640,12 @@
               "Unused": 0.0,
               "Volume": 1.0
             },
-            "esr_preemphasis_db": -1.19,
-            "nmr_db": -2.28,
-            "disturbed_frames": 0.5878,
-            "peaq_odg": -3.823,
+            "esr_preemphasis_db": -1.17,
+            "nmr_db": -1.36,
+            "disturbed_frames": 0.5746,
+            "peaq_odg": -3.835,
             "measured": "2026-10-30",
-            "netlist_hash": "c12b6f20348b5f09"
+            "netlist_hash": "c4963f09811f22e7"
           },
           {
             "capture": "5E3 In1 V1-10 V2-5 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
@@ -654,20 +654,20 @@
               "Unused": 0.5,
               "Volume": 1.0
             },
-            "esr_preemphasis_db": -1.22,
-            "nmr_db": -2.86,
-            "disturbed_frames": 0.5701,
-            "peaq_odg": -3.834,
+            "esr_preemphasis_db": -1.23,
+            "nmr_db": -1.96,
+            "disturbed_frames": 0.5635,
+            "peaq_odg": -3.842,
             "measured": "2026-10-30",
-            "netlist_hash": "c12b6f20348b5f09"
+            "netlist_hash": "c4963f09811f22e7"
           }
         ]
       }
     },
     "fulltone-ocd": {
       "grade": "tin",
-      "score": 35.9,
-      "reason": "score 36: 0 of 1 settings close to a real device",
+      "score": 39.8,
+      "reason": "score 40: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
         "netlist_hash": "ca21299cf8223cb5",
@@ -675,11 +675,11 @@
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 1849.0
+          "ns_per_sample": 3114.0
         },
         "ngspice": {
-          "db_48k": -35.4,
-          "db_192k": -61.1
+          "db_48k": -35.0,
+          "db_192k": -59.9
         },
         "controls": {
           "verified": 3,
@@ -693,10 +693,10 @@
               "Tone": 0.4,
               "Volume": 0.2
             },
-            "esr_preemphasis_db": -3.51,
-            "nmr_db": -3.13,
-            "disturbed_frames": 0.929,
-            "peaq_odg": -3.755,
+            "esr_preemphasis_db": -5.46,
+            "nmr_db": -5.72,
+            "disturbed_frames": 0.5549,
+            "peaq_odg": -3.551,
             "measured": "2026-10-30",
             "netlist_hash": "ca21299cf8223cb5"
           },
@@ -707,10 +707,10 @@
               "Tone": 0.5,
               "Volume": 0.5
             },
-            "esr_preemphasis_db": -3.98,
-            "nmr_db": -3.38,
-            "disturbed_frames": 0.9191,
-            "peaq_odg": -3.685,
+            "esr_preemphasis_db": -5.82,
+            "nmr_db": -6.07,
+            "disturbed_frames": 0.5128,
+            "peaq_odg": -3.478,
             "measured": "2026-10-30",
             "netlist_hash": "ca21299cf8223cb5"
           },
@@ -721,10 +721,10 @@
               "Tone": 0.7,
               "Volume": 0.5
             },
-            "esr_preemphasis_db": -1.16,
-            "nmr_db": -4.67,
-            "disturbed_frames": 0.6532,
-            "peaq_odg": -3.804,
+            "esr_preemphasis_db": -1.15,
+            "nmr_db": -4.65,
+            "disturbed_frames": 0.6549,
+            "peaq_odg": -3.805,
             "measured": "2026-10-30",
             "netlist_hash": "ca21299cf8223cb5"
           },
@@ -735,10 +735,10 @@
               "Tone": 0.4,
               "Volume": 0.6
             },
-            "esr_preemphasis_db": -3.94,
-            "nmr_db": -2.37,
-            "disturbed_frames": 0.943,
-            "peaq_odg": -3.66,
+            "esr_preemphasis_db": -6.41,
+            "nmr_db": -5.58,
+            "disturbed_frames": 0.64,
+            "peaq_odg": -3.472,
             "measured": "2026-10-30",
             "netlist_hash": "ca21299cf8223cb5"
           },
@@ -749,10 +749,10 @@
               "Tone": 0.5,
               "Volume": 0.7
             },
-            "esr_preemphasis_db": -2.67,
-            "nmr_db": -5.21,
-            "disturbed_frames": 0.6749,
-            "peaq_odg": -3.742,
+            "esr_preemphasis_db": -3.42,
+            "nmr_db": -5.62,
+            "disturbed_frames": 0.5982,
+            "peaq_odg": -3.696,
             "measured": "2026-10-30",
             "netlist_hash": "ca21299cf8223cb5"
           },
@@ -763,10 +763,10 @@
               "Tone": 0.6,
               "Volume": 0.7
             },
-            "esr_preemphasis_db": -1.33,
-            "nmr_db": -4.71,
-            "disturbed_frames": 0.673,
-            "peaq_odg": -3.799,
+            "esr_preemphasis_db": -1.34,
+            "nmr_db": -4.7,
+            "disturbed_frames": 0.6672,
+            "peaq_odg": -3.798,
             "measured": "2026-10-30",
             "netlist_hash": "ca21299cf8223cb5"
           },
@@ -777,10 +777,10 @@
               "Tone": 0.4,
               "Volume": 0.8
             },
-            "esr_preemphasis_db": -5.39,
-            "nmr_db": -1.72,
-            "disturbed_frames": 0.9529,
-            "peaq_odg": -3.619,
+            "esr_preemphasis_db": -6.97,
+            "nmr_db": -5.24,
+            "disturbed_frames": 0.7223,
+            "peaq_odg": -3.424,
             "measured": "2026-10-30",
             "netlist_hash": "ca21299cf8223cb5"
           }
@@ -798,7 +798,7 @@
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 661.0
+          "ns_per_sample": 1076.0
         },
         "ngspice": {
           "db_48k": -44.3,
@@ -821,7 +821,7 @@
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 709.0
+          "ns_per_sample": 1176.0
         },
         "ngspice": {
           "db_48k": -29.0,
@@ -1096,20 +1096,20 @@
     },
     "marshall-jcm2000-dsl-preamp": {
       "grade": "bronze",
-      "score": 68.7,
-      "reason": "score 69, held at bronze: 0 of 1 settings close to a real device",
+      "score": 70.1,
+      "reason": "score 70, held at bronze: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
-        "netlist_hash": "e3f87f3787b47434",
+        "netlist_hash": "8bc086af6b8c6326",
         "solver": {
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 3153.0
+          "ns_per_sample": 6139.0
         },
         "ngspice": {
-          "db_48k": -28.6,
-          "db_192k": -51.3
+          "db_48k": -28.3,
+          "db_192k": -53.4
         },
         "controls": {
           "verified": 5,
@@ -1119,157 +1119,157 @@
     },
     "marshall-jcm800-2203": {
       "grade": "tin",
-      "score": 3.1,
-      "reason": "score 3: 0 of 1 settings close to a real device",
+      "score": 2.2,
+      "reason": "score 2: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
-        "netlist_hash": "c7e6dd78f8c116ff",
+        "netlist_hash": "afe9806db9172935",
         "solver": {
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 20754.0
+          "ns_per_sample": 29480.0
         },
         "ngspice": {},
         "devices": [
           {
             "capture": "JCM800 2203 - P5 B5 M5 T5 MV5 G1 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
             "setting": {
-              "Bass": 0.247,
-              "Gain": 0.0601,
-              "Master": 0.247,
+              "Bass": 0.5,
+              "Gain": 0.1,
+              "Master": 0.5,
               "Middle": 0.5,
               "Presence": 0.5,
               "Treble": 0.5
             },
-            "esr_preemphasis_db": -1.55,
-            "nmr_db": -3.94,
-            "disturbed_frames": 0.8866,
-            "peaq_odg": -2.885,
+            "esr_preemphasis_db": -1.46,
+            "nmr_db": -3.67,
+            "disturbed_frames": 0.8952,
+            "peaq_odg": -3.101,
             "measured": "2026-10-30",
-            "netlist_hash": "c7e6dd78f8c116ff"
+            "netlist_hash": "afe9806db9172935"
           },
           {
             "capture": "JCM800 2203 - P5 B5 M5 T5 MV5 G3 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
             "setting": {
-              "Bass": 0.247,
-              "Gain": 0.1623,
-              "Master": 0.247,
+              "Bass": 0.5,
+              "Gain": 0.3,
+              "Master": 0.5,
               "Middle": 0.5,
               "Presence": 0.5,
               "Treble": 0.5
             },
-            "esr_preemphasis_db": -1.28,
-            "nmr_db": -2.5,
-            "disturbed_frames": 0.893,
-            "peaq_odg": -3.61,
+            "esr_preemphasis_db": -1.15,
+            "nmr_db": -1.9,
+            "disturbed_frames": 0.9099,
+            "peaq_odg": -3.484,
             "measured": "2026-10-30",
-            "netlist_hash": "c7e6dd78f8c116ff"
+            "netlist_hash": "afe9806db9172935"
           },
           {
             "capture": "JCM800 2203 - P5 B5 M5 T5 MV5 G5 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
             "setting": {
-              "Bass": 0.247,
-              "Gain": 0.247,
-              "Master": 0.247,
+              "Bass": 0.5,
+              "Gain": 0.5,
+              "Master": 0.5,
               "Middle": 0.5,
               "Presence": 0.5,
               "Treble": 0.5
             },
-            "esr_preemphasis_db": -0.94,
-            "nmr_db": -2.55,
-            "disturbed_frames": 0.9626,
-            "peaq_odg": -3.606,
+            "esr_preemphasis_db": -0.83,
+            "nmr_db": -2.31,
+            "disturbed_frames": 0.9543,
+            "peaq_odg": -3.669,
             "measured": "2026-10-30",
-            "netlist_hash": "c7e6dd78f8c116ff"
+            "netlist_hash": "afe9806db9172935"
           },
           {
             "capture": "JCM800 2203 - P5 B5 M5 T5 MV5 G7 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
             "setting": {
-              "Bass": 0.247,
-              "Gain": 0.6855,
-              "Master": 0.247,
+              "Bass": 0.5,
+              "Gain": 0.7,
+              "Master": 0.5,
               "Middle": 0.5,
               "Presence": 0.5,
               "Treble": 0.5
             },
-            "esr_preemphasis_db": 0.05,
-            "nmr_db": -0.83,
-            "disturbed_frames": 0.9934,
-            "peaq_odg": -3.848,
+            "esr_preemphasis_db": 0.06,
+            "nmr_db": -0.71,
+            "disturbed_frames": 0.9917,
+            "peaq_odg": -3.861,
             "measured": "2026-10-30",
-            "netlist_hash": "c7e6dd78f8c116ff"
+            "netlist_hash": "afe9806db9172935"
           },
           {
             "capture": "JCM800 2203 - P5 B5 M5 T5 MV5 G10 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
             "setting": {
-              "Bass": 0.247,
+              "Bass": 0.5,
               "Gain": 1.0,
-              "Master": 0.247,
+              "Master": 0.5,
               "Middle": 0.5,
               "Presence": 0.5,
               "Treble": 0.5
             },
-            "esr_preemphasis_db": 0.14,
-            "nmr_db": -1.15,
-            "disturbed_frames": 0.9959,
-            "peaq_odg": -3.828,
+            "esr_preemphasis_db": 0.15,
+            "nmr_db": -0.92,
+            "disturbed_frames": 0.995,
+            "peaq_odg": -3.845,
             "measured": "2026-10-30",
-            "netlist_hash": "c7e6dd78f8c116ff"
+            "netlist_hash": "afe9806db9172935"
           },
           {
             "capture": "JCM800 2203 - P5 B5 M5 T5 MV7 G5 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
             "setting": {
-              "Bass": 0.247,
-              "Gain": 0.247,
-              "Master": 0.6855,
+              "Bass": 0.5,
+              "Gain": 0.5,
+              "Master": 0.7,
               "Middle": 0.5,
               "Presence": 0.5,
               "Treble": 0.5
             },
             "esr_preemphasis_db": 0.0,
-            "nmr_db": -1.65,
-            "disturbed_frames": 0.9826,
-            "peaq_odg": -3.016,
+            "nmr_db": -1.53,
+            "disturbed_frames": 0.9661,
+            "peaq_odg": -3.382,
             "measured": "2026-10-30",
-            "netlist_hash": "c7e6dd78f8c116ff"
+            "netlist_hash": "afe9806db9172935"
           },
           {
             "capture": "JCM800 2203 - P5 B5 M5 T5 MV7 G10 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
             "setting": {
-              "Bass": 0.247,
+              "Bass": 0.5,
               "Gain": 1.0,
-              "Master": 0.6855,
+              "Master": 0.7,
               "Middle": 0.5,
               "Presence": 0.5,
               "Treble": 0.5
             },
             "esr_preemphasis_db": 0.1,
-            "nmr_db": -1.13,
+            "nmr_db": -1.15,
             "disturbed_frames": 0.9975,
-            "peaq_odg": -3.538,
+            "peaq_odg": -3.614,
             "measured": "2026-10-30",
-            "netlist_hash": "c7e6dd78f8c116ff"
+            "netlist_hash": "afe9806db9172935"
           }
         ]
       }
     },
     "marshall-jcm800-2203-preamp": {
       "grade": "bronze",
-      "score": 80.9,
-      "reason": "score 81, held at bronze: 0 of 1 settings close to a real device",
+      "score": 76.6,
+      "reason": "score 77, held at bronze: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
-        "netlist_hash": "ed6210f9eaf4d2dc",
+        "netlist_hash": "82bf172de6e2ea96",
         "solver": {
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 3183.0
+          "ns_per_sample": 5055.0
         },
         "ngspice": {
-          "db_48k": -36.0,
-          "db_192k": -59.6
+          "db_48k": -32.8,
+          "db_192k": -57.2
         },
         "controls": {
           "verified": 5,
@@ -1279,20 +1279,20 @@
     },
     "marshall-jcm800-2203-preamp-modded": {
       "grade": "bronze",
-      "score": 84.8,
+      "score": 85.3,
       "reason": "score 85, held at bronze: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
-        "netlist_hash": "5b267f6bd70bd889",
+        "netlist_hash": "537dd20ab5c9d015",
         "solver": {
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 2999.0
+          "ns_per_sample": 4752.0
         },
         "ngspice": {
-          "db_48k": -40.5,
-          "db_192k": -64.5
+          "db_48k": -41.2,
+          "db_192k": -65.4
         },
         "controls": {
           "verified": 6,
@@ -1302,8 +1302,8 @@
     },
     "mxr-distortion-plus": {
       "grade": "bronze",
-      "score": 50.5,
-      "reason": "score 51: 2 of 3 settings close to a real device",
+      "score": 50.1,
+      "reason": "score 50: 2 of 3 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
         "netlist_hash": "30cb3a81fba0e3f3",
@@ -1311,11 +1311,11 @@
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 383.0
+          "ns_per_sample": 619.0
         },
         "ngspice": {
-          "db_48k": -52.9,
-          "db_192k": -75.1
+          "db_48k": -49.3,
+          "db_192k": -73.0
         },
         "controls": {
           "verified": 2,
@@ -1328,10 +1328,10 @@
               "Drive": 0.2,
               "Level": 1.0
             },
-            "esr_preemphasis_db": -11.9,
-            "nmr_db": -6.12,
-            "disturbed_frames": 0.4979,
-            "peaq_odg": -1.647,
+            "esr_preemphasis_db": -11.7,
+            "nmr_db": -6.03,
+            "disturbed_frames": 0.5186,
+            "peaq_odg": -1.689,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1341,10 +1341,10 @@
               "Drive": 0.3,
               "Level": 1.0
             },
-            "esr_preemphasis_db": -10.26,
-            "nmr_db": -5.5,
-            "disturbed_frames": 0.574,
-            "peaq_odg": -2.093,
+            "esr_preemphasis_db": -10.47,
+            "nmr_db": -5.6,
+            "disturbed_frames": 0.5633,
+            "peaq_odg": -2.051,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1354,10 +1354,10 @@
               "Drive": 0.4,
               "Level": 1.0
             },
-            "esr_preemphasis_db": -4.5,
-            "nmr_db": -3.26,
-            "disturbed_frames": 0.7721,
-            "peaq_odg": -2.524,
+            "esr_preemphasis_db": -4.76,
+            "nmr_db": -3.66,
+            "disturbed_frames": 0.7234,
+            "peaq_odg": -2.556,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1367,10 +1367,10 @@
               "Drive": 0.5,
               "Level": 1.0
             },
-            "esr_preemphasis_db": -3.78,
-            "nmr_db": -3.21,
-            "disturbed_frames": 0.7589,
-            "peaq_odg": -2.494,
+            "esr_preemphasis_db": -4.12,
+            "nmr_db": -5.21,
+            "disturbed_frames": 0.4657,
+            "peaq_odg": -2.863,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1380,10 +1380,10 @@
               "Drive": 0.6,
               "Level": 1.0
             },
-            "esr_preemphasis_db": -3.18,
-            "nmr_db": -3.28,
-            "disturbed_frames": 0.7261,
-            "peaq_odg": -2.564,
+            "esr_preemphasis_db": -3.12,
+            "nmr_db": -4.99,
+            "disturbed_frames": 0.4645,
+            "peaq_odg": -3.03,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1393,10 +1393,10 @@
               "Drive": 0.7,
               "Level": 1.0
             },
-            "esr_preemphasis_db": -2.34,
-            "nmr_db": -3.43,
-            "disturbed_frames": 0.7104,
-            "peaq_odg": -2.74,
+            "esr_preemphasis_db": -2.07,
+            "nmr_db": -4.79,
+            "disturbed_frames": 0.4959,
+            "peaq_odg": -3.401,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1406,10 +1406,10 @@
               "Drive": 0.8,
               "Level": 1.0
             },
-            "esr_preemphasis_db": -1.32,
-            "nmr_db": -3.59,
-            "disturbed_frames": 0.6559,
-            "peaq_odg": -2.947,
+            "esr_preemphasis_db": -0.99,
+            "nmr_db": -4.73,
+            "disturbed_frames": 0.5058,
+            "peaq_odg": -3.487,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1419,10 +1419,10 @@
               "Drive": 0.9,
               "Level": 1.0
             },
-            "esr_preemphasis_db": -0.93,
-            "nmr_db": -4.31,
-            "disturbed_frames": 0.5684,
-            "peaq_odg": -3.448,
+            "esr_preemphasis_db": -0.46,
+            "nmr_db": -5.1,
+            "disturbed_frames": 0.4605,
+            "peaq_odg": -3.685,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1432,10 +1432,10 @@
               "Drive": 1.0,
               "Level": 1.0
             },
-            "esr_preemphasis_db": 0.82,
-            "nmr_db": -5.21,
-            "disturbed_frames": 0.411,
-            "peaq_odg": -3.793,
+            "esr_preemphasis_db": 0.83,
+            "nmr_db": -5.2,
+            "disturbed_frames": 0.4135,
+            "peaq_odg": -3.792,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1445,10 +1445,10 @@
               "Drive": 0.2,
               "Level": 0.8
             },
-            "esr_preemphasis_db": -11.46,
-            "nmr_db": -5.83,
-            "disturbed_frames": 0.5352,
-            "peaq_odg": -1.762,
+            "esr_preemphasis_db": -11.27,
+            "nmr_db": -5.74,
+            "disturbed_frames": 0.5476,
+            "peaq_odg": -1.803,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1458,10 +1458,10 @@
               "Drive": 0.3,
               "Level": 0.8
             },
-            "esr_preemphasis_db": -9.49,
-            "nmr_db": -4.91,
-            "disturbed_frames": 0.6452,
-            "peaq_odg": -2.199,
+            "esr_preemphasis_db": -9.66,
+            "nmr_db": -5.01,
+            "disturbed_frames": 0.627,
+            "peaq_odg": -2.157,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1471,10 +1471,10 @@
               "Drive": 0.4,
               "Level": 0.8
             },
-            "esr_preemphasis_db": -4.38,
-            "nmr_db": -3.17,
-            "disturbed_frames": 0.7985,
-            "peaq_odg": -2.516,
+            "esr_preemphasis_db": -4.64,
+            "nmr_db": -3.57,
+            "disturbed_frames": 0.7457,
+            "peaq_odg": -2.561,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1484,10 +1484,10 @@
               "Drive": 0.5,
               "Level": 0.8
             },
-            "esr_preemphasis_db": -3.36,
-            "nmr_db": -2.96,
-            "disturbed_frames": 0.7929,
-            "peaq_odg": -2.502,
+            "esr_preemphasis_db": -3.48,
+            "nmr_db": -4.76,
+            "disturbed_frames": 0.5264,
+            "peaq_odg": -2.968,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1497,10 +1497,10 @@
               "Drive": 0.6,
               "Level": 0.8
             },
-            "esr_preemphasis_db": -2.97,
-            "nmr_db": -3.15,
-            "disturbed_frames": 0.7467,
-            "peaq_odg": -2.588,
+            "esr_preemphasis_db": -2.85,
+            "nmr_db": -4.73,
+            "disturbed_frames": 0.5,
+            "peaq_odg": -3.198,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1510,10 +1510,10 @@
               "Drive": 0.7,
               "Level": 0.8
             },
-            "esr_preemphasis_db": -2.08,
-            "nmr_db": -3.12,
-            "disturbed_frames": 0.7351,
-            "peaq_odg": -2.668,
+            "esr_preemphasis_db": -1.77,
+            "nmr_db": -4.45,
+            "disturbed_frames": 0.5239,
+            "peaq_odg": -3.244,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1523,10 +1523,10 @@
               "Drive": 0.8,
               "Level": 0.8
             },
-            "esr_preemphasis_db": -1.14,
-            "nmr_db": -3.31,
-            "disturbed_frames": 0.71,
-            "peaq_odg": -2.896,
+            "esr_preemphasis_db": -0.82,
+            "nmr_db": -4.35,
+            "disturbed_frames": 0.5585,
+            "peaq_odg": -3.474,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1536,10 +1536,10 @@
               "Drive": 0.9,
               "Level": 0.8
             },
-            "esr_preemphasis_db": -0.88,
-            "nmr_db": -4.13,
-            "disturbed_frames": 0.6005,
-            "peaq_odg": -3.427,
+            "esr_preemphasis_db": -0.47,
+            "nmr_db": -4.88,
+            "disturbed_frames": 0.5016,
+            "peaq_odg": -3.686,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           },
@@ -1551,8 +1551,8 @@
             },
             "esr_preemphasis_db": 0.91,
             "nmr_db": -5.36,
-            "disturbed_frames": 0.4152,
-            "peaq_odg": -3.804,
+            "disturbed_frames": 0.4176,
+            "peaq_odg": -3.802,
             "measured": "2026-10-30",
             "netlist_hash": "30cb3a81fba0e3f3"
           }
@@ -1576,20 +1576,20 @@
     },
     "orange-rockerverb-50-preamp": {
       "grade": "tin",
-      "score": 36.5,
-      "reason": "score 36: 0 of 1 settings close to a real device",
+      "score": 30.8,
+      "reason": "score 31: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
-        "netlist_hash": "cf01ceb36eb07e84",
+        "netlist_hash": "7420048ec1b97f2e",
         "solver": {
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 3308.0
+          "ns_per_sample": 3880.0
         },
         "ngspice": {
-          "db_48k": -26.3,
-          "db_192k": -42.3
+          "db_48k": -27.9,
+          "db_192k": -42.6
         },
         "controls": {
           "verified": 4,
@@ -1605,12 +1605,12 @@
               "Treble": 0.5,
               "Volume": 1.0
             },
-            "esr_preemphasis_db": -7.29,
-            "nmr_db": -6.4,
-            "disturbed_frames": 0.3926,
-            "peaq_odg": -2.785,
+            "esr_preemphasis_db": -2.32,
+            "nmr_db": -3.52,
+            "disturbed_frames": 0.8711,
+            "peaq_odg": -3.366,
             "measured": "2026-10-30",
-            "netlist_hash": "cf01ceb36eb07e84"
+            "netlist_hash": "7420048ec1b97f2e"
           },
           {
             "capture": "[PRE] Rockerverb Dirty - Gain 3, Bass 5, Mid 5, Treble 5.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
@@ -1621,12 +1621,12 @@
               "Treble": 0.5,
               "Volume": 1.0
             },
-            "esr_preemphasis_db": -11.11,
-            "nmr_db": 1.99,
-            "disturbed_frames": 0.6367,
-            "peaq_odg": -3.761,
+            "esr_preemphasis_db": -6.4,
+            "nmr_db": -7.86,
+            "disturbed_frames": 0.2296,
+            "peaq_odg": -3.179,
             "measured": "2026-10-30",
-            "netlist_hash": "cf01ceb36eb07e84"
+            "netlist_hash": "7420048ec1b97f2e"
           },
           {
             "capture": "[PRE] Rockerverb Dirty - Gain 7, Bass 5, Mid 5, Treble 5.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
@@ -1637,12 +1637,12 @@
               "Treble": 0.5,
               "Volume": 1.0
             },
-            "esr_preemphasis_db": -0.88,
-            "nmr_db": -6.12,
-            "disturbed_frames": 0.3163,
-            "peaq_odg": -3.438,
+            "esr_preemphasis_db": -0.64,
+            "nmr_db": -6.8,
+            "disturbed_frames": 0.2175,
+            "peaq_odg": -3.525,
             "measured": "2026-10-30",
-            "netlist_hash": "cf01ceb36eb07e84"
+            "netlist_hash": "7420048ec1b97f2e"
           },
           {
             "capture": "[PRE] Rockerverb Dirty - Gain 5, Bass 3, Mid 5, Treble 5.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
@@ -1653,12 +1653,12 @@
               "Treble": 0.5,
               "Volume": 1.0
             },
-            "esr_preemphasis_db": -7.36,
-            "nmr_db": -5.88,
-            "disturbed_frames": 0.4086,
-            "peaq_odg": -2.856,
+            "esr_preemphasis_db": -2.3,
+            "nmr_db": -3.51,
+            "disturbed_frames": 0.8726,
+            "peaq_odg": -3.366,
             "measured": "2026-10-30",
-            "netlist_hash": "cf01ceb36eb07e84"
+            "netlist_hash": "7420048ec1b97f2e"
           },
           {
             "capture": "[PRE] Rockerverb Dirty - Gain 5, Bass 7, Mid 5, Treble 5.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
@@ -1669,12 +1669,12 @@
               "Treble": 0.5,
               "Volume": 1.0
             },
-            "esr_preemphasis_db": -7.03,
-            "nmr_db": -6.99,
-            "disturbed_frames": 0.4036,
-            "peaq_odg": -2.608,
+            "esr_preemphasis_db": -2.27,
+            "nmr_db": -3.52,
+            "disturbed_frames": 0.8561,
+            "peaq_odg": -3.355,
             "measured": "2026-10-30",
-            "netlist_hash": "cf01ceb36eb07e84"
+            "netlist_hash": "7420048ec1b97f2e"
           },
           {
             "capture": "[PRE] Rockerverb Dirty - Gain 5, Bass 5, Mid 3, Treble 5.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
@@ -1685,12 +1685,12 @@
               "Treble": 0.5,
               "Volume": 1.0
             },
-            "esr_preemphasis_db": -7.29,
-            "nmr_db": -7.38,
-            "disturbed_frames": 0.3747,
-            "peaq_odg": -2.594,
+            "esr_preemphasis_db": -2.28,
+            "nmr_db": -3.53,
+            "disturbed_frames": 0.8677,
+            "peaq_odg": -3.375,
             "measured": "2026-10-30",
-            "netlist_hash": "cf01ceb36eb07e84"
+            "netlist_hash": "7420048ec1b97f2e"
           },
           {
             "capture": "[PRE] Rockerverb Dirty - Gain 5, Bass 5, Mid 7, Treble 5.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
@@ -1701,12 +1701,12 @@
               "Treble": 0.5,
               "Volume": 1.0
             },
-            "esr_preemphasis_db": -7.33,
-            "nmr_db": -5.59,
-            "disturbed_frames": 0.3942,
-            "peaq_odg": -2.966,
+            "esr_preemphasis_db": -2.34,
+            "nmr_db": -3.51,
+            "disturbed_frames": 0.8727,
+            "peaq_odg": -3.358,
             "measured": "2026-10-30",
-            "netlist_hash": "cf01ceb36eb07e84"
+            "netlist_hash": "7420048ec1b97f2e"
           },
           {
             "capture": "[PRE] Rockerverb Dirty - Gain 5, Bass 5, Mid 5, Treble 3.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
@@ -1717,12 +1717,12 @@
               "Treble": 0.3,
               "Volume": 1.0
             },
-            "esr_preemphasis_db": -7.36,
-            "nmr_db": -7.46,
-            "disturbed_frames": 0.3554,
-            "peaq_odg": -2.679,
+            "esr_preemphasis_db": -2.4,
+            "nmr_db": -3.6,
+            "disturbed_frames": 0.8603,
+            "peaq_odg": -3.34,
             "measured": "2026-10-30",
-            "netlist_hash": "cf01ceb36eb07e84"
+            "netlist_hash": "7420048ec1b97f2e"
           },
           {
             "capture": "[PRE] Rockerverb Dirty - Gain 5, Bass 5, Mid 5, Treble 7.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
@@ -1733,12 +1733,12 @@
               "Treble": 0.7,
               "Volume": 1.0
             },
-            "esr_preemphasis_db": -6.88,
-            "nmr_db": -5.21,
-            "disturbed_frames": 0.4195,
-            "peaq_odg": -2.95,
+            "esr_preemphasis_db": -2.17,
+            "nmr_db": -3.35,
+            "disturbed_frames": 0.8827,
+            "peaq_odg": -3.396,
             "measured": "2026-10-30",
-            "netlist_hash": "cf01ceb36eb07e84"
+            "netlist_hash": "7420048ec1b97f2e"
           },
           {
             "capture": "[PRE] Rockerverb Dirty - Gain 3, Bass 3, Mid 3, Treble 3.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
@@ -1749,12 +1749,12 @@
               "Treble": 0.3,
               "Volume": 1.0
             },
-            "esr_preemphasis_db": -10.94,
-            "nmr_db": 0.83,
-            "disturbed_frames": 0.6232,
-            "peaq_odg": -3.733,
+            "esr_preemphasis_db": -6.89,
+            "nmr_db": -8.42,
+            "disturbed_frames": 0.2338,
+            "peaq_odg": -3.33,
             "measured": "2026-10-30",
-            "netlist_hash": "cf01ceb36eb07e84"
+            "netlist_hash": "7420048ec1b97f2e"
           },
           {
             "capture": "[PRE] Rockerverb Dirty - Gain 7, Bass 7, Mid 7, Treble 7.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
@@ -1765,12 +1765,12 @@
               "Treble": 0.7,
               "Volume": 1.0
             },
-            "esr_preemphasis_db": -0.6,
-            "nmr_db": -6.15,
-            "disturbed_frames": 0.2875,
-            "peaq_odg": -3.414,
+            "esr_preemphasis_db": -0.7,
+            "nmr_db": -6.66,
+            "disturbed_frames": 0.2191,
+            "peaq_odg": -3.49,
             "measured": "2026-10-30",
-            "netlist_hash": "cf01ceb36eb07e84"
+            "netlist_hash": "7420048ec1b97f2e"
           },
           {
             "capture": "[PRE] Rockerverb Dirty - Gain 10, Bass 10, Mid 10, Treble 10.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
@@ -1781,12 +1781,12 @@
               "Treble": 1.0,
               "Volume": 1.0
             },
-            "esr_preemphasis_db": -0.67,
-            "nmr_db": -8.25,
-            "disturbed_frames": 0.0799,
-            "peaq_odg": -2.923,
+            "esr_preemphasis_db": 0.23,
+            "nmr_db": -8.06,
+            "disturbed_frames": 0.0857,
+            "peaq_odg": -2.996,
             "measured": "2026-10-30",
-            "netlist_hash": "cf01ceb36eb07e84"
+            "netlist_hash": "7420048ec1b97f2e"
           }
         ]
       }
@@ -1803,8 +1803,8 @@
     },
     "pro-co-rat": {
       "grade": "tin",
-      "score": 32.3,
-      "reason": "score 32: 0 of 1 settings close to a real device",
+      "score": 30.4,
+      "reason": "score 30: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
         "netlist_hash": "a2fccbb78b229d37",
@@ -1812,11 +1812,11 @@
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 933.0
+          "ns_per_sample": 1402.0
         },
         "ngspice": {
-          "db_48k": -31.3,
-          "db_192k": -60.7
+          "db_48k": -29.3,
+          "db_192k": -55.8
         },
         "controls": {
           "verified": 3,
@@ -1830,10 +1830,10 @@
               "Tone": 0.3,
               "Volume": 0.8
             },
-            "esr_preemphasis_db": -1.92,
-            "nmr_db": -1.63,
-            "disturbed_frames": 0.9713,
-            "peaq_odg": -3.524,
+            "esr_preemphasis_db": -1.4,
+            "nmr_db": 1.22,
+            "disturbed_frames": 0.9781,
+            "peaq_odg": -3.7,
             "measured": "2026-10-30",
             "netlist_hash": "a2fccbb78b229d37"
           },
@@ -1844,10 +1844,10 @@
               "Tone": 0.2,
               "Volume": 0.7
             },
-            "esr_preemphasis_db": -2.05,
-            "nmr_db": 1.61,
-            "disturbed_frames": 0.973,
-            "peaq_odg": -3.815,
+            "esr_preemphasis_db": -1.07,
+            "nmr_db": -2.45,
+            "disturbed_frames": 0.9781,
+            "peaq_odg": -3.721,
             "measured": "2026-10-30",
             "netlist_hash": "a2fccbb78b229d37"
           },
@@ -1858,10 +1858,10 @@
               "Tone": 0.9,
               "Volume": 0.8
             },
-            "esr_preemphasis_db": 0.13,
-            "nmr_db": 1.96,
-            "disturbed_frames": 0.9799,
-            "peaq_odg": -3.676,
+            "esr_preemphasis_db": -0.42,
+            "nmr_db": -1.28,
+            "disturbed_frames": 0.974,
+            "peaq_odg": -3.784,
             "measured": "2026-10-30",
             "netlist_hash": "a2fccbb78b229d37"
           },
@@ -1872,10 +1872,10 @@
               "Tone": 0.5,
               "Volume": 0.7
             },
-            "esr_preemphasis_db": 0.87,
-            "nmr_db": -1.5,
-            "disturbed_frames": 0.9652,
-            "peaq_odg": -3.792,
+            "esr_preemphasis_db": 1.96,
+            "nmr_db": -1.58,
+            "disturbed_frames": 0.9701,
+            "peaq_odg": -3.883,
             "measured": "2026-10-30",
             "netlist_hash": "a2fccbb78b229d37"
           },
@@ -1886,10 +1886,10 @@
               "Tone": 0.6,
               "Volume": 0.6
             },
-            "esr_preemphasis_db": 0.9,
-            "nmr_db": -2.09,
-            "disturbed_frames": 0.9586,
-            "peaq_odg": -3.828,
+            "esr_preemphasis_db": 1.68,
+            "nmr_db": -1.54,
+            "disturbed_frames": 0.9661,
+            "peaq_odg": -3.859,
             "measured": "2026-10-30",
             "netlist_hash": "a2fccbb78b229d37"
           },
@@ -1900,10 +1900,10 @@
               "Tone": 0.7,
               "Volume": 0.7
             },
-            "esr_preemphasis_db": 1.02,
-            "nmr_db": -1.84,
-            "disturbed_frames": 0.9835,
-            "peaq_odg": -3.804,
+            "esr_preemphasis_db": 1.09,
+            "nmr_db": -1.74,
+            "disturbed_frames": 0.981,
+            "peaq_odg": -3.815,
             "measured": "2026-10-30",
             "netlist_hash": "a2fccbb78b229d37"
           },
@@ -1914,10 +1914,10 @@
               "Tone": 0.9,
               "Volume": 0.9
             },
-            "esr_preemphasis_db": 0.31,
-            "nmr_db": -1.12,
+            "esr_preemphasis_db": 0.21,
+            "nmr_db": -1.16,
             "disturbed_frames": 1.0,
-            "peaq_odg": -3.312,
+            "peaq_odg": -3.311,
             "measured": "2026-10-30",
             "netlist_hash": "a2fccbb78b229d37"
           },
@@ -1928,10 +1928,10 @@
               "Tone": 0.2,
               "Volume": 0.9
             },
-            "esr_preemphasis_db": -0.2,
-            "nmr_db": -1.66,
-            "disturbed_frames": 0.9728,
-            "peaq_odg": -2.749,
+            "esr_preemphasis_db": -0.18,
+            "nmr_db": -1.79,
+            "disturbed_frames": 0.9654,
+            "peaq_odg": -2.735,
             "measured": "2026-10-30",
             "netlist_hash": "a2fccbb78b229d37"
           }
@@ -2000,11 +2000,11 @@
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 977.0
+          "ns_per_sample": 1915.0
         },
         "ngspice": {
-          "db_48k": -115.4,
-          "db_192k": -114.6
+          "db_48k": -116.1,
+          "db_192k": -114.9
         },
         "controls": {
           "verified": 2,
@@ -2037,8 +2037,8 @@
     },
     "robine-swell": {
       "grade": "bronze",
-      "score": 86.6,
-      "reason": "score 87, held at bronze: 0 of 1 settings close to a real device",
+      "score": 83.3,
+      "reason": "score 83, held at bronze: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
         "netlist_hash": "272a72002559cd4e",
@@ -2046,11 +2046,11 @@
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 778.0
+          "ns_per_sample": 1154.0
         },
         "ngspice": {
-          "db_48k": -42.8,
-          "db_192k": -71.5
+          "db_48k": -38.6,
+          "db_192k": -63.7
         },
         "controls": {
           "verified": 2,
@@ -2083,7 +2083,7 @@
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 669.0
+          "ns_per_sample": 1023.0
         },
         "ngspice": {
           "db_48k": -41.9,
@@ -2120,20 +2120,20 @@
     },
     "triode-stage": {
       "grade": "bronze",
-      "score": 95.7,
+      "score": 95.6,
       "reason": "score 96, held at bronze: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
-        "netlist_hash": "2b4f0038017de078",
+        "netlist_hash": "892300be0fd90314",
         "solver": {
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 534.0
+          "ns_per_sample": 504.0
         },
         "ngspice": {
-          "db_48k": -54.5,
-          "db_192k": -75.7
+          "db_48k": -54.4,
+          "db_192k": -75.4
         },
         "controls": {
           "verified": 1,
@@ -2142,106 +2142,106 @@
       }
     },
     "vox-ac30-top-boost": {
-      "grade": "tin",
-      "score": 33.4,
-      "reason": "score 33: 0 of 1 settings close to a real device",
+      "grade": "bronze",
+      "score": 40.7,
+      "reason": "score 41: 0 of 1 settings close to a real device",
       "evidence": {
         "measured": "2026-10-30",
-        "netlist_hash": "2e46abc95c405d98",
+        "netlist_hash": "be016ef30883403c",
         "solver": {
           "builds": true,
           "finite": true,
           "unconverged": 0,
-          "ns_per_sample": 18045.0
+          "ns_per_sample": 17908.0
         },
         "ngspice": {
-          "db_48k": -27.1,
-          "db_192k": -48.7
+          "db_48k": -40.1,
+          "db_192k": -65.2
         },
         "controls": {
-          "verified": 3,
-          "total": 3
+          "verified": 4,
+          "total": 4
         },
         "devices": [
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V2_TC0_B5_T5_NOON_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
             "setting": {
-              "Bass": 0.247,
+              "Bass": 0.5,
               "Cut": 0.0,
               "Master": 1.0,
-              "Treble": 0.247,
-              "Volume": 0.1138
+              "Treble": 0.5,
+              "Volume": 0.2
             },
-            "esr_preemphasis_db": -2.87,
-            "nmr_db": 4.78,
-            "disturbed_frames": 0.9527,
-            "peaq_odg": -3.876,
+            "esr_preemphasis_db": -2.86,
+            "nmr_db": 4.58,
+            "disturbed_frames": 0.9612,
+            "peaq_odg": -3.879,
             "measured": "2026-10-30",
-            "netlist_hash": "2e46abc95c405d98"
+            "netlist_hash": "be016ef30883403c"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V2_TC10_B5_T5_NOON_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
             "setting": {
-              "Bass": 0.247,
+              "Bass": 0.5,
               "Cut": 1.0,
               "Master": 1.0,
-              "Treble": 0.247,
-              "Volume": 0.1138
+              "Treble": 0.5,
+              "Volume": 0.2
             },
-            "esr_preemphasis_db": -4.41,
-            "nmr_db": 2.96,
-            "disturbed_frames": 0.9799,
-            "peaq_odg": -3.886,
+            "esr_preemphasis_db": -4.22,
+            "nmr_db": 3.2,
+            "disturbed_frames": 0.9815,
+            "peaq_odg": -3.889,
             "measured": "2026-10-30",
-            "netlist_hash": "2e46abc95c405d98"
+            "netlist_hash": "be016ef30883403c"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V3_TC0_B7_T7_PUSH_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
             "setting": {
-              "Bass": 0.6855,
+              "Bass": 0.7,
               "Cut": 0.0,
               "Master": 1.0,
-              "Treble": 0.6855,
-              "Volume": 0.1623
+              "Treble": 0.7,
+              "Volume": 0.3
             },
-            "esr_preemphasis_db": -1.98,
-            "nmr_db": 3.98,
-            "disturbed_frames": 0.8043,
-            "peaq_odg": -3.815,
+            "esr_preemphasis_db": -2.56,
+            "nmr_db": 3.13,
+            "disturbed_frames": 0.8491,
+            "peaq_odg": -3.817,
             "measured": "2026-10-30",
-            "netlist_hash": "2e46abc95c405d98"
+            "netlist_hash": "be016ef30883403c"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V3_TC4_B1_T5_STREETS_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
             "setting": {
-              "Bass": 0.0601,
+              "Bass": 0.1,
               "Cut": 0.4,
               "Master": 1.0,
-              "Treble": 0.247,
-              "Volume": 0.1623
+              "Treble": 0.5,
+              "Volume": 0.3
             },
-            "esr_preemphasis_db": -2.04,
-            "nmr_db": 0.5,
-            "disturbed_frames": 0.8134,
-            "peaq_odg": -3.755,
+            "esr_preemphasis_db": -2.33,
+            "nmr_db": -0.54,
+            "disturbed_frames": 0.8416,
+            "peaq_odg": -3.738,
             "measured": "2026-10-30",
-            "netlist_hash": "2e46abc95c405d98"
+            "netlist_hash": "be016ef30883403c"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V5_TC0_B5_T5_NOON_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
             "setting": {
-              "Bass": 0.247,
+              "Bass": 0.5,
               "Cut": 0.0,
               "Master": 1.0,
-              "Treble": 0.247,
-              "Volume": 0.247
+              "Treble": 0.5,
+              "Volume": 0.5
             },
-            "esr_preemphasis_db": -2.37,
-            "nmr_db": 1.79,
-            "disturbed_frames": 0.6025,
-            "peaq_odg": -3.822,
+            "esr_preemphasis_db": -3.24,
+            "nmr_db": 1.48,
+            "disturbed_frames": 0.6124,
+            "peaq_odg": -3.815,
             "measured": "2026-10-30",
-            "netlist_hash": "2e46abc95c405d98"
+            "netlist_hash": "be016ef30883403c"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V5_TC0_B10_T10_CRANKED_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
@@ -2250,62 +2250,62 @@
               "Cut": 0.0,
               "Master": 1.0,
               "Treble": 1.0,
-              "Volume": 0.247
+              "Volume": 0.5
             },
-            "esr_preemphasis_db": -1.34,
-            "nmr_db": 4.48,
-            "disturbed_frames": 0.4802,
-            "peaq_odg": -3.765,
+            "esr_preemphasis_db": -2.55,
+            "nmr_db": 3.02,
+            "disturbed_frames": 0.4917,
+            "peaq_odg": -3.691,
             "measured": "2026-10-30",
-            "netlist_hash": "2e46abc95c405d98"
+            "netlist_hash": "be016ef30883403c"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V5_TC7_B7_T4_WARM_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
             "setting": {
-              "Bass": 0.6855,
+              "Bass": 0.7,
               "Cut": 0.7,
               "Master": 1.0,
-              "Treble": 0.2064,
-              "Volume": 0.247
+              "Treble": 0.4,
+              "Volume": 0.5
             },
-            "esr_preemphasis_db": -2.65,
-            "nmr_db": -0.02,
-            "disturbed_frames": 0.6228,
-            "peaq_odg": -3.815,
+            "esr_preemphasis_db": -0.7,
+            "nmr_db": -0.33,
+            "disturbed_frames": 0.6807,
+            "peaq_odg": -3.833,
             "measured": "2026-10-30",
-            "netlist_hash": "2e46abc95c405d98"
+            "netlist_hash": "be016ef30883403c"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V7_TC0_B5_T5_NOON_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
             "setting": {
-              "Bass": 0.247,
+              "Bass": 0.5,
               "Cut": 0.0,
               "Master": 1.0,
-              "Treble": 0.247,
-              "Volume": 0.6855
+              "Treble": 0.5,
+              "Volume": 0.7
             },
-            "esr_preemphasis_db": -2.01,
-            "nmr_db": 5.85,
-            "disturbed_frames": 0.5949,
-            "peaq_odg": -3.877,
+            "esr_preemphasis_db": -2.35,
+            "nmr_db": 6.57,
+            "disturbed_frames": 0.6023,
+            "peaq_odg": -3.878,
             "measured": "2026-10-30",
-            "netlist_hash": "2e46abc95c405d98"
+            "netlist_hash": "be016ef30883403c"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V8_TC0_B1_T6_LOCUT_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
             "setting": {
-              "Bass": 0.0601,
+              "Bass": 0.1,
               "Cut": 0.0,
               "Master": 1.0,
-              "Treble": 0.5128,
-              "Volume": 0.8135
+              "Treble": 0.6,
+              "Volume": 0.8
             },
-            "esr_preemphasis_db": -3.9,
-            "nmr_db": 2.82,
-            "disturbed_frames": 0.3748,
-            "peaq_odg": -3.766,
+            "esr_preemphasis_db": -1.08,
+            "nmr_db": 3.15,
+            "disturbed_frames": 0.3435,
+            "peaq_odg": -3.74,
             "measured": "2026-10-30",
-            "netlist_hash": "2e46abc95c405d98"
+            "netlist_hash": "be016ef30883403c"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V8_TC2_B0_T0_MIDS_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
@@ -2314,14 +2314,14 @@
               "Cut": 0.2,
               "Master": 1.0,
               "Treble": 0.0,
-              "Volume": 0.8135
+              "Volume": 0.8
             },
-            "esr_preemphasis_db": -1.54,
-            "nmr_db": 3.98,
-            "disturbed_frames": 0.387,
-            "peaq_odg": -3.8,
+            "esr_preemphasis_db": -2.16,
+            "nmr_db": 4.27,
+            "disturbed_frames": 0.3705,
+            "peaq_odg": -3.773,
             "measured": "2026-10-30",
-            "netlist_hash": "2e46abc95c405d98"
+            "netlist_hash": "be016ef30883403c"
           },
           {
             "capture": "SLAMMIN_VOX_AC30_TB_V10_TC0_B10_T10_FULLCRANK_S.nam (TONE3000 #31267, VOX AC30 CH [Hyper Accuracy+] by slamminmofo, Suhr Reactive Load; input 12.24 dBu from the capture's calibration metadata; Volume, Treble, Bass mapped through a 10 %-at-half A-taper, Tone Cut linear, Master at max)",
@@ -2332,12 +2332,12 @@
               "Treble": 1.0,
               "Volume": 1.0
             },
-            "esr_preemphasis_db": -0.99,
-            "nmr_db": -0.35,
-            "disturbed_frames": 0.4086,
-            "peaq_odg": -3.762,
+            "esr_preemphasis_db": -1.62,
+            "nmr_db": -0.42,
+            "disturbed_frames": 0.4349,
+            "peaq_odg": -3.726,
             "measured": "2026-10-30",
-            "netlist_hash": "2e46abc95c405d98"
+            "netlist_hash": "be016ef30883403c"
           }
         ]
       }

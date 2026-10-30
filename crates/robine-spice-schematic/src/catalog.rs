@@ -94,6 +94,9 @@ fn defaults(kind: &str) -> Option<(&'static str, Vec<(&'static str, String)>)> {
             "V",
             vec![
                 ("Model", s("DempwolfZolzer")),
+                // LiveSPICE's µ, the one of its Child-Langmuir 12AX7 (with
+                // `K` below). With the Dempwolf–Zölzer fit below, the import
+                // runs on the paper's µ instead (`dempwolf_zolzer_mu`).
                 ("Mu", s("83.5")),
                 ("K", s("1.73E-06")),
                 ("Ex", s("1.4")),

@@ -1,7 +1,7 @@
 Dumble Overdrive Special 1997 (whole amp, into a load)
 * grade: bronze
-* grade-why: score 81, held at bronze: 0 of 1 settings close to a real device
-* grade-facts: score=81 ngspice=-35.8 compared=0 close=0
+* grade-why: score 89, held at bronze: 0 of 1 settings close to a real device
+* grade-facts: score=89 ngspice=-45.8 compared=0 close=0
 * rated: 50 W into 8 ohm
 *   (the trace: "50 W, 2 x EL34"). Its output is the voltage on its load; whoever plays it
 *   brings it to a line level, as a load box does (ENG-016.8).
@@ -283,7 +283,10 @@ PCh5 xo pre pre 1e7 gang=Channel pos=0
 PCh6 xo xo 0 1e8 gang=Channel pos=0
 PCh7 m s2 s2 3e6 gang=Channel pos=0
 PCh8 s2 s2 0 1e7 gang=Channel pos=0
-.model u_12ax7 DZTRIODE(G=2.242e-3 MU=8.35e1 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* 12AX7: Dempwolf and Zolzer, "A physically-motivated triode model for circuit
+* simulations", DAFx-11, Table 1, RSD-1 (https://dafx.de/paper-archive/2011/Papers/76_e.pdf).
+* MU is the paper's 103.2; the 83.5 it was is LiveSPICE's Child-Langmuir mu.
+.model u_12ax7 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
 * EL34: Koren pentode parameters of LiveSPICE's "EL34-JJ", as in
 * marshall-jcm800-2203.cir (Circuit/Components/Tubes.xml,
 * github.com/dsharlet/LiveSPICE, MIT), with Koren's grid: RGK = 1k.

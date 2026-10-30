@@ -16,26 +16,52 @@ pub(crate) const GROUND: usize = 0;
 pub enum Taper {
     /// Resistance proportional to the position ("B" pots).
     Linear,
-    /// Slow start, fast finish ("A" / audio pots).
+    /// Slow start, fast finish ("A" / audio pots): 10 % of the track at
+    /// half rotation.
     Log,
-    /// Fast start, slow finish ("C" pots).
+    /// Fast start, slow finish ("C" pots): the mirror of `Log`, 90 % at half.
     AntiLog,
 }
 
+/// Share of the track of an "A" (audio) potentiometer at half rotation.
+///
+/// CTS, Series 450G guitar potentiometer datasheet ("CTS Guitar Series 24mm
+/// Potentiometer Series 450G"), taper table, "% Resistance @ 50% Rotation":
+/// audio taper code A = 10 % (the others are C 5 %, B 15 %, BD 20 %,
+/// H 25 %, J 30 %; linear 50 %), at
+/// <https://www.mouser.com/datasheet/2/96/450g-786248.pdf>.
+pub(crate) const AUDIO_AT_HALF: f64 = 0.10;
+
 impl Taper {
     /// Fraction of the total resistance between the low end and the wiper
-    /// for a position in `0..=1`.
+    /// for a position (the rotation) in `0..=1`.
     ///
     /// The position is kept away from the end stops (0.001 and 0.999) so
-    /// that neither half of the track ever becomes a dead short. The curves
-    /// are the ones LiveSPICE uses.
+    /// that neither half of the track ever becomes a dead short.
+    ///
+    /// `Log` is the audio law of a datasheet, not an ideal logarithm: the
+    /// datasheet gives one point, the share of the track at 50 % rotation
+    /// ([`AUDIO_AT_HALF`]), and a carbon audio track is two regions of
+    /// constant resistivity that meet at about 50 % of the rotation
+    /// (<https://en.wikipedia.org/wiki/Potentiometer>, "Logarithmic
+    /// potentiometer"), so the law is two straight lines through that
+    /// point: 0 to 10 % over the first half of the rotation, 10 to 100 %
+    /// over the second. (It
+    /// was LiveSPICE's `(e^(2x) - 1) / (e^2 - 1)`, 27 % at half: no
+    /// datasheet's "A".) `AntiLog` is its mirror.
     pub fn fraction(self, position: f64) -> f64 {
         let x = position.clamp(1e-3, 1.0 - 1e-3);
-        let e2 = 2.0f64.exp();
+        let audio = |x: f64| {
+            if x <= 0.5 {
+                2.0 * AUDIO_AT_HALF * x
+            } else {
+                AUDIO_AT_HALF + 2.0 * (1.0 - AUDIO_AT_HALF) * (x - 0.5)
+            }
+        };
         match self {
             Taper::Linear => x,
-            Taper::Log => (e2.powf(x) - 1.0) / (e2 - 1.0),
-            Taper::AntiLog => 1.0 - (e2.powf(1.0 - x) - 1.0) / (e2 - 1.0),
+            Taper::Log => audio(x),
+            Taper::AntiLog => 1.0 - audio(1.0 - x),
         }
     }
 
@@ -452,10 +478,13 @@ fn model_spec(kind: &str) -> Option<ModelSpec> {
             ("lambda", 0.0, Zero),
             ("is", 1e-14, Pos),
         ],
-        // Defaults are Dempwolf and Zölzer's fit of a 12AX7.
+        // Defaults are Dempwolf and Zölzer's fit of a 12AX7: "A
+        // physically-motivated triode model for circuit simulations",
+        // DAFx-11, Table 1, column RSD-1. Its mu is 103.2; LiveSPICE's 83.5
+        // is the mu of its Child-Langmuir 12AX7, not of this fit.
         "dztriode" => &[
             ("g", 2.242e-3, Pos),
-            ("mu", 83.5, Pos),
+            ("mu", 103.2, Pos),
             ("gamma", 1.26, Pos),
             ("c", 3.4, Pos),
             ("gg", 6.177e-4, Pos),
@@ -1991,5 +2020,23 @@ mod tests {
         }
         assert!(Taper::Log.fraction(0.5) < 0.5);
         assert!(Taper::AntiLog.fraction(0.5) > 0.5);
+    }
+
+    #[test]
+    fn an_audio_taper_is_the_datasheet_s_ten_percent_at_half() {
+        assert!((Taper::Log.fraction(0.5) - 0.10).abs() < 1e-12);
+        assert!((Taper::AntiLog.fraction(0.5) - 0.90).abs() < 1e-12);
+        // Two straight segments: a quarter turn is 5 %, three quarters 55 %.
+        assert!((Taper::Log.fraction(0.25) - 0.05).abs() < 1e-12);
+        assert!((Taper::Log.fraction(0.75) - 0.55).abs() < 1e-12);
+        let mut last = 0.0;
+        for i in 0..=1000 {
+            let x = f64::from(i) / 1000.0;
+            let (a, c) = (Taper::Log.fraction(x), Taper::AntiLog.fraction(x));
+            assert!(a >= last, "not monotonic at {x}");
+            assert!((a + Taper::AntiLog.fraction(1.0 - x) - 1.0).abs() < 1e-12);
+            assert!(c >= a);
+            last = a;
+        }
     }
 }

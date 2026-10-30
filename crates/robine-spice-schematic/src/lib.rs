@@ -312,6 +312,31 @@ fn element_name(letter: char, name: &str) -> String {
     }
 }
 
+/// Dempwolf and Zölzer's 12AX7, "A physically-motivated triode model for
+/// circuit simulations", DAFx-11, Table 1, column RSD-1: `G, γ, C, Gg, ξ,
+/// Cg, Ig0`, and its µ.
+const RSD1: ([f64; 7], f64) = (
+    [2.242e-3, 1.26, 3.4, 6.177e-4, 1.314, 9.901, 8.025e-8],
+    103.2,
+);
+
+/// The µ of a Dempwolf–Zölzer triode. LiveSPICE keeps one `Mu` per triode,
+/// shared by all its models, and its 12AX7 carries the Child-Langmuir µ
+/// (83.5, with `K` 1.73e-6) beside the Dempwolf–Zölzer fit; the fit was
+/// made with its own µ. So a triode whose other parameters are the paper's
+/// RSD-1 gets the paper's µ, 103.2; any other fit keeps the schematic's.
+fn dempwolf_zolzer_mu(fit: &[f64; 7], mu: f64) -> f64 {
+    let same = fit
+        .iter()
+        .zip(RSD1.0)
+        .all(|(a, b)| (a - b).abs() <= 1e-9 * b.abs());
+    if same {
+        RSD1.1
+    } else {
+        mu
+    }
+}
+
 fn model_name(prefix: &str, part: Option<&String>, index: usize) -> String {
     match part.map(|p| p.trim()).filter(|p| !p.is_empty()) {
         Some(part) => format!(
@@ -768,19 +793,33 @@ impl Schematic {
                     let q = |key: &str| s.quantity(key);
                     let part = model_name("u", s.attrs.get("PartNumber"), index);
                     let (model, definition) = match s.attr("Model")? {
-                        "DempwolfZolzer" => (
-                            part,
-                            format!(
-                                "DZTRIODE(G={:e} MU={:e} GAMMA={:e} C={:e} GG={:e} XI={:e} CG={:e} IG0={:e})",
-                                q("G")?, q("Mu")?, q("Gamma")?, q("C")?, q("Gg")?, q("Xi")?, q("Cg")?, q("Ig0")?
-                            ),
-                        ),
+                        "DempwolfZolzer" => {
+                            let fit = [
+                                q("G")?,
+                                q("Gamma")?,
+                                q("C")?,
+                                q("Gg")?,
+                                q("Xi")?,
+                                q("Cg")?,
+                                q("Ig0")?,
+                            ];
+                            (
+                                part,
+                                format!(
+                                    "DZTRIODE(G={:e} MU={:e} GAMMA={:e} C={:e} GG={:e} XI={:e} CG={:e} IG0={:e})",
+                                    fit[0], dempwolf_zolzer_mu(&fit, q("Mu")?), fit[1], fit[2], fit[3], fit[4], fit[5], fit[6]
+                                ),
+                            )
+                        }
                         "ChildLangmuir" => (
                             format!("{part}_cl"),
                             format!("CLTRIODE(MU={:e} K={:e})", q("Mu")?, q("K")?),
                         ),
                         other => {
-                            return Err(format!("`{}`: triode model `{other}` is not supported", s.name()))
+                            return Err(format!(
+                                "`{}`: triode model `{other}` is not supported",
+                                s.name()
+                            ))
                         }
                     };
                     models.insert(model.clone(), definition);
@@ -949,6 +988,14 @@ impl Schematic {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_papers_12ax7_gets_the_papers_mu_and_another_fit_keeps_its_own() {
+        assert_eq!(dempwolf_zolzer_mu(&RSD1.0, 83.5), 103.2);
+        let mut other = RSD1.0;
+        other[0] = 1.371e-3;
+        assert_eq!(dempwolf_zolzer_mu(&other, 83.5), 83.5);
+    }
 
     #[test]
     fn quantities() {

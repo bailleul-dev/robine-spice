@@ -1,7 +1,7 @@
 Fulltone OCD
 * grade: tin
-* grade-why: score 36: 0 of 1 settings close to a real device
-* grade-facts: score=36 ngspice=-35.4 compared=7 close=0
+* grade-why: score 40: 0 of 1 settings close to a real device
+* grade-facts: score=40 ngspice=-35.0 compared=7 close=0
 * Written by hand for robine-spice. A model of the Fulltone OCD (Obsessive
 * Compulsive Drive) V1, revision 1.7 (1.6 and 1.7 differ only in their supply
 * filter caps), the revision built longest (about 75 000 units).

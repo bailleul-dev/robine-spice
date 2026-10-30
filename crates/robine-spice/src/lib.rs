@@ -58,7 +58,7 @@
 //! | `U<name> plate grid cathode <model>` | triode, `.model <m> DZTRIODE(G= MU= GAMMA= C= GG= XI= CG= IG0=)` or `CLTRIODE(MU= K=)` |
 //! | `U<name> plate grid screen cathode <model>` | pentode, `.model <m> PENTODE(MU= EX= KG1= KG2= KP= KVB= RGK= VG= KN=)` |
 //! | `X<name> nodes... <subckt>` | subcircuit instance, `.subckt <s> ports...` / `.ends` |
-//! | `P<name> high wiper low <ohms> [taper=lin\|log\|antilog] [pos=0..1]` | potentiometer |
+//! | `P<name> high wiper low <ohms> [taper=lin\|log\|antilog] [pos=0..1]` | potentiometer; `pos` is the rotation, `log` an "A" taper (10 % of the track at half rotation, CTS 450G datasheet), `antilog` its mirror |
 //! | `A<name> + - c+ c- delay=<seconds>` | delay line: a source repeating the control voltage later |
 //! | `A<name> + - c+ c- min=<s> max=<s> [pos=0..1]` | the same, its delay time being a control |
 //! | `A<name> + - c+ c- min=<s> max=<s> [pos=0..1] sweep=<node>` | the same, its delay time also swept by a voltage |

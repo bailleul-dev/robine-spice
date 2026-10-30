@@ -112,8 +112,12 @@ make grade-device CIRCUIT=<circuit>.cir CAPTURE="<capture, where from>" \
   reports it (`gain_db`); a large one is a finding about the level, or the
   output stage, or the capture.
 * **Settings.** `--set` takes positions from 0 to 1 of the circuit's
-  controls. Give the settings of the pedal when it was captured, converted
-  to positions with the taper (a log pot at "5" is not 0.5). Controls
+  controls. Give the settings of the pedal when it was captured, as the
+  rotation of each knob: "5" on a 0–10 knob is 0.5, whatever its taper,
+  because the netlist's `taper=` turns the rotation into the share of the
+  track (`log` is an "A" pot, 10 % at half rotation, from the CTS 450G
+  datasheet; `antilog` its mirror). Never put a knob through a taper
+  yourself as well: the taper would count twice. Controls
   you leave out stay at the netlist default, so name every control the
   capture fixed.
 * **What a poor result is.** Read `judge` before the numbers: it names the
