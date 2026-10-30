@@ -1,6 +1,7 @@
 Orange Rockerverb 50 preamp
-* grade: unknown
-* grade-why: not measured
+* grade: tin
+* grade-why: score 36: 0 of 1 settings close to a real device
+* grade-facts: score=36 ngspice=-26.3 compared=12 close=0
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Orange Rockerverb 50 Preamp.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 R9 n1 n2 1e4
@@ -15,7 +16,8 @@ C13 n10 n8 2.2e-9
 C14 n5 0 1e-5
 R26 n2 n11 1e5
 R27 n12 0 2.2e3
-PGain2 n13 n14 0 1e6 taper=log pos=0.6
+PGain2 n13 n14 0 1e6 taper=log pos=0.6 gang=Gain
+* PGain1 and PGain2 are the two sections of one dual pot (LiveSPICE Group="Gain"; Orange ORA-CD204 RV4-A/RV4-B, 1M A dual): one control, Gain
 R30 n7 n15 2.2e5
 C16 n16 n15 1e-10
 R31 n10 n13 2.2e5
@@ -31,7 +33,9 @@ C24 n19 n22 5.6e-10
 C25 n20 n23 2.2e-8
 C26 n18 n23 2.2e-8
 R43 n22 n23 3.9e4
-PVolume n21 out 0 1e6 taper=lin pos=0.5
+PVolume n21 out 0 5e5 taper=log pos=0.5
+* PVolume: 500k A as RV8 on Orange's Rockerverb preamp schematic ORA-CD204 sheet 1 (2004); the LiveSPICE drawing had 1M lin.
+* Its total resistance loads the tone stack (about 0.9 dB less at 40 Hz than at 12 kHz against 1M).
 V8 n1 0 DC 4e2
 UV9 n4 n6 n5 u_12ax7
 UV10 n8 n16 n9 u_12ax7
@@ -40,7 +44,7 @@ UV12 n22 n24 n25 u_12ax7
 R1 n15 0 2.2e5
 C2 n15 0 4.7e-10
 C3 n9 0 1e-5
-PGain1 n15 n16 0 1e6 taper=log pos=0.6
+PGain1 n15 n16 0 1e6 taper=log pos=0.6 gang=Gain
 C5 n12 0 1e-5
 R3 n25 0 1.5e3
 R4 n2 n22 1e5
@@ -49,6 +53,21 @@ R6 n26 n24 4.7e5
 C7 n11 n26 4.7e-9
 C4 n3 n8 1e-10
 C6 n2 n11 1e-10
+* Interelectrode capacitances of each 12AX7 section (RCA/GE 12AX7 data: grid-plate 1.7 pF, input 1.6 pF,
+* output 0.46 pF unit 1 / 0.34 pF unit 2; 0.46 used for all). The DZTRIODE model has none, and without them
+* the Miller pole of each stage (grid fed from 200-500 kOhm) is missing: the treble above 3 kHz was 4-11 dB too high.
+CGP9 n6 n4 1.7e-12
+CGK9 n6 n5 1.6e-12
+CPK9 n4 n5 4.6e-13
+CGP10 n16 n8 1.7e-12
+CGK10 n16 n9 1.6e-12
+CPK10 n8 n9 4.6e-13
+CGP11 n14 n11 1.7e-12
+CGK11 n14 n12 1.6e-12
+CPK11 n11 n12 4.6e-13
+CGP12 n24 n22 1.7e-12
+CGK12 n24 n25 1.6e-12
+CPK12 n22 n25 4.6e-13
 .model u_12ax7 DZTRIODE(G=2.242e-3 MU=8.35e1 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
 .input V7
 .output out

@@ -1,0 +1,167 @@
+Marshall JCM800 2203 (whole amp, into a load)
+* grade: tin
+* grade-why: score 3: 0 of 1 settings close to a real device
+* grade-facts: score=3 compared=7 close=0
+* The preamp is `marshall-jcm800-2203-preamp.cir` (converted from the
+* LiveSPICE schematic "Marshall JCM800 2203 Preamp.schx", MIT, (c) Dillon
+* Sharlet), checked against Marshall's own drawings: "2203 STD Preamp" and
+* "2203 STD Output Stage & PSU" (issue 4-6, 1988) and the reissue "2203-01"
+* (DWG 2203-01-60-02, issue 5, 29-4-03). Where the LiveSPICE file and the
+* drawings disagree, the drawings win and the line says so.
+* Everything after the Master is added from those drawings: long-tail-pair
+* phase inverter with the Presence in its feedback loop, 4 x EL34 in fixed
+* bias, output transformer, load.
+* Known topology differences, not modelled:
+* - B+ and screen supplies are ideal sources: no rectifier, no choke, no sag.
+*   Voltages are Mark Huss's measured JCM800 2204 chart (mhuss.com/MyJCM/
+*   JCM800_2204.gif: B+ 468 V, screen node 467 V, then 10k droppers).
+* - the reissue's effects-loop card is taken as bypassed (Master wiper
+*   straight to the inverter, as on the 1988 drawing).
+* - output transformer: ideal, centre-tapped, with a magnetising inductance
+*   and a leakage inductance per half; no winding capacitance. Its ratio is a
+*   100 W Marshall's 1.7k plate-to-plate to the 4 ohm tap (Drake 1202-132,
+*   1.75k, 4/8/16). Inductances and winding resistances are typical values,
+*   not measured on this transformer.
+* - load: the captures were made into an "AZG Loadbox"; no description of
+*   that box could be found, so the load is resistive and matched (a matched
+*   resistor on any tap reflects the same 1.7k; the 4 ohm tap is drawn
+*   because the feedback is taken from it).
+*
+* ---- preamp (V1, V2): node names kept from the LiveSPICE file ----
+* High input: 1M to ground, 68k grid stopper (R45, R47 reissue)
+R20 in 0 1e6
+R23 in n10 6.8e4
+V7 in 0 DC 0
+* V1a: 100k plate, 2k7 || 680n cathode
+UV9 n8 n10 n9 u_12ax7
+R19 n7 n8 1e5
+R2 n9 0 2.7e3
+C14 n9 0 6.8e-7
+C1 n11 n8 2.2e-8
+* 470k || 470p into the Gain pot, 1n across its top half (R9 C6 C27 reissue).
+* LiveSPICE had the 470p in series with a 47k (R33): on neither drawing.
+R30 n11 n16 4.7e5
+C15 n11 n16 4.7e-10
+C16 n16 n1 1e-9
+PGain n16 n1 0 1e6 taper=log pos=0.5
+* V1b: grid straight on the Gain wiper (both drawings). LiveSPICE had a 68k
+* grid stopper (R8) here that neither drawing shows.
+UV10 n12 n1 n13 u_12ax7
+R24 n7 n12 1e5
+R25 n13 0 1e4
+C13 n5 n12 2.2e-8
+R32 n5 n6 4.7e5
+C12 n5 n6 4.7e-10
+R31 n6 0 4.7e5
+* V2a: 100k plate, 820R unbypassed; V2b cathode follower, 100k
+UV11 n14 n6 n15 u_12ax7
+R26 n4 n14 1e5
+R27 n15 0 8.2e2
+UV12 n4 n14 n23 u_12ax7
+R44 n23 0 1e5
+* Tone stack: 470p, 33k, 22n, 22n; Treble B250K, Bass A1M, Middle B25K
+* (reissue values; the 1988 drawing has 220k and 22k)
+C24 n20 n23 4.7e-10
+R43 n23 n24 3.3e4
+C25 n21 n24 2.2e-8
+C26 n19 n24 2.2e-8
+PTreble n20 n22 n21 2.5e5 taper=lin pos=0.5
+PBass n21 n21 n18 1e6 taper=log pos=0.5
+PMiddle n18 n19 0 2.5e4 taper=lin pos=0.5
+* Master: A1M (reissue VR4), "1M log" (1988 VR2). LiveSPICE had it linear.
+PMaster n22 nm 0 1e6 taper=log pos=0.5
+*
+* ---- HT: ideal sources, then the preamp droppers (10k 1W each) ----
+VBplus nbp 0 DC 468
+VScreen nsc 0 DC 467
+* screen node -> 10k -> inverter node (C24 50u+50u) -> 10k (R15) -> V2 node
+* (50u) -> 10k (R14) -> V1 node (50u). LiveSPICE fed the V2 node from an
+* ideal 400 V through 10k, with 22u caps.
+RHT nsc n3 1e4
+CHT n3 0 1e-4
+R9 n3 n4 1e4
+C19 n4 0 5e-5
+R42 n4 n7 1e4
+C23 n7 0 5e-5
+*
+* ---- phase inverter V3 (ECC83 long tail pair) ----
+* C11 22n in; grid leaks R16 R19 1M to the tail top; R17 470R cathode bias;
+* R20 10k tail into the feedback node, R18 4k7 to ground; the second grid
+* returned to the feedback node by C13 100n.
+CPI ngi nm 2.2e-8
+RG1 ngi npa 1e6
+RG2 ngi2 npa 1e6
+CG2 ngi2 nfb 1e-7
+RK npa npk 4.7e2
+RT npa nfb 1e4
+RFB0 nfb 0 4.7e3
+UPI1 npp1 ngi npk u_12ax7
+UPI2 npp2 ngi2 npk u_12ax7
+* plate loads R22 82k and R25 100k, 47p between the plates
+RPA n3 npp1 8.2e4
+RPB n3 npp2 1e5
+CPP npp1 npp2 4.7e-11
+* Presence: C12 100n to the B25K rheostat (VR8); 10 = no resistance, the
+* most treble taken out of the feedback.
+CPR nfb npr 1e-7
+PPresence npr 0 0 2.5e4 taper=lin pos=0.5
+* Negative feedback: R21 100k from the 4 ohm tap
+RNFB nsec nfb 1e5
+*
+* ---- power amp: 4 x EL34, fixed bias ----
+* C14 C16 22n to the grid leaks R23 R24 220k, returned to the bias supply;
+* 5k6 grid stopper per tube; 1k 5W screen resistor per tube.
+* The input triode's plate (82k) drives the pair on the B half: this is the
+* phase that makes the feedback from the 4 ohm tap negative (the other way
+* round, the gain with feedback is higher than without).
+CCA npp2 nga 2.2e-8
+CCB npp1 ngb 2.2e-8
+RGA nga nbias 2.2e5
+RGB ngb nbias 2.2e5
+* Fixed bias: a trimmer in the amp, set by the tech for the idle current.
+* -44 V gives 37 mA per tube at 468 V with this EL34 model (a 2203 is
+* usually set to 35-40 mA, 65-70 % of 25 W).
+VBias nbias 0 DC -44
+RS4 nga ng4 5.6e3
+RS5 nga ng5 5.6e3
+RS6 ngb ng6 5.6e3
+RS7 ngb ng7 5.6e3
+RSC4 nsc nsc4 1e3
+RSC5 nsc nsc5 1e3
+RSC6 nsc nsc6 1e3
+RSC7 nsc nsc7 1e3
+UV4 npla ng4 nsc4 0 el34
+UV5 npla ng5 nsc5 0 el34
+UV6 nplb ng6 nsc6 0 el34
+UV7 nplb ng7 nsc7 0 el34
+*
+* ---- output transformer, 1.7k plate-to-plate : 4 ohm tap ----
+* Ideal centre-tapped transformer as in fender-5e3.cir: each half is an E
+* and an F around a zero-volt sense source, ratio per half
+* sqrt(1700/4)/2 = 10.31. Winding resistance 30 ohm per half, magnetising
+* inductance 10 H per half (typical, not measured). The leakage inductance
+* (20 mH plate to plate, typical) is put on the secondary side,
+* 20m / 20.62^2 = 47 uH: in series with a plate, it would have to stop its
+* current at once when the tube cuts off, and with no winding capacitance
+* in the model that is a spike of kilovolts, not the amp.
+RWA npla nta 30
+LMA nbp nta 10
+VTA nta tta DC 0
+ETA tta nbp 0 nlk 10.31
+FTA 0 nlk VTA -10.31
+RWB nplb ntb 30
+LMB ntb nbp 10
+VTB tbb ntb DC 0
+ETB nbp tbb 0 nlk 10.31
+FTB 0 nlk VTB -10.31
+LLK nlk nsec 4.7e-5
+* load: matched resistor on the 4 ohm tap
+RLOAD nsec 0 4
+*
+.model u_12ax7 DZTRIODE(G=2.242e-3 MU=8.35e1 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* EL34: Koren pentode parameters of LiveSPICE's "EL34-JJ"
+* (Circuit/Components/Tubes.xml, github.com/dsharlet/LiveSPICE, MIT), with
+* Koren's grid: conducting from 0 V through 1k (his RGI = 1k).
+.model el34 PENTODE(MU=11.55 EX=1.35 KG1=650.2 KG2=6000 KP=51.85 KVB=25.4 RGK=1e3 VG=1 KN=1)
+.input V7
+.output nsec

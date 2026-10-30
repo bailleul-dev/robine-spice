@@ -1,6 +1,7 @@
 Fender Bassman 5F6-A preamp + tone stack
 * grade: unknown
 * grade-why: not measured
+* grade-facts: measured=no
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "59 Bassman Preamp+Tone Stack.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 C1 n1 n2 2.5e-10

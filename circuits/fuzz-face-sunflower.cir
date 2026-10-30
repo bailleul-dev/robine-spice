@@ -1,0 +1,50 @@
+Fuzz Face (PedalPCB Sunflower)
+* grade: tin
+* grade-why: score 34: 0 of 1 settings close to a real device
+* grade-facts: score=34 ngspice=-29.0 compared=8 close=0
+* Written by hand from PedalPCB's build document "Sunflower Fuzz", revised
+* 8/16/23 (docs.pedalpcb.com/project/Sunflower-PedalPCB.pdf): parts list p. 2,
+* schematic p. 3. Component names are the document's. It is the Fuzz Face of
+* fuzz-face.cir (Dallas Arbiter, LiveSPICE) as PedalPCB draws its clone of
+* Analogman's Sun Face, and differs from it in these places, all from the
+* document, none from a measurement:
+*   - Q2's collector load. The classic has 8.2k (R3 there) between Q2's
+*     collector and the output node; here R3 1k, the internal trim BIAS (5k,
+*     wired as a variable resistor) and the panel pot SUNDIAL (B5k, likewise)
+*     are in series in its place. SUNDIAL is the knob the TONE3000 captures
+*     of this build call "Bias". The output is still taken where R4 (470R)
+*     meets the string, as in the classic;
+*   - CLEAN, an internal 50k trim in series with the input (wiper to the
+*     jack, lug 1 to C1, lug 3 free). Taken at 0, no resistance, which is
+*     the classic; its setting in the captured pedal is not known;
+*   - C1 1u (classic 2.2u), C2 22u (classic 20u), VOLUME A250K (classic
+*     500k log);
+*   - the -9 V comes from a TC1044S charge pump behind a 1N5817; it is ideal
+*     here, at -9 V, as in the classic (a few tenths of a volt high).
+* The internal trims are not documented settings. BIAS is set as the
+* PedalPCB forum tells builders to (SUNDIAL at noon, trim for Q2's
+* collector at about -4.5 V): with these transistors that cannot be
+* reached, and the trim is at its end, 5k (Q2 collector -5.3 V at noon;
+* SUNDIAL moves it from -6.35 V at 0 to -4.31 V at 10, ngspice .op).
+* The transistors are fuzz-face.cir's model, IS BF BR only, unchanged.
+V1 in 0 DC 0
+* CLEAN (50k trim) at 0: no resistance, the input reaches C1 directly.
+C1 in n1 1e-6
+R1 n2 n1 1e5
+R2 n3 n4 3.3e4
+* Q2 collector string: R4, SUNDIAL, BIAS trim, R3.
+R4 n3 n5 4.7e2
+PSundial n5 n5 n9 5e3 taper=lin pos=0.5
+* BIAS (5k trim) at its end: see the header.
+RBiasTrim n9 n10 5e3
+R3 n10 n6 1e3
+C3 n7 n5 1e-8
+V2 n3 0 DC -9e0
+PFuzz n2 n8 0 1e3 taper=lin pos=0.5
+C2 n8 0 2.2e-5
+PVolume n7 out 0 2.5e5 taper=log pos=0.5
+Q1 n4 n1 0 q_ac128_
+Q2 n6 n4 n2 q_ac128_
+.model q_ac128_ PNP(IS=1e-7 BF=1.2e2 BR=2e1)
+.input V1
+.output out

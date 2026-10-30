@@ -1,6 +1,7 @@
 Floating Input.schx
 * grade: unknown
 * grade-why: not measured
+* grade-facts: measured=no
 * Converted from the LiveSPICE schematic
 * "Floating Input.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 V1 in n1 DC 0

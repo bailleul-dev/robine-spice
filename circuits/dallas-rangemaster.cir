@@ -1,0 +1,42 @@
+Dallas Rangemaster
+* grade: bronze
+* grade-why: score 46: 0 of 1 settings close to a real device
+* grade-facts: score=46 ngspice=-41.9 compared=6 close=0
+* The Dallas Rangemaster Treble Booster (Dallas Musical Ltd, London, 1965):
+* one germanium PNP (Mullard OC44) in common emitter, positive ground,
+* on a 9 V battery. Values from the published schematic and analysis:
+*   - ElectroSmash, "Dallas Rangemaster Treble Booster Analysis" (archived
+*     copy: https://electrosmash.mas-effects.com/dallas-rangemaster.html):
+*     C1 5 nF in, R1 470k / R2 68k bias, R3 3.9k emitter with a 47 uF
+*     bypass, a 10k audio (log) pot, 10 nF out, OC44, 9 V battery, 47 uF
+*     across the supply;
+*   - Pedal Parts Ltd (FuzzDog), "RangeMaster" build document, 2015
+*     (https://pedalparts.co.uk/docs/RangeMaster-v2.pdf): how the 10k A
+*     Boost pot is wired, lug 3 on the collector, lug 1 on the supply rail,
+*     the output capacitor on the wiper (lug 2). Boost at 10 is the wiper
+*     on the collector.
+* The pot is the collector load and the volume at once: turning it moves
+* the output along the load and does not change the gain of the stage.
+* The 47 uF supply capacitor is left out: the supply here is ideal.
+* No pull-down at the input or the output in the original. Rload is not
+* part of the pedal: it is what the output drives, 1 Mohm, the Hi-Z input
+* of the interface the captures it is compared with were made through.
+* The OC44's parameters are those of robine-treble-booster.cir, in the range
+* of an OC44 (beta 75, the 75-100 ElectroSmash gives; TF 10 ns, an fT of
+* 16 MHz) and not measurements of one: a germanium transistor's gain and
+* leakage vary from one part to the next, and those of the captured unit
+* are unknown.
+Vin in 0 DC 0
+C1 in b 5e-9
+R1 vee b 4.7e5
+R2 b 0 6.8e4
+Q1 c b e oc44
+R3 e 0 3.9e3
+C2 e 0 4.7e-5
+PBoost c w vee 1e4 taper=log pos=1
+C3 w out 1e-8
+Rload out 0 1e6
+Vee vee 0 DC -9
+.model oc44 PNP(IS=1.5e-6 BF=75 BR=5 VAF=40 TF=1e-8 TR=1e-6 CJE=4e-11 CJC=3e-11)
+.input Vin
+.output out

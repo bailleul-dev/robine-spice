@@ -395,20 +395,534 @@
       "reason": "not measured",
       "evidence": {}
     },
+    "dallas-rangemaster": {
+      "grade": "bronze",
+      "score": 46.3,
+      "reason": "score 46: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "3e4ceb6244eb3440",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 698.0
+        },
+        "ngspice": {
+          "db_48k": -41.9,
+          "db_192k": -66.4
+        },
+        "controls": {
+          "verified": 1,
+          "total": 1
+        },
+        "devices": [
+          {
+            "capture": "rangemaster1200.nam (TONE3000 #45843, Rangemaster treble booster by alemarfra, a British Pedal Company reissue; the number is the pot's clock position, taken as rotation from 7 to 17 o'clock; input level not calibrated, 2.0 V full scale fitted once on rangemastermax and held)",
+            "setting": {
+              "Boost": 0.5
+            },
+            "esr_preemphasis_db": -8.27,
+            "nmr_db": -5.59,
+            "disturbed_frames": 0.8343,
+            "peaq_odg": -2.407,
+            "measured": "2026-10-30",
+            "netlist_hash": "3e4ceb6244eb3440"
+          },
+          {
+            "capture": "rangemaster1300.nam (TONE3000 #45843, Rangemaster treble booster by alemarfra, a British Pedal Company reissue; the number is the pot's clock position, taken as rotation from 7 to 17 o'clock; input level not calibrated, 2.0 V full scale fitted once on rangemastermax and held)",
+            "setting": {
+              "Boost": 0.6
+            },
+            "esr_preemphasis_db": -8.41,
+            "nmr_db": -5.9,
+            "disturbed_frames": 0.8111,
+            "peaq_odg": -2.301,
+            "measured": "2026-10-30",
+            "netlist_hash": "3e4ceb6244eb3440"
+          },
+          {
+            "capture": "rangemaster1400.nam (TONE3000 #45843, Rangemaster treble booster by alemarfra, a British Pedal Company reissue; the number is the pot's clock position, taken as rotation from 7 to 17 o'clock; input level not calibrated, 2.0 V full scale fitted once on rangemastermax and held)",
+            "setting": {
+              "Boost": 0.7
+            },
+            "esr_preemphasis_db": -8.43,
+            "nmr_db": -5.48,
+            "disturbed_frames": 0.8148,
+            "peaq_odg": -2.449,
+            "measured": "2026-10-30",
+            "netlist_hash": "3e4ceb6244eb3440"
+          },
+          {
+            "capture": "rangemaster1500.nam (TONE3000 #45843, Rangemaster treble booster by alemarfra, a British Pedal Company reissue; the number is the pot's clock position, taken as rotation from 7 to 17 o'clock; input level not calibrated, 2.0 V full scale fitted once on rangemastermax and held)",
+            "setting": {
+              "Boost": 0.8
+            },
+            "esr_preemphasis_db": -8.13,
+            "nmr_db": -5.57,
+            "disturbed_frames": 0.8322,
+            "peaq_odg": -2.327,
+            "measured": "2026-10-30",
+            "netlist_hash": "3e4ceb6244eb3440"
+          },
+          {
+            "capture": "rangemaster1600.nam (TONE3000 #45843, Rangemaster treble booster by alemarfra, a British Pedal Company reissue; the number is the pot's clock position, taken as rotation from 7 to 17 o'clock; input level not calibrated, 2.0 V full scale fitted once on rangemastermax and held)",
+            "setting": {
+              "Boost": 0.9
+            },
+            "esr_preemphasis_db": -8.14,
+            "nmr_db": -6.32,
+            "disturbed_frames": 0.7675,
+            "peaq_odg": -2.056,
+            "measured": "2026-10-30",
+            "netlist_hash": "3e4ceb6244eb3440"
+          },
+          {
+            "capture": "rangemastermax.nam (TONE3000 #45843, Rangemaster treble booster by alemarfra, a British Pedal Company reissue; the number is the pot's clock position, taken as rotation from 7 to 17 o'clock; input level not calibrated, 2.0 V full scale fitted once on rangemastermax and held)",
+            "setting": {
+              "Boost": 1.0
+            },
+            "esr_preemphasis_db": -7.82,
+            "nmr_db": -6.29,
+            "disturbed_frames": 0.7581,
+            "peaq_odg": -2.29,
+            "measured": "2026-10-30",
+            "netlist_hash": "3e4ceb6244eb3440"
+          }
+        ]
+      }
+    },
     "dunlop-cry-baby-gcb-95": {
       "grade": "unknown",
       "reason": "not measured",
       "evidence": {}
     },
     "fender-5e3": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "tin",
+      "score": 8.0,
+      "reason": "score 8: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "5f4fd70ca18d266e",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 5597.0
+        },
+        "ngspice": {},
+        "devices": [
+          {
+            "capture": "5E3 In1 V1-2 V2-0 T-2.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
+            "setting": {
+              "Tone": 0.2,
+              "Unused": 0.0,
+              "Volume": 0.2
+            },
+            "esr_preemphasis_db": -2.97,
+            "nmr_db": 3.93,
+            "disturbed_frames": 0.9414,
+            "peaq_odg": -3.879,
+            "measured": "2026-10-30",
+            "netlist_hash": "5f4fd70ca18d266e"
+          },
+          {
+            "capture": "5E3 In1 V1-2 V2-0 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
+            "setting": {
+              "Tone": 0.6,
+              "Unused": 0.0,
+              "Volume": 0.2
+            },
+            "esr_preemphasis_db": -1.73,
+            "nmr_db": 3.36,
+            "disturbed_frames": 0.8753,
+            "peaq_odg": -3.877,
+            "measured": "2026-10-30",
+            "netlist_hash": "5f4fd70ca18d266e"
+          },
+          {
+            "capture": "5E3 In1 V1-2 V2-0 T-10.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
+            "setting": {
+              "Tone": 1.0,
+              "Unused": 0.0,
+              "Volume": 0.2
+            },
+            "esr_preemphasis_db": -1.28,
+            "nmr_db": -4.61,
+            "disturbed_frames": 0.5264,
+            "peaq_odg": -3.763,
+            "measured": "2026-10-30",
+            "netlist_hash": "5f4fd70ca18d266e"
+          },
+          {
+            "capture": "5E3 In1 V1-2 V2-5 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
+            "setting": {
+              "Tone": 0.6,
+              "Unused": 0.5,
+              "Volume": 0.2
+            },
+            "esr_preemphasis_db": -1.79,
+            "nmr_db": 3.19,
+            "disturbed_frames": 0.8712,
+            "peaq_odg": -3.877,
+            "measured": "2026-10-30",
+            "netlist_hash": "5f4fd70ca18d266e"
+          },
+          {
+            "capture": "5E3 In1 V1-2 V2-7 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
+            "setting": {
+              "Tone": 0.6,
+              "Unused": 0.7,
+              "Volume": 0.2
+            },
+            "esr_preemphasis_db": -1.93,
+            "nmr_db": 4.35,
+            "disturbed_frames": 0.8661,
+            "peaq_odg": -3.884,
+            "measured": "2026-10-30",
+            "netlist_hash": "5f4fd70ca18d266e"
+          },
+          {
+            "capture": "5E3 In1 V1-5 V2-0 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
+            "setting": {
+              "Tone": 0.6,
+              "Unused": 0.0,
+              "Volume": 0.5
+            },
+            "esr_preemphasis_db": -1.61,
+            "nmr_db": 1.93,
+            "disturbed_frames": 0.8489,
+            "peaq_odg": -3.874,
+            "measured": "2026-10-30",
+            "netlist_hash": "5f4fd70ca18d266e"
+          },
+          {
+            "capture": "5E3 In1 V1-8 V2-0 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
+            "setting": {
+              "Tone": 0.6,
+              "Unused": 0.0,
+              "Volume": 0.8
+            },
+            "esr_preemphasis_db": -1.46,
+            "nmr_db": 2.56,
+            "disturbed_frames": 0.7607,
+            "peaq_odg": -3.877,
+            "measured": "2026-10-30",
+            "netlist_hash": "5f4fd70ca18d266e"
+          },
+          {
+            "capture": "5E3 In1 V1-10 V2-0 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
+            "setting": {
+              "Tone": 0.6,
+              "Unused": 0.0,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": -1.19,
+            "nmr_db": -2.28,
+            "disturbed_frames": 0.5878,
+            "peaq_odg": -3.823,
+            "measured": "2026-10-30",
+            "netlist_hash": "5f4fd70ca18d266e"
+          },
+          {
+            "capture": "5E3 In1 V1-10 V2-5 T-6.nam (TONE3000 #4976, DIY Tweed Deluxe 5E3 Head by OutmodedElectronics, Suhr Reactive Load; input 11.5 dBu as calibrated; polarity of the chain inverted, the same for every capture)",
+            "setting": {
+              "Tone": 0.6,
+              "Unused": 0.5,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": -1.22,
+            "nmr_db": -2.86,
+            "disturbed_frames": 0.5701,
+            "peaq_odg": -3.834,
+            "measured": "2026-10-30",
+            "netlist_hash": "5f4fd70ca18d266e"
+          }
+        ]
+      }
+    },
+    "fulltone-ocd": {
+      "grade": "tin",
+      "score": 35.9,
+      "reason": "score 36: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "ca21299cf8223cb5",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 1849.0
+        },
+        "ngspice": {
+          "db_48k": -35.4,
+          "db_192k": -61.1
+        },
+        "controls": {
+          "verified": 3,
+          "total": 3
+        },
+        "devices": [
+          {
+            "capture": "Fulltone OCD - V_D_T - 2_5_4.nam (TONE3000 #102967, Fulltone OCD by gloo; revision and HP/LP not stated, identified from the captures as v1.6/1.7 in HP; input not calibrated, 2.0 V full scale fitted once on 5_4_5 and held)",
+            "setting": {
+              "Drive": 0.5,
+              "Tone": 0.4,
+              "Volume": 0.2
+            },
+            "esr_preemphasis_db": -3.51,
+            "nmr_db": -3.13,
+            "disturbed_frames": 0.929,
+            "peaq_odg": -3.755,
+            "measured": "2026-10-30",
+            "netlist_hash": "ca21299cf8223cb5"
+          },
+          {
+            "capture": "Fulltone OCD - V_D_T - 5_4_5.nam (TONE3000 #102967, Fulltone OCD by gloo; revision and HP/LP not stated, identified from the captures as v1.6/1.7 in HP; input not calibrated, 2.0 V full scale fitted once on 5_4_5 and held)",
+            "setting": {
+              "Drive": 0.4,
+              "Tone": 0.5,
+              "Volume": 0.5
+            },
+            "esr_preemphasis_db": -3.98,
+            "nmr_db": -3.38,
+            "disturbed_frames": 0.9191,
+            "peaq_odg": -3.685,
+            "measured": "2026-10-30",
+            "netlist_hash": "ca21299cf8223cb5"
+          },
+          {
+            "capture": "Fulltone OCD - V_D_T - 5_9_7.nam (TONE3000 #102967, Fulltone OCD by gloo; revision and HP/LP not stated, identified from the captures as v1.6/1.7 in HP; input not calibrated, 2.0 V full scale fitted once on 5_4_5 and held)",
+            "setting": {
+              "Drive": 0.9,
+              "Tone": 0.7,
+              "Volume": 0.5
+            },
+            "esr_preemphasis_db": -1.16,
+            "nmr_db": -4.67,
+            "disturbed_frames": 0.6532,
+            "peaq_odg": -3.804,
+            "measured": "2026-10-30",
+            "netlist_hash": "ca21299cf8223cb5"
+          },
+          {
+            "capture": "Fulltone OCD - V_D_T - 6_3_4.nam (TONE3000 #102967, Fulltone OCD by gloo; revision and HP/LP not stated, identified from the captures as v1.6/1.7 in HP; input not calibrated, 2.0 V full scale fitted once on 5_4_5 and held)",
+            "setting": {
+              "Drive": 0.3,
+              "Tone": 0.4,
+              "Volume": 0.6
+            },
+            "esr_preemphasis_db": -3.94,
+            "nmr_db": -2.37,
+            "disturbed_frames": 0.943,
+            "peaq_odg": -3.66,
+            "measured": "2026-10-30",
+            "netlist_hash": "ca21299cf8223cb5"
+          },
+          {
+            "capture": "Fulltone OCD - V_D_T - 7_6_5.nam (TONE3000 #102967, Fulltone OCD by gloo; revision and HP/LP not stated, identified from the captures as v1.6/1.7 in HP; input not calibrated, 2.0 V full scale fitted once on 5_4_5 and held)",
+            "setting": {
+              "Drive": 0.6,
+              "Tone": 0.5,
+              "Volume": 0.7
+            },
+            "esr_preemphasis_db": -2.67,
+            "nmr_db": -5.21,
+            "disturbed_frames": 0.6749,
+            "peaq_odg": -3.742,
+            "measured": "2026-10-30",
+            "netlist_hash": "ca21299cf8223cb5"
+          },
+          {
+            "capture": "Fulltone OCD - V_D_T - 7_8_6.nam (TONE3000 #102967, Fulltone OCD by gloo; revision and HP/LP not stated, identified from the captures as v1.6/1.7 in HP; input not calibrated, 2.0 V full scale fitted once on 5_4_5 and held)",
+            "setting": {
+              "Drive": 0.8,
+              "Tone": 0.6,
+              "Volume": 0.7
+            },
+            "esr_preemphasis_db": -1.33,
+            "nmr_db": -4.71,
+            "disturbed_frames": 0.673,
+            "peaq_odg": -3.799,
+            "measured": "2026-10-30",
+            "netlist_hash": "ca21299cf8223cb5"
+          },
+          {
+            "capture": "Fulltone OCD - V_D_T - 8_2_4.nam (TONE3000 #102967, Fulltone OCD by gloo; revision and HP/LP not stated, identified from the captures as v1.6/1.7 in HP; input not calibrated, 2.0 V full scale fitted once on 5_4_5 and held)",
+            "setting": {
+              "Drive": 0.2,
+              "Tone": 0.4,
+              "Volume": 0.8
+            },
+            "esr_preemphasis_db": -5.39,
+            "nmr_db": -1.72,
+            "disturbed_frames": 0.9529,
+            "peaq_odg": -3.619,
+            "measured": "2026-10-30",
+            "netlist_hash": "ca21299cf8223cb5"
+          }
+        ]
+      }
     },
     "fuzz-face": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "bronze",
+      "score": 83.8,
+      "reason": "score 84, held at bronze: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "4666784a33fb6826",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 661.0
+        },
+        "ngspice": {
+          "db_48k": -44.3,
+          "db_192k": -54.9
+        },
+        "controls": {
+          "verified": 2,
+          "total": 2
+        }
+      }
+    },
+    "fuzz-face-sunflower": {
+      "grade": "tin",
+      "score": 34.0,
+      "reason": "score 34: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "59aabb6fad754a9d",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 709.0
+        },
+        "ngspice": {
+          "db_48k": -29.0,
+          "db_192k": -54.9
+        },
+        "controls": {
+          "verified": 3,
+          "total": 3
+        },
+        "devices": [
+          {
+            "capture": "Germanium FF - Vol 10 Fuzz 10 Bias 0.nam (TONE3000 #96791, Germanium Fuzz Face AC128 by integraletanker, a PedalPCB Sunflower build; input 10.9 dBu as calibrated, driven through 4.2 kOhm for the Palmer River Trave)",
+            "setting": {
+              "Fuzz": 1.0,
+              "Sundial": 0.0,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": 2.06,
+            "nmr_db": 0.96,
+            "disturbed_frames": 0.7537,
+            "peaq_odg": -3.875,
+            "measured": "2026-10-30",
+            "netlist_hash": "59aabb6fad754a9d"
+          },
+          {
+            "capture": "Germanium FF - Vol 10 Fuzz 10 Bias 2.5.nam (TONE3000 #96791, Germanium Fuzz Face AC128 by integraletanker, a PedalPCB Sunflower build; input 10.9 dBu as calibrated, driven through 4.2 kOhm for the Palmer River Trave)",
+            "setting": {
+              "Fuzz": 1.0,
+              "Sundial": 0.25,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": 2.06,
+            "nmr_db": 1.05,
+            "disturbed_frames": 0.7628,
+            "peaq_odg": -3.882,
+            "measured": "2026-10-30",
+            "netlist_hash": "59aabb6fad754a9d"
+          },
+          {
+            "capture": "Germanium FF - Vol 6 Fuzz 10 Bias 5.nam (TONE3000 #96791, Germanium Fuzz Face AC128 by integraletanker, a PedalPCB Sunflower build; input 10.9 dBu as calibrated, driven through 4.2 kOhm for the Palmer River Trave)",
+            "setting": {
+              "Fuzz": 1.0,
+              "Sundial": 0.5,
+              "Volume": 0.6
+            },
+            "esr_preemphasis_db": 2.69,
+            "nmr_db": 1.19,
+            "disturbed_frames": 0.7092,
+            "peaq_odg": -3.869,
+            "measured": "2026-10-30",
+            "netlist_hash": "59aabb6fad754a9d"
+          },
+          {
+            "capture": "Germanium FF - Vol 6.5 Fuzz 6.5 Bias 4.nam (TONE3000 #96791, Germanium Fuzz Face AC128 by integraletanker, a PedalPCB Sunflower build; input 10.9 dBu as calibrated, driven through 4.2 kOhm for the Palmer River Trave)",
+            "setting": {
+              "Fuzz": 0.65,
+              "Sundial": 0.4,
+              "Volume": 0.65
+            },
+            "esr_preemphasis_db": 2.34,
+            "nmr_db": -0.94,
+            "disturbed_frames": 0.7762,
+            "peaq_odg": -3.85,
+            "measured": "2026-10-30",
+            "netlist_hash": "59aabb6fad754a9d"
+          },
+          {
+            "capture": "Germanium FF - Vol 6.5 Fuzz 6.5 Bias 9.nam (TONE3000 #96791, Germanium Fuzz Face AC128 by integraletanker, a PedalPCB Sunflower build; input 10.9 dBu as calibrated, driven through 4.2 kOhm for the Palmer River Trave)",
+            "setting": {
+              "Fuzz": 0.65,
+              "Sundial": 0.9,
+              "Volume": 0.65
+            },
+            "esr_preemphasis_db": 2.19,
+            "nmr_db": -2.13,
+            "disturbed_frames": 0.7541,
+            "peaq_odg": -3.83,
+            "measured": "2026-10-30",
+            "netlist_hash": "59aabb6fad754a9d"
+          },
+          {
+            "capture": "Germanium FF - Vol 6.5 Fuzz 9 Bias 7.nam (TONE3000 #96791, Germanium Fuzz Face AC128 by integraletanker, a PedalPCB Sunflower build; input 10.9 dBu as calibrated, driven through 4.2 kOhm for the Palmer River Trave)",
+            "setting": {
+              "Fuzz": 0.9,
+              "Sundial": 0.7,
+              "Volume": 0.65
+            },
+            "esr_preemphasis_db": 2.38,
+            "nmr_db": -4.11,
+            "disturbed_frames": 0.626,
+            "peaq_odg": -3.811,
+            "measured": "2026-10-30",
+            "netlist_hash": "59aabb6fad754a9d"
+          },
+          {
+            "capture": "Germanium FF - Vol 7 Fuzz 7 Bias 6.nam (TONE3000 #96791, Germanium Fuzz Face AC128 by integraletanker, a PedalPCB Sunflower build; input 10.9 dBu as calibrated, driven through 4.2 kOhm for the Palmer River Trave)",
+            "setting": {
+              "Fuzz": 0.7,
+              "Sundial": 0.6,
+              "Volume": 0.7
+            },
+            "esr_preemphasis_db": 2.28,
+            "nmr_db": -0.93,
+            "disturbed_frames": 0.7764,
+            "peaq_odg": -3.854,
+            "measured": "2026-10-30",
+            "netlist_hash": "59aabb6fad754a9d"
+          },
+          {
+            "capture": "Germanium FF - Vol 7 Fuzz 9 Bias 5.nam (TONE3000 #96791, Germanium Fuzz Face AC128 by integraletanker, a PedalPCB Sunflower build; input 10.9 dBu as calibrated, driven through 4.2 kOhm for the Palmer River Trave)",
+            "setting": {
+              "Fuzz": 0.9,
+              "Sundial": 0.5,
+              "Volume": 0.7
+            },
+            "esr_preemphasis_db": 2.49,
+            "nmr_db": -2.71,
+            "disturbed_frames": 0.71,
+            "peaq_odg": -3.829,
+            "measured": "2026-10-30",
+            "netlist_hash": "59aabb6fad754a9d"
+          }
+        ]
+      }
     },
     "ibanez-tube-screamer-ts-9": {
       "grade": "unknown",
@@ -558,24 +1072,469 @@
       "evidence": {}
     },
     "marshall-jcm2000-dsl-preamp": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "bronze",
+      "score": 68.7,
+      "reason": "score 69, held at bronze: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "e3f87f3787b47434",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 3153.0
+        },
+        "ngspice": {
+          "db_48k": -28.6,
+          "db_192k": -51.3
+        },
+        "controls": {
+          "verified": 5,
+          "total": 5
+        }
+      }
+    },
+    "marshall-jcm800-2203": {
+      "grade": "tin",
+      "score": 3.1,
+      "reason": "score 3: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "22eee82408de92e2",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 21471.0
+        },
+        "ngspice": {},
+        "devices": [
+          {
+            "capture": "JCM800 2203 - P5 B5 M5 T5 MV5 G1 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
+            "setting": {
+              "Bass": 0.247,
+              "Gain": 0.0601,
+              "Master": 0.247,
+              "Middle": 0.5,
+              "Presence": 0.5,
+              "Treble": 0.5
+            },
+            "esr_preemphasis_db": -1.55,
+            "nmr_db": -3.94,
+            "disturbed_frames": 0.8866,
+            "peaq_odg": -2.885,
+            "measured": "2026-10-30",
+            "netlist_hash": "22eee82408de92e2"
+          },
+          {
+            "capture": "JCM800 2203 - P5 B5 M5 T5 MV5 G3 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
+            "setting": {
+              "Bass": 0.247,
+              "Gain": 0.1623,
+              "Master": 0.247,
+              "Middle": 0.5,
+              "Presence": 0.5,
+              "Treble": 0.5
+            },
+            "esr_preemphasis_db": -1.28,
+            "nmr_db": -2.5,
+            "disturbed_frames": 0.893,
+            "peaq_odg": -3.61,
+            "measured": "2026-10-30",
+            "netlist_hash": "22eee82408de92e2"
+          },
+          {
+            "capture": "JCM800 2203 - P5 B5 M5 T5 MV5 G5 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
+            "setting": {
+              "Bass": 0.247,
+              "Gain": 0.247,
+              "Master": 0.247,
+              "Middle": 0.5,
+              "Presence": 0.5,
+              "Treble": 0.5
+            },
+            "esr_preemphasis_db": -0.94,
+            "nmr_db": -2.55,
+            "disturbed_frames": 0.9626,
+            "peaq_odg": -3.606,
+            "measured": "2026-10-30",
+            "netlist_hash": "22eee82408de92e2"
+          },
+          {
+            "capture": "JCM800 2203 - P5 B5 M5 T5 MV5 G7 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
+            "setting": {
+              "Bass": 0.247,
+              "Gain": 0.6855,
+              "Master": 0.247,
+              "Middle": 0.5,
+              "Presence": 0.5,
+              "Treble": 0.5
+            },
+            "esr_preemphasis_db": 0.05,
+            "nmr_db": -0.83,
+            "disturbed_frames": 0.9934,
+            "peaq_odg": -3.848,
+            "measured": "2026-10-30",
+            "netlist_hash": "22eee82408de92e2"
+          },
+          {
+            "capture": "JCM800 2203 - P5 B5 M5 T5 MV5 G10 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
+            "setting": {
+              "Bass": 0.247,
+              "Gain": 1.0,
+              "Master": 0.247,
+              "Middle": 0.5,
+              "Presence": 0.5,
+              "Treble": 0.5
+            },
+            "esr_preemphasis_db": 0.14,
+            "nmr_db": -1.15,
+            "disturbed_frames": 0.9959,
+            "peaq_odg": -3.828,
+            "measured": "2026-10-30",
+            "netlist_hash": "22eee82408de92e2"
+          },
+          {
+            "capture": "JCM800 2203 - P5 B5 M5 T5 MV7 G5 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
+            "setting": {
+              "Bass": 0.247,
+              "Gain": 0.247,
+              "Master": 0.6855,
+              "Middle": 0.5,
+              "Presence": 0.5,
+              "Treble": 0.5
+            },
+            "esr_preemphasis_db": 0.0,
+            "nmr_db": -1.65,
+            "disturbed_frames": 0.9826,
+            "peaq_odg": -3.016,
+            "measured": "2026-10-30",
+            "netlist_hash": "22eee82408de92e2"
+          },
+          {
+            "capture": "JCM800 2203 - P5 B5 M5 T5 MV7 G10 - AZG - 700.nam (TONE3000 #1071, Marshall JCM 800 2203 by arthm, AZG load box; input fitted once at 1.0 V full scale on G5 MV5 and held; knob positions mapped through a 10 %-at-half A-taper)",
+            "setting": {
+              "Bass": 0.247,
+              "Gain": 1.0,
+              "Master": 0.6855,
+              "Middle": 0.5,
+              "Presence": 0.5,
+              "Treble": 0.5
+            },
+            "esr_preemphasis_db": 0.1,
+            "nmr_db": -1.13,
+            "disturbed_frames": 0.9975,
+            "peaq_odg": -3.538,
+            "measured": "2026-10-30",
+            "netlist_hash": "22eee82408de92e2"
+          }
+        ]
+      }
     },
     "marshall-jcm800-2203-preamp": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "bronze",
+      "score": 80.9,
+      "reason": "score 81, held at bronze: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "ed6210f9eaf4d2dc",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 3183.0
+        },
+        "ngspice": {
+          "db_48k": -36.0,
+          "db_192k": -59.6
+        },
+        "controls": {
+          "verified": 5,
+          "total": 5
+        }
+      }
     },
     "marshall-jcm800-2203-preamp-modded": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "bronze",
+      "score": 84.8,
+      "reason": "score 85, held at bronze: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "5b267f6bd70bd889",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 2999.0
+        },
+        "ngspice": {
+          "db_48k": -40.5,
+          "db_192k": -64.5
+        },
+        "controls": {
+          "verified": 6,
+          "total": 6
+        }
+      }
     },
     "mxr-distortion-plus": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "bronze",
+      "score": 50.5,
+      "reason": "score 51: 2 of 3 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "30cb3a81fba0e3f3",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 383.0
+        },
+        "ngspice": {
+          "db_48k": -52.9,
+          "db_192k": -75.1
+        },
+        "controls": {
+          "verified": 2,
+          "total": 2
+        },
+        "devices": [
+          {
+            "capture": "MXR Dist+ O-10 D-2.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.2,
+              "Level": 1.0
+            },
+            "esr_preemphasis_db": -11.9,
+            "nmr_db": -6.12,
+            "disturbed_frames": 0.4979,
+            "peaq_odg": -1.647,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-10 D-3.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.3,
+              "Level": 1.0
+            },
+            "esr_preemphasis_db": -10.26,
+            "nmr_db": -5.5,
+            "disturbed_frames": 0.574,
+            "peaq_odg": -2.093,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-10 D-4.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.4,
+              "Level": 1.0
+            },
+            "esr_preemphasis_db": -4.5,
+            "nmr_db": -3.26,
+            "disturbed_frames": 0.7721,
+            "peaq_odg": -2.524,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-10 D-5.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.5,
+              "Level": 1.0
+            },
+            "esr_preemphasis_db": -3.78,
+            "nmr_db": -3.21,
+            "disturbed_frames": 0.7589,
+            "peaq_odg": -2.494,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-10 D-6.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.6,
+              "Level": 1.0
+            },
+            "esr_preemphasis_db": -3.18,
+            "nmr_db": -3.28,
+            "disturbed_frames": 0.7261,
+            "peaq_odg": -2.564,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-10 D-7.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.7,
+              "Level": 1.0
+            },
+            "esr_preemphasis_db": -2.34,
+            "nmr_db": -3.43,
+            "disturbed_frames": 0.7104,
+            "peaq_odg": -2.74,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-10 D-8.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.8,
+              "Level": 1.0
+            },
+            "esr_preemphasis_db": -1.32,
+            "nmr_db": -3.59,
+            "disturbed_frames": 0.6559,
+            "peaq_odg": -2.947,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-10 D-9.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.9,
+              "Level": 1.0
+            },
+            "esr_preemphasis_db": -0.93,
+            "nmr_db": -4.31,
+            "disturbed_frames": 0.5684,
+            "peaq_odg": -3.448,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-10 D-10.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 1.0,
+              "Level": 1.0
+            },
+            "esr_preemphasis_db": 0.82,
+            "nmr_db": -5.21,
+            "disturbed_frames": 0.411,
+            "peaq_odg": -3.793,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-8 D-2.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.2,
+              "Level": 0.8
+            },
+            "esr_preemphasis_db": -11.46,
+            "nmr_db": -5.83,
+            "disturbed_frames": 0.5352,
+            "peaq_odg": -1.762,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-8 D-3.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.3,
+              "Level": 0.8
+            },
+            "esr_preemphasis_db": -9.49,
+            "nmr_db": -4.91,
+            "disturbed_frames": 0.6452,
+            "peaq_odg": -2.199,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-8 D-4.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.4,
+              "Level": 0.8
+            },
+            "esr_preemphasis_db": -4.38,
+            "nmr_db": -3.17,
+            "disturbed_frames": 0.7985,
+            "peaq_odg": -2.516,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-8 D-5.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.5,
+              "Level": 0.8
+            },
+            "esr_preemphasis_db": -3.36,
+            "nmr_db": -2.96,
+            "disturbed_frames": 0.7929,
+            "peaq_odg": -2.502,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-8 D-6.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.6,
+              "Level": 0.8
+            },
+            "esr_preemphasis_db": -2.97,
+            "nmr_db": -3.15,
+            "disturbed_frames": 0.7467,
+            "peaq_odg": -2.588,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-8 D-7.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.7,
+              "Level": 0.8
+            },
+            "esr_preemphasis_db": -2.08,
+            "nmr_db": -3.12,
+            "disturbed_frames": 0.7351,
+            "peaq_odg": -2.668,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-8 D-8.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.8,
+              "Level": 0.8
+            },
+            "esr_preemphasis_db": -1.14,
+            "nmr_db": -3.31,
+            "disturbed_frames": 0.71,
+            "peaq_odg": -2.896,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-8 D-9.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 0.9,
+              "Level": 0.8
+            },
+            "esr_preemphasis_db": -0.88,
+            "nmr_db": -4.13,
+            "disturbed_frames": 0.6005,
+            "peaq_odg": -3.427,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          },
+          {
+            "capture": "MXR Dist+ O-8 D-10.nam (TONE3000 #57603, MXR Distortion+ by OutmodedElectronics; input 11.5 dBu as calibrated)",
+            "setting": {
+              "Drive": 1.0,
+              "Level": 0.8
+            },
+            "esr_preemphasis_db": 0.91,
+            "nmr_db": -5.36,
+            "disturbed_frames": 0.4152,
+            "peaq_odg": -3.804,
+            "measured": "2026-10-30",
+            "netlist_hash": "30cb3a81fba0e3f3"
+          }
+        ]
+      }
     },
     "mxr-distortion-plus-powered": {
       "grade": "unknown",
@@ -593,9 +1552,221 @@
       "evidence": {}
     },
     "orange-rockerverb-50-preamp": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "tin",
+      "score": 36.5,
+      "reason": "score 36: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "cf01ceb36eb07e84",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 3308.0
+        },
+        "ngspice": {
+          "db_48k": -26.3,
+          "db_192k": -42.3
+        },
+        "controls": {
+          "verified": 4,
+          "total": 5
+        },
+        "devices": [
+          {
+            "capture": "[PRE] Rockerverb Dirty - Gain 5, Bass 5, Mid 5, Treble 5.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
+            "setting": {
+              "Bass1": 0.5,
+              "Gain": 0.5,
+              "Middle": 0.5,
+              "Treble": 0.5,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": -7.29,
+            "nmr_db": -6.4,
+            "disturbed_frames": 0.3926,
+            "peaq_odg": -2.785,
+            "measured": "2026-10-30",
+            "netlist_hash": "cf01ceb36eb07e84"
+          },
+          {
+            "capture": "[PRE] Rockerverb Dirty - Gain 3, Bass 5, Mid 5, Treble 5.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
+            "setting": {
+              "Bass1": 0.5,
+              "Gain": 0.3,
+              "Middle": 0.5,
+              "Treble": 0.5,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": -11.11,
+            "nmr_db": 1.99,
+            "disturbed_frames": 0.6367,
+            "peaq_odg": -3.761,
+            "measured": "2026-10-30",
+            "netlist_hash": "cf01ceb36eb07e84"
+          },
+          {
+            "capture": "[PRE] Rockerverb Dirty - Gain 7, Bass 5, Mid 5, Treble 5.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
+            "setting": {
+              "Bass1": 0.5,
+              "Gain": 0.7,
+              "Middle": 0.5,
+              "Treble": 0.5,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": -0.88,
+            "nmr_db": -6.12,
+            "disturbed_frames": 0.3163,
+            "peaq_odg": -3.438,
+            "measured": "2026-10-30",
+            "netlist_hash": "cf01ceb36eb07e84"
+          },
+          {
+            "capture": "[PRE] Rockerverb Dirty - Gain 5, Bass 3, Mid 5, Treble 5.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
+            "setting": {
+              "Bass1": 0.3,
+              "Gain": 0.5,
+              "Middle": 0.5,
+              "Treble": 0.5,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": -7.36,
+            "nmr_db": -5.88,
+            "disturbed_frames": 0.4086,
+            "peaq_odg": -2.856,
+            "measured": "2026-10-30",
+            "netlist_hash": "cf01ceb36eb07e84"
+          },
+          {
+            "capture": "[PRE] Rockerverb Dirty - Gain 5, Bass 7, Mid 5, Treble 5.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
+            "setting": {
+              "Bass1": 0.7,
+              "Gain": 0.5,
+              "Middle": 0.5,
+              "Treble": 0.5,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": -7.03,
+            "nmr_db": -6.99,
+            "disturbed_frames": 0.4036,
+            "peaq_odg": -2.608,
+            "measured": "2026-10-30",
+            "netlist_hash": "cf01ceb36eb07e84"
+          },
+          {
+            "capture": "[PRE] Rockerverb Dirty - Gain 5, Bass 5, Mid 3, Treble 5.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
+            "setting": {
+              "Bass1": 0.5,
+              "Gain": 0.5,
+              "Middle": 0.3,
+              "Treble": 0.5,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": -7.29,
+            "nmr_db": -7.38,
+            "disturbed_frames": 0.3747,
+            "peaq_odg": -2.594,
+            "measured": "2026-10-30",
+            "netlist_hash": "cf01ceb36eb07e84"
+          },
+          {
+            "capture": "[PRE] Rockerverb Dirty - Gain 5, Bass 5, Mid 7, Treble 5.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
+            "setting": {
+              "Bass1": 0.5,
+              "Gain": 0.5,
+              "Middle": 0.7,
+              "Treble": 0.5,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": -7.33,
+            "nmr_db": -5.59,
+            "disturbed_frames": 0.3942,
+            "peaq_odg": -2.966,
+            "measured": "2026-10-30",
+            "netlist_hash": "cf01ceb36eb07e84"
+          },
+          {
+            "capture": "[PRE] Rockerverb Dirty - Gain 5, Bass 5, Mid 5, Treble 3.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
+            "setting": {
+              "Bass1": 0.5,
+              "Gain": 0.5,
+              "Middle": 0.5,
+              "Treble": 0.3,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": -7.36,
+            "nmr_db": -7.46,
+            "disturbed_frames": 0.3554,
+            "peaq_odg": -2.679,
+            "measured": "2026-10-30",
+            "netlist_hash": "cf01ceb36eb07e84"
+          },
+          {
+            "capture": "[PRE] Rockerverb Dirty - Gain 5, Bass 5, Mid 5, Treble 7.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
+            "setting": {
+              "Bass1": 0.5,
+              "Gain": 0.5,
+              "Middle": 0.5,
+              "Treble": 0.7,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": -6.88,
+            "nmr_db": -5.21,
+            "disturbed_frames": 0.4195,
+            "peaq_odg": -2.95,
+            "measured": "2026-10-30",
+            "netlist_hash": "cf01ceb36eb07e84"
+          },
+          {
+            "capture": "[PRE] Rockerverb Dirty - Gain 3, Bass 3, Mid 3, Treble 3.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
+            "setting": {
+              "Bass1": 0.3,
+              "Gain": 0.3,
+              "Middle": 0.3,
+              "Treble": 0.3,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": -10.94,
+            "nmr_db": 0.83,
+            "disturbed_frames": 0.6232,
+            "peaq_odg": -3.733,
+            "measured": "2026-10-30",
+            "netlist_hash": "cf01ceb36eb07e84"
+          },
+          {
+            "capture": "[PRE] Rockerverb Dirty - Gain 7, Bass 7, Mid 7, Treble 7.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
+            "setting": {
+              "Bass1": 0.7,
+              "Gain": 0.7,
+              "Middle": 0.7,
+              "Treble": 0.7,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": -0.6,
+            "nmr_db": -6.15,
+            "disturbed_frames": 0.2875,
+            "peaq_odg": -3.414,
+            "measured": "2026-10-30",
+            "netlist_hash": "cf01ceb36eb07e84"
+          },
+          {
+            "capture": "[PRE] Rockerverb Dirty - Gain 10, Bass 10, Mid 10, Treble 10.nam (TONE3000 #68931, Orange Rockerverb MKIII 50 PREAMP by habanero, taken at the FX loop send; Volume unknown, held at 1; input not calibrated, 0.5 V full scale fitted once on G5 B5 M5 T5 and held)",
+            "setting": {
+              "Bass1": 1.0,
+              "Gain": 1.0,
+              "Middle": 1.0,
+              "Treble": 1.0,
+              "Volume": 1.0
+            },
+            "esr_preemphasis_db": -0.67,
+            "nmr_db": -8.25,
+            "disturbed_frames": 0.0799,
+            "peaq_odg": -2.923,
+            "measured": "2026-10-30",
+            "netlist_hash": "cf01ceb36eb07e84"
+          }
+        ]
+      }
     },
     "orange-squeezer-compressor": {
       "grade": "unknown",
@@ -608,59 +1779,344 @@
       "evidence": {}
     },
     "pro-co-rat": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "tin",
+      "score": 32.3,
+      "reason": "score 32: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "a2fccbb78b229d37",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 933.0
+        },
+        "ngspice": {
+          "db_48k": -31.3,
+          "db_192k": -60.7
+        },
+        "controls": {
+          "verified": 3,
+          "total": 3
+        },
+        "devices": [
+          {
+            "capture": "ProCo Rat 2 - D_F_V - 1.5_3_8.nam (TONE3000 #102945, ProCo Rat 2 by gloo; input not calibrated, 0.04 V full scale fitted once on 5_5_7 and held)",
+            "setting": {
+              "Distortion": 0.15,
+              "Tone": 0.3,
+              "Volume": 0.8
+            },
+            "esr_preemphasis_db": -1.92,
+            "nmr_db": -1.63,
+            "disturbed_frames": 0.9713,
+            "peaq_odg": -3.524,
+            "measured": "2026-10-30",
+            "netlist_hash": "a2fccbb78b229d37"
+          },
+          {
+            "capture": "ProCo Rat 2 - D_F_V - 3_2_7.nam (TONE3000 #102945, ProCo Rat 2 by gloo; input not calibrated, 0.04 V full scale fitted once on 5_5_7 and held)",
+            "setting": {
+              "Distortion": 0.3,
+              "Tone": 0.2,
+              "Volume": 0.7
+            },
+            "esr_preemphasis_db": -2.05,
+            "nmr_db": 1.61,
+            "disturbed_frames": 0.973,
+            "peaq_odg": -3.815,
+            "measured": "2026-10-30",
+            "netlist_hash": "a2fccbb78b229d37"
+          },
+          {
+            "capture": "ProCo Rat 2 - D_F_V - 3_9_8.nam (TONE3000 #102945, ProCo Rat 2 by gloo; input not calibrated, 0.04 V full scale fitted once on 5_5_7 and held)",
+            "setting": {
+              "Distortion": 0.3,
+              "Tone": 0.9,
+              "Volume": 0.8
+            },
+            "esr_preemphasis_db": 0.13,
+            "nmr_db": 1.96,
+            "disturbed_frames": 0.9799,
+            "peaq_odg": -3.676,
+            "measured": "2026-10-30",
+            "netlist_hash": "a2fccbb78b229d37"
+          },
+          {
+            "capture": "ProCo Rat 2 - D_F_V - 5_5_7.nam (TONE3000 #102945, ProCo Rat 2 by gloo; input not calibrated, 0.04 V full scale fitted once on 5_5_7 and held)",
+            "setting": {
+              "Distortion": 0.5,
+              "Tone": 0.5,
+              "Volume": 0.7
+            },
+            "esr_preemphasis_db": 0.87,
+            "nmr_db": -1.5,
+            "disturbed_frames": 0.9652,
+            "peaq_odg": -3.792,
+            "measured": "2026-10-30",
+            "netlist_hash": "a2fccbb78b229d37"
+          },
+          {
+            "capture": "ProCo Rat 2 - D_F_V - 6_6_6.nam (TONE3000 #102945, ProCo Rat 2 by gloo; input not calibrated, 0.04 V full scale fitted once on 5_5_7 and held)",
+            "setting": {
+              "Distortion": 0.6,
+              "Tone": 0.6,
+              "Volume": 0.6
+            },
+            "esr_preemphasis_db": 0.9,
+            "nmr_db": -2.09,
+            "disturbed_frames": 0.9586,
+            "peaq_odg": -3.828,
+            "measured": "2026-10-30",
+            "netlist_hash": "a2fccbb78b229d37"
+          },
+          {
+            "capture": "ProCo Rat 2 - D_F_V - 7_7_7.nam (TONE3000 #102945, ProCo Rat 2 by gloo; input not calibrated, 0.04 V full scale fitted once on 5_5_7 and held)",
+            "setting": {
+              "Distortion": 0.7,
+              "Tone": 0.7,
+              "Volume": 0.7
+            },
+            "esr_preemphasis_db": 1.02,
+            "nmr_db": -1.84,
+            "disturbed_frames": 0.9835,
+            "peaq_odg": -3.804,
+            "measured": "2026-10-30",
+            "netlist_hash": "a2fccbb78b229d37"
+          },
+          {
+            "capture": "ProCo Rat 2 - D_F_V - 9_9_9.nam (TONE3000 #102945, ProCo Rat 2 by gloo; input not calibrated, 0.04 V full scale fitted once on 5_5_7 and held)",
+            "setting": {
+              "Distortion": 0.9,
+              "Tone": 0.9,
+              "Volume": 0.9
+            },
+            "esr_preemphasis_db": 0.31,
+            "nmr_db": -1.12,
+            "disturbed_frames": 1.0,
+            "peaq_odg": -3.312,
+            "measured": "2026-10-30",
+            "netlist_hash": "a2fccbb78b229d37"
+          },
+          {
+            "capture": "ProCo Rat 2 - D_F_V - 10_2_9.nam (TONE3000 #102945, ProCo Rat 2 by gloo; input not calibrated, 0.04 V full scale fitted once on 5_5_7 and held)",
+            "setting": {
+              "Distortion": 1.0,
+              "Tone": 0.2,
+              "Volume": 0.9
+            },
+            "esr_preemphasis_db": -0.2,
+            "nmr_db": -1.66,
+            "disturbed_frames": 0.9728,
+            "peaq_odg": -2.749,
+            "measured": "2026-10-30",
+            "netlist_hash": "a2fccbb78b229d37"
+          }
+        ]
+      }
     },
     "robine-ambient-reverb": {
       "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "reason": "runs clean, but never compared with ngspice or a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "fa2b2da1c08a8df9",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 444.0
+        }
+      }
     },
     "robine-analog-delay": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "bronze",
+      "score": 100.0,
+      "reason": "score 100, held at bronze: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "32c41c2652756421",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 167.0
+        },
+        "ngspice": {
+          "db_48k": -152.2,
+          "db_192k": -151.8
+        },
+        "controls": {
+          "verified": 3,
+          "total": 3
+        }
+      }
     },
     "robine-chorus": {
       "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "reason": "runs clean, but never compared with ngspice or a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "c5b598f71a8282d5",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 66.0
+        }
+      }
     },
     "robine-mosfet-overdrive": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "bronze",
+      "score": 100.0,
+      "reason": "score 100, held at bronze: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "4a7c3bd7bd5d292c",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 977.0
+        },
+        "ngspice": {
+          "db_48k": -115.4,
+          "db_192k": -114.6
+        },
+        "controls": {
+          "verified": 2,
+          "total": 2
+        }
+      }
     },
     "robine-plate-reverb": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "bronze",
+      "score": 100.0,
+      "reason": "score 100, held at bronze: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "1b5c3b3e026fcdc5",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 258.0
+        },
+        "ngspice": {
+          "db_48k": -152.2,
+          "db_192k": -151.9
+        },
+        "controls": {
+          "verified": 4,
+          "total": 4
+        }
+      }
     },
     "robine-swell": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "bronze",
+      "score": 86.6,
+      "reason": "score 87, held at bronze: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "272a72002559cd4e",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 778.0
+        },
+        "ngspice": {
+          "db_48k": -42.8,
+          "db_192k": -71.5
+        },
+        "controls": {
+          "verified": 2,
+          "total": 2
+        }
+      }
     },
     "robine-tape-echo": {
       "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "reason": "runs clean, but never compared with ngspice or a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "b91e2be3e21e8dc4",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 220.0
+        }
+      }
     },
     "robine-treble-booster": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "bronze",
+      "score": 85.9,
+      "reason": "score 86, held at bronze: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "27f9472d300b624a",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 669.0
+        },
+        "ngspice": {
+          "db_48k": -41.9,
+          "db_192k": -66.4
+        },
+        "controls": {
+          "verified": 1,
+          "total": 1
+        }
+      }
     },
     "robine-tremolo": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "bronze",
+      "score": 100.0,
+      "reason": "score 100, held at bronze: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "2648c00b61270285",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 181.0
+        },
+        "ngspice": {
+          "db_48k": -151.9,
+          "db_192k": -151.7
+        },
+        "controls": {
+          "verified": 2,
+          "total": 2
+        }
+      }
     },
     "triode-stage": {
-      "grade": "unknown",
-      "reason": "not measured",
-      "evidence": {}
+      "grade": "bronze",
+      "score": 95.7,
+      "reason": "score 96, held at bronze: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-10-30",
+        "netlist_hash": "2b4f0038017de078",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 534.0
+        },
+        "ngspice": {
+          "db_48k": -54.5,
+          "db_192k": -75.7
+        },
+        "controls": {
+          "verified": 1,
+          "total": 1
+        }
+      }
     }
   }
 }

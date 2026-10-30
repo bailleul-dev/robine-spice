@@ -1,6 +1,7 @@
 JFET.schx
 * grade: unknown
 * grade-why: not measured
+* grade-facts: measured=no
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "JFET.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 R1 n1 0 2.2e3

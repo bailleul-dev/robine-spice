@@ -1,6 +1,7 @@
 Marshall JCM2000 DSL preamp
-* grade: unknown
-* grade-why: not measured
+* grade: bronze
+* grade-why: score 69, held at bronze: 0 of 1 settings close to a real device
+* grade-facts: score=69 ngspice=-28.6 compared=0 close=0
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Marshall JCM2000 DSL Preamp.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 R1 n1 n2 2.2e5

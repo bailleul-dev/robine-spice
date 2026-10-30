@@ -1,6 +1,7 @@
 Robine chorus
 * grade: unknown
-* grade-why: not measured
+* grade-why: runs clean, but never compared with ngspice or a real device
+* grade-facts: compared=0 close=0
 * Written for robine-spice. Not a model of a particular pedal: the
 * architecture every bucket-brigade chorus shares, with an ideal delay line
 * where the chip would be. The line's time is swept by an oscillator, which

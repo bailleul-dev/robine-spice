@@ -1,6 +1,7 @@
 Robine tape echo
 * grade: unknown
-* grade-why: not measured
+* grade-why: runs clean, but never compared with ngspice or a real device
+* grade-facts: compared=0 close=0
 * Written for robine-spice. Not a model of a particular machine: the architecture
 * tape echoes share, with an ideal delay line where the loop of tape would be.
 * What makes a tape echo what it is, and what ambient playing leans on, is around

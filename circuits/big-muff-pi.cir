@@ -1,6 +1,7 @@
 Big Muff Pi
 * grade: bronze
 * grade-why: score 61, held at bronze: 0 of 1 settings close to a real device
+* grade-facts: score=61 ngspice=-41.3 compared=13 close=0
 * EHX Big Muff Pi with Tone Wicker, NYC board (EC-D47), wicker off and tone on by default.
 * Transcribed from the schematic traced by mirosol (freestompboxes.org, "EH BMP w/ Tone
 * Wicker V.0.2", unit serial 20131003...). The tracing may contain errors: the values

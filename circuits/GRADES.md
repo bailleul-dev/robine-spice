@@ -23,7 +23,7 @@ again afterwards.
 |:-----:|--------------|
 | `unknown` | No medal. Nothing has proved or disproved it. Either it was never measured, or it runs clean and was never compared with anything. |
 | `broken` | No medal. The netlist does not build, the output is not finite, or Newton is left unconverged on some samples. |
-| `tin` | It runs, and is far from ngspice. |
+| `tin` | It runs, and its score is under 40: far from ngspice, or far from a real device at the settings compared. |
 | `bronze` | The solver is right: it agrees with ngspice. Nothing shows the netlist is the pedal. **This is the most a circuit gets without a setting close to a real device.** |
 | `silver` | Close to a real device at one setting. |
 | `gold` | Close to a real device at three distinct settings. |
@@ -41,6 +41,10 @@ of whether the pedal is modelled; the ceiling is what keeps the medal honest.
 
 From 0 to 100, from the axes that have evidence, weighted and renormalised
 over those axes (an axis nobody measured neither helps nor hurts).
+A circuit ngspice cannot express has no ngspice axis, and no controls
+axis either: a delay line swept by a voltage (a chorus, a tape's wow) is
+written for ngspice with a fixed length, and comparing with that would be
+comparing with another circuit.
 
 | axis | weight | what it is | scores 0 | scores 1 |
 |------|-------:|------------|---------:|---------:|

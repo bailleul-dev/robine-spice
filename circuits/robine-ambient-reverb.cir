@@ -1,6 +1,7 @@
 Robine ambient reverb
 * grade: unknown
-* grade-why: not measured
+* grade-why: runs clean, but never compared with ngspice or a real device
+* grade-facts: compared=0 close=0
 * Written for robine-spice, from the plate reverb next to it (J. Dattorro, "Effect
 * Design, Part 1", JAES 1997), changed for the long tails of ambient playing:
 *   - the two allpasses Dattorro modulates, the first of each half of the tank,

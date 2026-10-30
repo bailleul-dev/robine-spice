@@ -1,6 +1,7 @@
 MXR Distortion +
-* grade: unknown
-* grade-why: not measured
+* grade: bronze
+* grade-why: score 51: 2 of 3 settings close to a real device
+* grade-facts: score=50 ngspice=-52.9 compared=18 close=2
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "MXR Distortion +.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 V1 in 0 DC 0

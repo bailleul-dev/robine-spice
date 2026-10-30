@@ -1,6 +1,7 @@
 Common Emitter Transistor Amplifier.schx
 * grade: unknown
 * grade-why: not measured
+* grade-facts: measured=no
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Common Emitter Transistor Amplifier.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 V1 in 0 DC 0

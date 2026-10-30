@@ -1,6 +1,7 @@
 Rectifier.schx
 * grade: unknown
 * grade-why: not measured
+* grade-facts: measured=no
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Rectifier.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 R2 n1 in 1e2

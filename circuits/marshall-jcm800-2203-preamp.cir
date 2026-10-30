@@ -1,6 +1,7 @@
 Marshall JCM800 2203 preamp
-* grade: unknown
-* grade-why: not measured
+* grade: bronze
+* grade-why: score 81, held at bronze: 0 of 1 settings close to a real device
+* grade-facts: score=81 ngspice=-36.0 compared=0 close=0
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Marshall JCM800 2203 Preamp.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 R8 n1 n2 6.8e4

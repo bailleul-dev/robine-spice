@@ -1,6 +1,7 @@
 Half Rectifier.schx
 * grade: unknown
 * grade-why: not measured
+* grade-facts: measured=no
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Half Rectifier.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 VTX1 n2 TX1_s DC 0

@@ -1,0 +1,115 @@
+Fulltone OCD
+* grade: tin
+* grade-why: score 36: 0 of 1 settings close to a real device
+* grade-facts: score=36 ngspice=-35.4 compared=7 close=0
+* Written by hand for robine-spice. A model of the Fulltone OCD (Obsessive
+* Compulsive Drive) V1, revision 1.7 (1.6 and 1.7 differ only in their supply
+* filter caps), the revision built longest (about 75 000 units).
+* Source: Aion FX, "Titan Dynamic Drive" build documentation 1.0.1
+* (2024-08-08), aionfx.com/app/files/docs/titan_documentation.pdf: its
+* schematic with its DIP switches in the v1.7 positions (+GE on, HI CUT off,
+* +BASS off, both +MIDS in the 47 nF position) and its table of the
+* differences between V1.1 and V1.7. It is a tracing by a kit maker, not a
+* document of Fulltone; no pedal was opened for this netlist. Component names
+* are that schematic's.
+* Revision history (same source): 1.1/1.2 Drive 500kA, Tone 25kA, C3 100n,
+* tone cap 100n; 1.3 C3 100n, C2/C5 330p; 1.4 a germanium diode in series
+* with one MOSFET (asymmetric); 1.5 an extra 10n across C4 and Volume 100kA;
+* 1.6/1.7 as here; V2 (2017) tone cap 22n.
+* HP/LP switch: it puts R10 (22k) in parallel with R9 (33k), or leaves R10
+* open. This file has R10 IN: 13.2k in series, more level and, relative to the
+* mids, about 4 dB more bass at 40 Hz. That is HP ("more bottom end and
+* volume" in the descriptions of the switch). It was chosen by measurement:
+* driven hard (where the clipping node is a square of fixed size and only the
+* stages after it shape the response), gloo's 7 captures agree with R10 in
+* within 0.5 dB from 40 to 640 Hz, and are 4 dB short of R10 open at 40 Hz,
+* whatever the Tone (4..7) and Volume (2..8).
+* How it clips: Q1 and Q2 are diode-connected and anti-parallel between the
+* clipping node and the 4.5 V reference. Each polarity meets one channel
+* (threshold about 2 V) and, in parallel with it, the body diode of the other
+* MOSFET (about 0.55 V at these currents): the body diodes do the clipping,
+* symmetrically. TL082 rails clip too at high Drive.
+* What is not the pedal:
+*   - the supply: 9 V less the 1N5817 drop (0.3 V), and the R12/R13 divider,
+*     are ideal sources (VA 8.7 V, VB 4.35 V); C13/C14/C15 are not needed then;
+*   - the op-amps: the macro-model the other netlists use (one pole, rails
+*     as clamps), with the TL08x figures of TI's datasheet
+*     (SLOS081: 200 V/mV, 3 MHz, output 1.5 V from each rail). No slew rate
+*     limit (13 V/us), no input common-mode limit;
+*   - the 2N7000: SPICE level 1, threshold and gain from Vishay's datasheet
+*     70226 (VGS(th) 2.1 V at 1 mA, ID(on) 0.35 A at VGS 4.5 V give VTO 1.96,
+*     KP 0.109); its body diode from that datasheet's source-drain diode curve
+*     (25 C: 1 mA at 0.60 V, 10 mA at 0.66 V: IS 8e-14 with N = 1, the only N
+*     the engine's body diode has). No capacitances (Coss 11 pF, beside C4
+*     1 nF), no RS/RD;
+*   - the footswitch (frozen on), the status LED, the 18 V option; the 1M
+*     load of whatever follows is Rload. The Titan's CLIP switch and LEDs
+*     D4/D5 are a mod, not in any OCD, and are left out.
+* Revision, as measured on gloo's captures (TONE3000 #102967): their clipping
+* is symmetric (h2 40 to 65 dB below h3's -13 dB, no DC shift), which v1.4's
+* single germanium diode is not (it predicts h2 at -27 to -35 dB and a DC
+* shift); the drive law and knee follow 1MA + 18k + 2k2 + 68n at Drive 2 to 9
+* within about 1 dB at 1 kHz. That fits 1.6/1.7 (or 1.5 less the hi-cut); it
+* does not prove it.
+* Controls are the knobs, 0 = fully counter-clockwise: Drive (1M audio,
+* wired as a variable resistor, more gain clockwise), Tone (10k linear,
+* variable resistor, brighter clockwise), Volume (100k linear).
+Vin in 0 DC 0
+RPD in 0 1e6
+C1 in p1 2.2e-8
+R1 p1 ia 1e4
+R2 ia vb 4.7e5
+
+* IC1A: non-inverting gain stage. Gain 1 + (R3 + Drive)/R4 above the corner of
+* R4 and C3 (1.06 kHz), unity at DC; C2 rolls it off as Drive rises.
+XIC1A ia na oa va 0 opamp_tl082
+R4 na c3 2.2e3
+C3 c3 0 6.8e-8
+C2 na oa 2.2e-10
+R3 oa dr 1.8e4
+PDrive dr dr na 1e6 taper=log pos=0.5
+
+* Clipper: R5 into C4 and the two MOSFETs, all returned to VB.
+R5 oa clip 1e4
+C4 clip vb 1e-9
+* Q1: drain and gate on the clipping node, source and bulk on VB.
+MQ1 clip clip vb vb m2n7000
+* Q2: drain and gate on VB, source and bulk on the clipping node.
+MQ2 vb vb clip clip m2n7000
+
+* IC1B: non-inverting, gain 1 + R7/R8 = 4.85 from 41 Hz (C6) to 4.8 kHz (C5).
+R6 clip ib 1e4
+XIC1B ib nb ob va 0 opamp_tl082
+R7 ob nb 1.5e5
+C5 ob nb 2.2e-10
+R8 nb c6 3.9e4
+C6 c6 0 1e-7
+
+* Tone and volume. R10 is the HP/LP switch in its HP position: see the header.
+C7 ob ta 1e-6
+R9 ta tb 3.3e4
+R10 ta tb 2.2e4
+C8 tb tc 4.7e-8
+PTone tc tc r11 1e4 taper=lin pos=0.5
+R11 r11 0 1e3
+PVolume tb out 0 1e5 taper=lin pos=0.5
+Rload out 0 1e6
+
+VA va 0 DC 8.7
+VB vb 0 DC 4.35
+
+.subckt opamp_tl082 inp inn out vcc vee
+Rin inp inn 1e12
+Ggain 0 stage inp inn 2e2
+Rstage stage 0 1e3
+Cstage stage 0 1.0610329539459689e-5
+Vhigh vcc top DC 2
+Dhigh stage top opamp_clamp
+Vlow bottom vee DC 2
+Dlow bottom stage opamp_clamp
+Gout 0 out stage out 1e-2
+.ends
+.model m2n7000 NMOS(LEVEL=1 VTO=1.96 KP=0.109 IS=8e-14)
+.model opamp_clamp D(IS=8e-16 N=1)
+.input Vin
+.output out

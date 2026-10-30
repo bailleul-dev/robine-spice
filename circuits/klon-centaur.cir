@@ -1,6 +1,7 @@
 Klon Centaur
 * grade: silver
 * grade-why: score 70
+* grade-facts: score=70 ngspice=-52.8 compared=8 close=6
 * Written by hand for robine-spice from the schematic drawn by ElectroSmash
 * ("Klon Centaur Analysis", electrosmash.com), as reproduced in J. Chowdhury,
 * "A Comparison of Virtual Analog Modelling Techniques for Desktop and

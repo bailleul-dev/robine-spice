@@ -1,6 +1,7 @@
 Robine plate reverb
-* grade: unknown
-* grade-why: not measured
+* grade: bronze
+* grade-why: score 100, held at bronze: 0 of 1 settings close to a real device
+* grade-facts: score=100 ngspice=-152.2 compared=0 close=0
 * Written for robine-spice, after J. Dattorro, "Effect Design, Part 1: Reverberator
 * and Other Filters" (JAES, 1997): four allpass diffusers, then a ring of four
 * allpasses and four delay lines, with his lengths, his coefficients and the

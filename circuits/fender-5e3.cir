@@ -1,6 +1,7 @@
 Fender 5e3.schx
-* grade: unknown
-* grade-why: not measured
+* grade: tin
+* grade-why: score 8: 0 of 1 settings close to a real device
+* grade-facts: score=8 compared=9 close=0
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Fender 5e3.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 C2 B_2 0 1.6e-5
@@ -51,7 +52,9 @@ PVolume n17 n22 0 1e6 taper=log pos=0.5
 PUnused n17 n23 0 1e6 taper=log pos=0
 C10 n24 n23 1e-7
 R22 n24 0 3e4
-PTone n25 n17 n26 1e6 taper=lin pos=0.75
+* PTone: audio taper, as the 5E3's three 1M pots are (Mojotone 5E3 layout: "Tone 1M Log"); the
+* LiveSPICE schematic had it linear. Ends unchanged; at T-2/T-6 the response shape then follows the captures.
+PTone n25 n17 n26 1e6 taper=log pos=0.75
 C11 n26 0 5e-9
 C12 n22 n25 5e-10
 V1 B_1 0 DC 3.7e2

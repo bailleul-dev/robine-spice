@@ -1,6 +1,7 @@
 Robine treble booster
-* grade: unknown
-* grade-why: not measured
+* grade: bronze
+* grade-why: score 86, held at bronze: 0 of 1 settings close to a real device
+* grade-facts: score=86 ngspice=-41.9 compared=0 close=0
 * Written for robine-spice, after the one-transistor germanium boosters of
 * the 1960s: a PNP on a positive ground, an input capacitor small enough to
 * let only the treble in, and the level taken from the collector load.

@@ -1,6 +1,7 @@
 MXR Distortion + with its power supply
 * grade: unknown
 * grade-why: not measured
+* grade-facts: measured=no
 * The signal path, values and diode model come from the LiveSPICE schematic
 * "MXR Distortion +.schx" (MIT licensed, (c) Dillon Sharlet), as converted in
 * mxr-distortion-plus.cir. That schematic feeds the op-amp from an ideal 9 V
