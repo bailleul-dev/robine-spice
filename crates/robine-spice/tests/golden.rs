@@ -1,7 +1,8 @@
 //! The reference circuits against ngspice.
 //!
-//! The fixtures hold a test signal and what ngspice 46 returns for the same
-//! flattened circuit (`make spice-golden` in robine-wavelab). ngspice solves
+//! The fixtures hold a test signal and what ngspice returns for the same
+//! flattened circuit (`make spice-golden` in robine-wavelab; ngspice 46, the
+//! 5E3 ngspice 47, see its test). ngspice solves
 //! with a much finer time step, so the difference is this crate's
 //! discretisation error at the fixture's 192 kHz: it must stay where it was
 //! measured when the fixtures were made.
@@ -89,9 +90,21 @@ fn marshall_jcm800_preamp_matches_ngspice() {
 #[test]
 fn fender_5e3_matches_ngspice() {
     // Triodes, pentodes, inductors and a centre-tapped transformer, driven
-    // into power-stage clipping. Measured at -52.8 dB, 1.4 V of a 60 V swing.
+    // into power-stage clipping. Measured at -58.6 dB, 0.64 V of a 60 V
+    // swing.
+    //
+    // The reference is ngspice 47 with `.options cshunt=1e-15` (1 fF from
+    // every node to ground), at reltol 1e-4 by trap. Without it ngspice 47
+    // stops at once ("timestep too small" at a 6V6 plate) at every tolerance
+    // and by trap and gear, even with no input: each plate is nearly a
+    // current source feeding a 48 mH leakage inductance with nothing across
+    // it, so its voltage is L di/dt of a current the tube fixes, and the
+    // round-off in that current (1e-11 A of 44 mA) becomes volts as the step
+    // shrinks. 1 fF per node moves this crate's output by -71 dB (0.13 V);
+    // ngspice's own output moves by -66 dB from 100 fF to 1 fF, -20 dB a
+    // decade; its trap and gear agree to -93 dB.
     let (db, worst) = error_against_ngspice("fender-5e3");
-    assert!(db < -51.0 && worst < 2.2, "{db:.1} dB, {worst:.2e} V");
+    assert!(db < -57.0 && worst < 0.9, "{db:.1} dB, {worst:.2e} V");
 }
 
 #[test]
