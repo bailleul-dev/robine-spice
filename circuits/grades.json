@@ -2035,6 +2035,29 @@
         }
       }
     },
+    "robine-room-reverb": {
+      "grade": "bronze",
+      "score": 100.0,
+      "reason": "score 100, held at bronze: 0 of 1 settings close to a real device",
+      "evidence": {
+        "measured": "2026-11-06",
+        "netlist_hash": "2b1b7f8ec4923592",
+        "solver": {
+          "builds": true,
+          "finite": true,
+          "unconverged": 0,
+          "ns_per_sample": 421.0
+        },
+        "ngspice": {
+          "db_48k": -78.0,
+          "db_192k": -102.3
+        },
+        "controls": {
+          "verified": 4,
+          "total": 4
+        }
+      }
+    },
     "robine-swell": {
       "grade": "bronze",
       "score": 83.3,
