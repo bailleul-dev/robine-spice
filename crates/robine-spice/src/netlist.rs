@@ -41,7 +41,7 @@ impl Taper {
     ///
     /// `Log` is the audio law of a datasheet, not an ideal logarithm: the
     /// datasheet gives one point, the share of the track at 50 % rotation
-    /// ([`AUDIO_AT_HALF`]), and a carbon audio track is two regions of
+    /// (10 %, `AUDIO_AT_HALF`), and a carbon audio track is two regions of
     /// constant resistivity that meet at about 50 % of the rotation
     /// (<https://en.wikipedia.org/wiki/Potentiometer>, "Logarithmic
     /// potentiometer"), so the law is two straight lines through that
