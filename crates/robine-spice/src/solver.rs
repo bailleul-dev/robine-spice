@@ -21,7 +21,7 @@
 
 use crate::device::{Device, GMIN};
 use crate::error::Error;
-use crate::linalg::{lu_factor, lu_solve, solve_augmented};
+use crate::linalg::{factor_columns, lu_factor, lu_solve, solve_factored};
 use crate::netlist::{
     delay_seconds, pot_halves, wave_hertz, Element, Kind, Netlist, Shape, Taper, GROUND,
 };
@@ -420,6 +420,9 @@ struct Reduced {
     base: Vec<f64>,
     /// `nr x nc` at the current potentiometer positions.
     f: Vec<f64>,
+    /// The same, column by column (`nc x nr`): what a sample reads goes
+    /// down a column, which runs over contiguous memory.
+    ft: Vec<f64>,
     // Scratch for `update`.
     kpp: Vec<f64>,
     piv: Vec<usize>,
@@ -635,6 +638,7 @@ impl Reduced {
             p,
             base,
             f: vec![0.0; nr * nc],
+            ft: vec![0.0; nc * nr],
             kpp: vec![0.0; p * p],
             piv: vec![0; p],
             scale: vec![0.0; p],
@@ -679,12 +683,43 @@ impl Reduced {
                 }
             }
         }
+        for r in 0..nr {
+            for c in 0..nc {
+                self.ft[c * nr + r] = self.f[r * nc + c];
+            }
+        }
         true
     }
 
     #[inline]
     fn row(&self, r: usize) -> &[f64] {
         &self.f[r * self.nc..(r + 1) * self.nc]
+    }
+
+    /// Rows `rows` of column `c`.
+    #[inline]
+    fn column(&self, c: usize, rows: std::ops::Range<usize>) -> &[f64] {
+        let at = c * self.nr;
+        &self.ft[at + rows.start..at + rows.end]
+    }
+
+    /// `out[k] = row(rows.start + k)[columns] . x`, every row at once, a
+    /// column at a time: the same sums, in the same order, as [`dot`] on
+    /// each row.
+    #[inline]
+    fn product(
+        &self,
+        rows: std::ops::Range<usize>,
+        columns: std::ops::Range<usize>,
+        x: &[f64],
+        out: &mut [f64],
+    ) {
+        out.fill(0.0);
+        for (c, &x) in columns.zip(x) {
+            for (o, f) in out.iter_mut().zip(self.column(c, rows.clone())) {
+                *o = f.mul_add(x, *o);
+            }
+        }
     }
 }
 
@@ -697,8 +732,11 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
 #[derive(Debug, Clone)]
 struct Newton {
     p: Vec<f64>,
-    /// Augmented system `[J | -g]`, `m x (m + 1)`.
+    /// The Jacobian `J`, `m x m`, column by column, then its LU factors.
     jac: Vec<f64>,
+    /// The row exchanges of the factorisation.
+    piv: Vec<usize>,
+    /// `-g`, then the Newton step.
     delta: Vec<f64>,
     /// `d i[c] / d v[c]` of each port.
     own: Vec<f64>,
@@ -708,16 +746,28 @@ struct Newton {
     /// The other ports of the port's device; unused slots hold the port
     /// itself.
     partner: Vec<[usize; 2]>,
+    /// How many of a port's `partner` slots are used.
+    partners: Vec<usize>,
     previous: Vec<f64>,
+    /// Whether `jac` and `piv` hold the factors of the Jacobian of the
+    /// system being solved at the port voltages `factored_at`, the solve
+    /// that made them having converged. Moving a control or solving the
+    /// operating point changes the system, and clears it.
+    factored: bool,
+    factored_at: Vec<f64>,
     iterations: u64,
+    /// Jacobians factored, for the tests.
+    factorizations: u64,
 }
 
 impl Newton {
     fn new(m: usize, devices: &[(Device, usize)]) -> Newton {
         let mut partner: Vec<[usize; 2]> = (0..m).map(|c| [c, c]).collect();
+        let mut partners = vec![0; m];
         for &(device, at) in devices {
             let d = device.ports();
             for c in 0..d {
+                partners[at + c] = d - 1;
                 let others = (0..d).filter(|&r| r != c);
                 for (slot, r) in others.enumerate() {
                     partner[at + c][slot] = at + r;
@@ -726,13 +776,18 @@ impl Newton {
         }
         Newton {
             p: vec![0.0; m],
-            jac: vec![0.0; m * (m + 1)],
+            jac: vec![0.0; m * m],
+            piv: vec![0; m],
             delta: vec![0.0; m],
             own: vec![0.0; m],
             cross: vec![[0.0; 2]; m],
             partner,
+            partners,
             previous: vec![0.0; m],
+            factored: false,
+            factored_at: vec![0.0; m],
             iterations: 0,
+            factorizations: 0,
         }
     }
 }
@@ -763,7 +818,7 @@ fn eval_devices(
         let at = *at;
         let d = device.ports();
         device.eval(&v[at..at + d], &mut cur[at..at + d], &mut j);
-        if let (Some(storage), true) = (storage, device.stores_charge()) {
+        if let Some(storage) = storage.filter(|_| device.stores_charge()) {
             let (mut q, mut c) = ([0.0; 3], [0.0; 9]);
             device.charge(&v[at..at + d], &mut q[..d], &mut c);
             for r in 0..d {
@@ -794,6 +849,14 @@ struct Problem<'a> {
     /// than computed from `z`.
     prediction: Option<&'a [f64]>,
     max_iterations: usize,
+    /// Whether the factors left by the previous solve may serve: the
+    /// per-sample solves of the transient system, one after the other.
+    reuse: bool,
+    /// Whether the starting `v` is a guess carried forward from the
+    /// solutions before (see [`Processor::guess`]) rather than a solution:
+    /// the factors in hand may then take the first step from wherever it
+    /// is, a step that only brings the ports nearer and is never the last.
+    guess: bool,
 }
 
 /// Solve `v = p + K i(v)` for the port voltages, starting from the `v`
@@ -807,46 +870,65 @@ fn newton(problem: Problem, v: &mut [f64], cur: &mut [f64], w: &mut Newton) -> b
         storage,
         prediction,
         max_iterations,
+        reuse,
+        guess,
     } = problem;
     let (m, zc) = (sys.m, sys.zc);
     if m == 0 {
         return true;
     }
+    // Factors of this system already in hand (see `Newton::factored`).
+    let mut factored = reuse && w.factored;
+    w.factored = false;
     match prediction {
         Some(p) => w.p.copy_from_slice(p),
-        None => {
-            for r in 0..m {
-                w.p[r] = dot(&sys.row(r)[..zc], z);
-            }
-        }
+        None => sys.product(0..m, 0..zc, z, &mut w.p),
     }
+    // Column `c` of `K`: what a current through port `c` does to every port.
+    let k = |c: usize| sys.column(zc + c, 0..m);
     w.previous.copy_from_slice(v);
-    for _ in 0..max_iterations {
+    for iteration in 0..max_iterations {
         w.iterations += 1;
         eval_devices(devices, v, cur, w, storage);
-        // Residual g = v - p - K i and Jacobian J = I - K di/dv, one row of
-        // the augmented system [J | -g] at a time. A port's current depends
-        // on its own voltage and on those of the other ports of its device.
-        for (r, row) in w.jac.chunks_exact_mut(m + 1).enumerate() {
-            let k = &sys.row(r)[zc..];
-            let mut g = v[r] - w.p[r];
-            let columns = row.iter_mut().zip(k).zip(cur.iter());
-            let partials = w.own.iter().zip(&w.cross).zip(&w.partner);
-            for (((j, &k_own), &i), ((&own, cross), partner)) in columns.zip(partials) {
-                g -= k_own * i;
-                *j = -(k_own * own + k[partner[0]] * cross[0] + k[partner[1]] * cross[1]);
+        // Residual g = v - p - K i, its opposite into `delta`.
+        for ((g, v), p) in w.delta.iter_mut().zip(&*v).zip(&w.p) {
+            *g = v - p;
+        }
+        for (c, &i) in cur.iter().enumerate() {
+            for (g, k) in w.delta.iter_mut().zip(k(c)) {
+                *g = (-k).mul_add(i, *g);
             }
-            row[r] += 1.0;
-            row[m] = -g;
         }
-        if !solve_augmented(&mut w.jac, m, &mut w.delta) {
-            break;
+        for g in &mut w.delta {
+            *g = -*g;
         }
+        // The Jacobian is factored again unless the factors in hand were
+        // made within the tolerance of where the ports now are: the step
+        // they give is then Newton's to within a part in `TOLERANCE`
+        // over the scale on which a device's slope changes, a solution
+        // closer than the tolerance itself guarantees. Starting from the
+        // previous sample's solution, the first step of a sample is
+        // usually taken so, with the factors its last step was taken with.
+        let near = factored
+            && v.iter()
+                .zip(&w.factored_at)
+                .all(|(v, at)| (v - at).abs() <= TOLERANCE);
+        let guiding = factored && guess && iteration == 0 && !near;
+        if !near && !guiding {
+            jacobian(sys, w);
+            if !factor_columns(&mut w.jac, m, &mut w.piv) {
+                break;
+            }
+            factored = true;
+            w.factorizations += 1;
+            w.factored_at.copy_from_slice(v);
+        }
+        solve_factored(&w.jac, m, &w.piv, &mut w.delta);
         let step = w.delta.iter().fold(0.0f64, |a, d| a.max(d.abs()));
         if !step.is_finite() {
             break;
         }
-        if step < TOLERANCE {
+        if step < TOLERANCE && !guiding {
             // Take the last step and correct the currents to first order.
             for r in 0..m {
                 let (step, partner, cross) = (w.delta[r], w.partner[r], w.cross[r]);
@@ -857,6 +939,7 @@ fn newton(problem: Problem, v: &mut [f64], cur: &mut [f64], w: &mut Newton) -> b
             for (v, d) in v.iter_mut().zip(&w.delta) {
                 *v += d;
             }
+            w.factored = factored;
             return true;
         }
         for (device, at) in devices {
@@ -868,6 +951,36 @@ fn newton(problem: Problem, v: &mut [f64], cur: &mut [f64], w: &mut Newton) -> b
     v.copy_from_slice(&w.previous);
     eval_devices(devices, v, cur, w, storage);
     false
+}
+
+/// The Jacobian `J = I - K di/dv` of the port equations into `w.jac`,
+/// column by column, from the conductances `eval_devices` left in `w`.
+#[inline]
+fn jacobian(sys: &Reduced, w: &mut Newton) {
+    let (m, zc) = (sys.m, sys.zc);
+    let k = |c: usize| sys.column(zc + c, 0..m);
+    for (c, column) in w.jac.chunks_exact_mut(m).enumerate() {
+        let (own, cross, partner) = (w.own[c], w.cross[c], w.partner[c]);
+        match w.partners[c] {
+            0 => {
+                for (j, k) in column.iter_mut().zip(k(c)) {
+                    *j = -(k * own);
+                }
+            }
+            1 => {
+                for ((j, k), k0) in column.iter_mut().zip(k(c)).zip(k(partner[0])) {
+                    *j = -k0.mul_add(cross[0], k * own);
+                }
+            }
+            _ => {
+                let partners = k(partner[0]).iter().zip(k(partner[1]));
+                for ((j, k), (k0, k1)) in column.iter_mut().zip(k(c)).zip(partners) {
+                    *j = -k1.mul_add(cross[1], k0.mul_add(cross[0], k * own));
+                }
+            }
+        }
+        column[c] += 1.0;
+    }
 }
 
 /// Scratch for [`step_drive`]: the drive the ports start from and the one
@@ -937,6 +1050,8 @@ fn step_drive(
                 storage,
                 prediction: Some(&steps.at),
                 max_iterations: MAX_ITERATIONS,
+                reuse: false,
+                guess: false,
             },
             v,
             cur,
@@ -1131,6 +1246,17 @@ pub struct Processor {
     prediction: Vec<f64>,
     along: Vec<f64>,
     mean: Vec<f64>,
+    /// What the drive and what the port currents give each readout (the
+    /// rows of the reduced system past the ports), side by side.
+    readouts: Vec<f64>,
+    /// The port voltages solved at the previous sample, then those of the
+    /// sample before it, and whether the second are there (see
+    /// [`Processor::guess`]).
+    history: Vec<f64>,
+    guessing: bool,
+    /// Whether the line through the last two solutions came nearer the
+    /// solution of the previous sample than the last one alone did.
+    line_nearer: bool,
     newton: Newton,
     drive_steps: DriveSteps,
     controls: Vec<ControlState>,
@@ -1246,6 +1372,7 @@ impl Processor {
         }
 
         let transient = Reduced::assemble(net, &l, Some(companion), &nominal)?;
+        let nr = transient.nr;
         let dc = Reduced::assemble(net, &l, None, &nominal)?;
 
         let gain: Vec<f64> = l
@@ -1302,6 +1429,10 @@ impl Processor {
             prediction: vec![0.0; m],
             along: vec![0.0; m],
             mean: vec![0.0; m],
+            readouts: vec![0.0; 2 * (nr - m)],
+            history: vec![0.0; 2 * m],
+            guessing: false,
+            line_nearer: true,
             dg: vec![0.0; nominal.len()],
             nominal,
             controls,
@@ -1345,6 +1476,8 @@ impl Processor {
                 storage: None,
                 prediction: None,
                 max_iterations: MAX_DC_ITERATIONS,
+                reuse: false,
+                guess: false,
             },
             &mut self.rest_v,
             &mut self.rest_cur,
@@ -1364,6 +1497,8 @@ impl Processor {
                         storage: None,
                         prediction: None,
                         max_iterations: MAX_DC_ITERATIONS,
+                        reuse: false,
+                        guess: false,
                     },
                     &mut self.rest_v,
                     &mut self.rest_cur,
@@ -1375,6 +1510,8 @@ impl Processor {
             }
         }
         self.newton.iterations = iterations;
+        // The factors in hand are now those of the DC system.
+        self.newton.factored = false;
         if !ok {
             return false;
         }
@@ -1534,6 +1671,7 @@ impl Processor {
             return;
         }
         self.rest_valid = false;
+        self.newton.factored = false;
     }
 
     fn apply(control: &ControlState, nominal: &[f64], dg: &mut [f64]) {
@@ -1593,6 +1731,7 @@ impl Processor {
             wave.phase = 0.0;
         }
         self.aux.copy_from_slice(&self.rest_aux);
+        self.guessing = false;
         self.v.copy_from_slice(&self.rest_v);
         self.cur.copy_from_slice(&self.rest_cur);
         // At rest the ports sit where the network drives them.
@@ -1633,26 +1772,38 @@ impl Processor {
         for (out, wave) in self.z[first_wave..].iter_mut().zip(&mut self.waves) {
             *out = wave.next();
         }
-        let storage = self.charged.then_some(Storage {
-            factor: self.companion,
-            history: &self.charge_history,
-        });
         if self.imposed {
             self.given.copy_from_slice(&self.cur);
+            self.guessing = false;
         } else if self.antialiasing && !self.charged {
             self.solve_averaged();
+            self.guessing = false;
         } else {
-            let problem = || Problem {
+            let had_before = self.guessing;
+            let guess = self.guess();
+            let storage = self.charged.then_some(Storage {
+                factor: self.companion,
+                history: &self.charge_history,
+            });
+            let problem = |guess| Problem {
                 sys: &self.transient,
                 z: &self.z,
                 devices: &self.devices,
                 storage,
                 prediction: None,
                 max_iterations: MAX_ITERATIONS,
+                reuse: true,
+                guess,
             };
-            if !newton(problem(), &mut self.v, &mut self.cur, &mut self.newton)
+            let mut solved = newton(problem(guess), &mut self.v, &mut self.cur, &mut self.newton);
+            if !solved && guess {
+                // From the previous solution, as if there were no guess.
+                self.v.copy_from_slice(&self.history[..self.m]);
+                solved = newton(problem(false), &mut self.v, &mut self.cur, &mut self.newton);
+            }
+            if !solved
                 && !step_drive(
-                    problem(),
+                    problem(false),
                     &mut self.v,
                     &mut self.cur,
                     &mut self.newton,
@@ -1661,37 +1812,80 @@ impl Processor {
             {
                 self.failures += 1;
             }
+            let (last, before) = self.history.split_at_mut(self.m);
+            if had_before {
+                let (mut held, mut carried) = (0.0f64, 0.0f64);
+                for ((v, last), before) in self.v.iter().zip(&*last).zip(&*before) {
+                    held = held.max((v - last).abs());
+                    carried = carried.max((v - (2.0 * last - before)).abs());
+                }
+                self.line_nearer = carried < held;
+            }
+            // The previous solution becomes the one before.
+            before.copy_from_slice(last);
+            self.guessing = true;
             self.predicted.copy_from_slice(&self.newton.p);
             self.given.copy_from_slice(&self.cur);
         }
         if self.charged {
             self.store_charges();
         }
+        // Every readout, state, output, delay line inputs and sweeps, at
+        // once: what the drive gives plus what the port currents give.
+        let (rows, nr) = (m..self.transient.nr, self.transient.nr - m);
+        let (from_drive, from_ports) = self.readouts.split_at_mut(nr);
+        self.transient
+            .product(rows.clone(), 0..zc, &self.z, from_drive);
+        self.transient
+            .product(rows, zc..zc + m, &self.cur, from_ports);
+        for (a, b) in from_drive.iter_mut().zip(&*from_ports) {
+            *a += b;
+        }
+        let readout = &self.readouts[..nr];
         for k in 0..s {
-            let row = self.transient.row(m + k);
-            let readout = dot(&row[..zc], &self.z) + dot(&row[zc..], &self.cur);
             self.next[k] = match self.integration {
-                Integration::Trapezoidal => 2.0 * self.gain[k] * readout - self.z[k],
+                Integration::Trapezoidal => 2.0 * self.gain[k] * readout[k] - self.z[k],
                 Integration::Bdf2 => {
-                    let previous = std::mem::replace(&mut self.aux[k], readout);
-                    self.gain[k] * (4.0 * readout - previous) / 3.0
+                    let previous = std::mem::replace(&mut self.aux[k], readout[k]);
+                    self.gain[k] * (4.0 * readout[k] - previous) / 3.0
                 }
             };
         }
-        let row = self.transient.row(m + s);
-        let output = dot(&row[..zc], &self.z) + dot(&row[zc..], &self.cur);
-        for (d, line) in self.delays.iter_mut().enumerate() {
-            let row = self.transient.row(m + s + 1 + d);
-            line.write(dot(&row[..zc], &self.z) + dot(&row[zc..], &self.cur));
+        let output = readout[s];
+        for (line, &fed) in self.delays.iter_mut().zip(&readout[s + 1..]) {
+            line.write(fed);
         }
         // A swept line is read next sample where this sample's voltage
         // puts it.
-        for (k, &line) in self.sweeps.iter().enumerate() {
-            let row = self.transient.row(m + s + 1 + self.delays.len() + k);
-            self.delays[line].sweep(dot(&row[..zc], &self.z) + dot(&row[zc..], &self.cur));
+        let swept = &readout[s + 1 + self.delays.len()..];
+        for (&line, &volts) in self.sweeps.iter().zip(swept) {
+            self.delays[line].sweep(volts);
         }
         self.z[..s].copy_from_slice(&self.next);
         output as f32
+    }
+
+    /// Where Newton starts this sample: the previous solution carried on
+    /// along the line through the one before it, the change of the last
+    /// sample repeated. A signal moves little in a sample, and that little
+    /// smoothly, so this is nearer the solution than the previous one is
+    /// and fewer steps reach it; Newton's own steps decide where they land.
+    /// Not so when the ports turn sharply from one sample to the next, a
+    /// bright note clipped hard: the line then overshoots, and Newton starts
+    /// from the previous solution as long as the line would have landed
+    /// further from the last solution than that one did. Keeps the previous
+    /// solution in `history`. Returns whether `v` is such a guess (not on
+    /// the first sample after a reset).
+    fn guess(&mut self) -> bool {
+        let (last, before) = self.history.split_at_mut(self.m);
+        last.copy_from_slice(&self.v);
+        if !self.guessing || !self.line_nearer {
+            return false;
+        }
+        for ((v, last), before) in self.v.iter_mut().zip(&*last).zip(&*before) {
+            *v = 2.0 * last - before;
+        }
+        true
     }
 
     /// The nonlinear solve with antialiasing: see
@@ -1715,6 +1909,8 @@ impl Processor {
                     storage: None,
                     prediction: Some(&self.along),
                     max_iterations: MAX_ITERATIONS,
+                    reuse: false,
+                    guess: false,
                 },
                 &mut self.v,
                 &mut self.cur,
@@ -1936,4 +2132,138 @@ pub(crate) fn controls_of(net: &Netlist) -> Vec<(Control, Vec<usize>)> {
         }
     }
     controls
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Circuit;
+
+    fn ac30() -> super::Processor {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../circuits/vox-ac30-top-boost.cir"
+        );
+        Circuit::read(path).unwrap().build(48_000.0).unwrap()
+    }
+
+    /// A plucked A, 0.3 V at its peak, and silence after it.
+    fn pluck(samples: usize) -> impl Iterator<Item = f32> {
+        (0..samples).map(|i| {
+            let t = i as f64 / 48_000.0;
+            let tone: f64 = (1..8)
+                .map(|h| (std::f64::consts::TAU * 110.0 * h as f64 * t).sin() / h as f64)
+                .sum();
+            let decay = if t < 0.15 { (-t * 6.0).exp() } else { 0.0 };
+            (0.3 * decay * tone) as f32
+        })
+    }
+
+    /// The largest difference between the port voltages of two copies of
+    /// the AC30 played the same pluck, `alter` changing the second one
+    /// before each sample.
+    fn apart(
+        input: impl Iterator<Item = f32>,
+        alter: impl Fn(&mut super::Processor),
+    ) -> (f64, super::Processor, super::Processor) {
+        let mut plain = ac30();
+        let mut altered = plain.clone();
+        let mut worst = 0.0f64;
+        for input in input {
+            alter(&mut altered);
+            altered.process_sample(input);
+            plain.process_sample(input);
+            let apart = plain.v.iter().zip(&altered.v);
+            worst = apart.fold(worst, |w, (a, b)| w.max((a - b).abs()));
+        }
+        (worst, plain, altered)
+    }
+
+    #[test]
+    fn a_step_taken_with_the_factors_in_hand_lands_where_newton_does() {
+        // One copy made to factor its Jacobian at every step, as Newton
+        // does; the other takes the first step of most samples with the
+        // factors of the sample before, and must arrive at the same port
+        // voltages, to a thousandth of the tolerance (what is left is
+        // rounding, gathered by the slow cathode and transformer states:
+        // 4e-10 V on a plate at 330 V).
+        let (worst, reusing, fresh) = apart(pluck(9_600), |p| p.newton.factored = false);
+        assert!(
+            worst < 1e-3 * super::TOLERANCE,
+            "the port voltages are {worst:.2e} V apart"
+        );
+        // At least two samples in three spare a factorisation.
+        let (used, made) = (reusing.newton.factorizations, fresh.newton.factorizations);
+        assert!(
+            used + 9_600 * 2 / 3 <= made,
+            "{used} factorisations against {made}"
+        );
+    }
+
+    #[test]
+    fn starting_from_the_guess_lands_where_starting_from_the_last_solution_does() {
+        // One copy made to start every sample from the previous solution;
+        // the other starts from that solution carried on along the line
+        // through the one before, and must arrive at the same port
+        // voltages, to a thousandth of the tolerance, in fewer steps.
+        let (worst, guessing, plain) = apart(pluck(9_600), |p| p.guessing = false);
+        assert!(
+            worst < 1e-3 * super::TOLERANCE,
+            "the port voltages are {worst:.2e} V apart"
+        );
+        let (fewer, more) = (guessing.newton.iterations, plain.newton.iterations);
+        assert!(fewer * 100 <= more * 96, "{fewer} steps against {more}");
+        // A slow and loud swing, where the guess is nearly exact but the
+        // input grid moves well past the tolerance between two samples:
+        // the factors made a sample before only bring the ports nearer,
+        // the last step is Newton's (taken as the last, the step of those
+        // factors leaves 3e-9 V).
+        let slow = (0..9_600).map(|i| {
+            let t = i as f64 / 48_000.0;
+            (2.0 * (std::f64::consts::TAU * 0.5 * t).sin()) as f32
+        });
+        let (worst, _, _) = apart(slow, |p| p.guessing = false);
+        assert!(
+            worst < 1e-3 * super::TOLERANCE,
+            "on a slow swing the port voltages are {worst:.2e} V apart"
+        );
+    }
+
+    #[test]
+    fn a_bright_note_clipped_hard_starts_where_the_line_does_not_overshoot() {
+        // A loud 3 kHz tone turns the ports sharply between two samples:
+        // carried on along the line, the start would overshoot and cost a
+        // quarter more steps; started from the last solution when the line
+        // was the further, it costs no more than starting there always.
+        let bright = (0..4_800).map(|i| {
+            let t = i as f64 / 48_000.0;
+            (std::f64::consts::TAU * 3_000.0 * t).sin() as f32
+        });
+        let (worst, guessing, plain) = apart(bright, |p| p.guessing = false);
+        assert!(
+            worst < 1e-3 * super::TOLERANCE,
+            "the port voltages are {worst:.2e} V apart"
+        );
+        let (taken, held) = (guessing.newton.iterations, plain.newton.iterations);
+        assert!(taken * 100 <= held * 106, "{taken} steps against {held}");
+    }
+
+    #[test]
+    fn moving_a_control_or_solving_at_rest_lets_the_factors_go() {
+        // The factors belong to the transient system at its control
+        // positions: moving a control changes the system, and the
+        // operating point is solved with the DC one.
+        let mut p = ac30();
+        for input in pluck(480) {
+            p.process_sample(input);
+        }
+        assert!(p.newton.factored);
+        let volume = p.control_index("Volume").unwrap();
+        p.set_control(volume, 0.8);
+        assert!(!p.newton.factored, "kept across a control move");
+        let made = p.newton.factorizations;
+        p.process_sample(0.0);
+        assert!(p.newton.factorizations > made);
+        p.reset();
+        assert!(!p.newton.factored, "kept across the operating point");
+    }
 }

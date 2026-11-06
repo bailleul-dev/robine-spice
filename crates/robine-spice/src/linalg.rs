@@ -98,13 +98,15 @@ pub(crate) fn lu_solve(a: &[f64], n: usize, piv: &[usize], b: &mut [f64], cols: 
     }
 }
 
-/// Solve one small system by Gaussian elimination with partial pivoting.
+/// Solve one small system by Gaussian elimination with partial pivoting:
+/// what the per-sample path was before [`factor_columns`], kept as the
+/// reference the tests hold it to.
 ///
 /// `a` is the augmented matrix, row-major `n x (n + 1)` with the right-hand
-/// side in the last column; it is destroyed. This is the per-sample path:
-/// rows are walked as slices so the inner loops carry no bounds checks and
-/// vectorise. Returns `false` when a pivot vanishes.
-pub(crate) fn solve_augmented(a: &mut [f64], n: usize, x: &mut [f64]) -> bool {
+/// side in the last column; it is destroyed. Returns `false` when a pivot
+/// vanishes.
+#[cfg(test)]
+fn solve_augmented(a: &mut [f64], n: usize, x: &mut [f64]) -> bool {
     let w = n + 1;
     let (a, x) = (&mut a[..n * w], &mut x[..n]);
     for k in 0..n {
@@ -145,9 +147,141 @@ pub(crate) fn solve_augmented(a: &mut [f64], n: usize, x: &mut [f64]) -> bool {
     true
 }
 
+/// Factor the `n x n` matrix `a`, stored column by column, in place, with
+/// partial pivoting: the per-sample path. What [`solve_augmented`] does to
+/// a matrix, with the same operations in the same order, but keeping the
+/// factors, so that [`solve_factored`] can then be given any right-hand
+/// side. Down a column the memory is contiguous, so the updates vectorise.
+/// The multipliers are left below the diagonal and the row exchanges in
+/// `piv`; the exchanges of a step are not applied to the multipliers of
+/// the steps before (they have been used by then). Returns `false` when a
+/// pivot vanishes.
+pub(crate) fn factor_columns(a: &mut [f64], n: usize, piv: &mut [usize]) -> bool {
+    let a = &mut a[..n * n];
+    for k in 0..n {
+        let column = &a[k * n..(k + 1) * n];
+        let mut best = k;
+        let mut best_abs = column[k].abs();
+        for (r, v) in column.iter().enumerate().skip(k + 1) {
+            if v.abs() > best_abs {
+                best = r;
+                best_abs = v.abs();
+            }
+        }
+        if best_abs.partial_cmp(&f64::MIN_POSITIVE) != Some(Ordering::Greater) {
+            return false;
+        }
+        piv[k] = best;
+        let (done, rest) = a.split_at_mut((k + 1) * n);
+        let pivot_column = &mut done[k * n..];
+        if best != k {
+            pivot_column.swap(k, best);
+            for column in rest.chunks_exact_mut(n) {
+                column.swap(k, best);
+            }
+        }
+        let inv = 1.0 / pivot_column[k];
+        for f in &mut pivot_column[k + 1..] {
+            *f *= inv;
+        }
+        let multipliers = &pivot_column[k + 1..];
+        // Two columns at a time, each multiplier loaded once for both.
+        let mut pairs = rest.chunks_exact_mut(2 * n);
+        for pair in &mut pairs {
+            let (first, second) = pair.split_at_mut(n);
+            let (p, q) = (first[k], second[k]);
+            let below = first[k + 1..].iter_mut().zip(&mut second[k + 1..]);
+            for ((v, w), f) in below.zip(multipliers) {
+                *v = (-f).mul_add(p, *v);
+                *w = (-f).mul_add(q, *w);
+            }
+        }
+        for column in pairs.into_remainder().chunks_exact_mut(n) {
+            let p = column[k];
+            for (v, f) in column[k + 1..].iter_mut().zip(multipliers) {
+                *v = (-f).mul_add(p, *v);
+            }
+        }
+    }
+    true
+}
+
+/// Solve `A x = b` with the factors [`factor_columns`] left in `a` and
+/// `piv`, overwriting `b` with `x`.
+pub(crate) fn solve_factored(a: &[f64], n: usize, piv: &[usize], b: &mut [f64]) {
+    let (a, b) = (&a[..n * n], &mut b[..n]);
+    for k in 0..n {
+        b.swap(k, piv[k]);
+        let p = b[k];
+        for (v, f) in b[k + 1..].iter_mut().zip(&a[k * n + k + 1..(k + 1) * n]) {
+            *v = (-f).mul_add(p, *v);
+        }
+    }
+    // Back substitution a column at a time: once `x[k]` is known, it is
+    // taken out of every row above.
+    for k in (0..n).rev() {
+        let column = &a[k * n..(k + 1) * n];
+        let (above, rest) = b.split_at_mut(k);
+        let x = rest[0] / column[k];
+        rest[0] = x;
+        for (v, u) in above.iter_mut().zip(column) {
+            *v = (-u).mul_add(x, *v);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn factored_columns_solve_as_the_augmented_system_does() {
+        // Systems that need row exchanges at several steps, of sizes with
+        // and without a remainder in the two-column update, each solved
+        // both ways, then the same factors given a second right-hand side.
+        // The pivots are the same; the sums are fused, so the answers agree
+        // to rounding.
+        let mut seed = 0x2545_f491_4f6c_dd1du64;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed >> 11) as f64 / (1u64 << 53) as f64 - 0.5
+        };
+        for n in [1, 2, 3, 6, 7, 24] {
+            for _ in 0..20 {
+                let rows: Vec<f64> = (0..n * (n + 1)).map(|_| next()).collect();
+                let mut columns = vec![0.0; n * n];
+                let mut b = vec![0.0; n];
+                for r in 0..n {
+                    for c in 0..n {
+                        columns[c * n + r] = rows[r * (n + 1) + c];
+                    }
+                    b[r] = rows[r * (n + 1) + n];
+                }
+                let mut piv = vec![0; n];
+                assert!(factor_columns(&mut columns, n, &mut piv));
+                for second in [false, true] {
+                    let mut augmented = rows.clone();
+                    if second {
+                        for r in 0..n {
+                            b[r] = r as f64 - 1.5;
+                            augmented[r * (n + 1) + n] = b[r];
+                        }
+                    }
+                    let mut want = vec![0.0; n];
+                    assert!(solve_augmented(&mut augmented, n, &mut want));
+                    solve_factored(&columns, n, &piv, &mut b);
+                    let scale = want.iter().fold(1.0f64, |m, v| m.max(v.abs()));
+                    for (got, want) in b.iter().zip(&want) {
+                        assert!((got - want).abs() <= 1e-10 * scale, "n {n}: {b:?} {want:?}");
+                    }
+                }
+            }
+        }
+        let mut singular = vec![1.0, 2.0, 2.0, 4.0];
+        assert!(!factor_columns(&mut singular, 2, &mut [0; 2]));
+    }
 
     #[test]
     fn solves_a_system_that_needs_pivoting() {

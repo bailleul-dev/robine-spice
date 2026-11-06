@@ -812,12 +812,12 @@ impl Device {
             Device::Pentode(m) => {
                 let (vg, vs, vp) = (v[0], v[1], v[2]);
                 // Control grid: nothing, a parabolic knee, then a resistor.
-                let (a, b, c) = m.knee();
                 let (grid, d_grid) = if vg < m.vg - m.kn {
                     (0.0, 0.0)
                 } else if vg > m.vg + m.kn {
                     ((vg - m.vg) / m.rgk, 1.0 / m.rgk)
                 } else {
+                    let (a, b, c) = m.knee();
                     (a * vg * vg + b * vg + c, 2.0 * a * vg + b)
                 };
                 let (screen, d_screen) = power(vs / m.mu + vg, m.ex);
