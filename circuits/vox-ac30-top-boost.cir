@@ -5,6 +5,7 @@ Vox AC30C2 Top Boost channel (whole amp, into a load)
 * rated: 30 W into 8 ohm
 *   (its name, and Vox's rating of the AC30C2). Its output is the voltage on its load; whoever plays it
 *   brings it to a line level, as a load box does (ENG-016.8).
+* loudness: -1.1 dB
 * Drawn by hand from Vox R&D's own drawings for the AC30C2, issue ISS3a
 * (15/12/2009, D Clarke): sheet 1 "AC30C2 PreAmp", sheet 2 "AC30C2 Rev/FX",
 * sheet 3 "AC30C2 Power Amp". Part names on each line are the drawing's.

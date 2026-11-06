@@ -5,6 +5,7 @@ Fender 5e3.schx
 * rated: 15 W into 16 ohm
 *   (about 15 W, as the 5E3 is usually rated (en.wikipedia.org/wiki/Fender_Deluxe); RS1 16 ohm is its load). Its output is the voltage on its load; whoever plays it
 *   brings it to a line level, as a load box does (ENG-016.8).
+* loudness: -1.6 dB
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Fender 5e3.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 C2 B_2 0 1.6e-5

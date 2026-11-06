@@ -2,6 +2,7 @@ Marshall JCM2000 DSL preamp
 * grade: bronze
 * grade-why: score 70, held at bronze: 0 of 1 settings close to a real device
 * grade-facts: score=70 ngspice=-28.3 compared=0 close=0
+* loudness: 22.4 dB
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Marshall JCM2000 DSL Preamp.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 R1 n1 n2 2.2e5

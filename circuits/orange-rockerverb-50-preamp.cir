@@ -2,6 +2,7 @@ Orange Rockerverb 50 preamp
 * grade: tin
 * grade-why: score 31: 0 of 1 settings close to a real device
 * grade-facts: score=31 ngspice=-27.9 compared=12 close=0
+* loudness: 7.4 dB
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Orange Rockerverb 50 Preamp.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 R9 n1 n2 1e4

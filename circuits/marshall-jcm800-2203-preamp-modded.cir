@@ -2,6 +2,7 @@ Marshall JCM800 2203 preamp
 * grade: bronze
 * grade-why: score 85, held at bronze: 0 of 1 settings close to a real device
 * grade-facts: score=85 ngspice=-41.2 compared=0 close=0
+* loudness: 20.3 dB
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Marshall JCM800 2203 preamp modded.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
 R8 n1 n2 6.8e4
