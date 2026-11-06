@@ -52,6 +52,16 @@ pub(crate) const DC_WINDING_RESISTANCE: f64 = 1e-6;
 /// Source-stepping ramp used when the operating point does not converge
 /// directly.
 const DC_STEPS: usize = 50;
+/// A sample whose solve does not converge from the previous sample's
+/// solution is solved again with its drive stepped from where the previous
+/// solution stands to where it goes (see [`step_drive`]): the first share
+/// of the way, then twice as much after a step that converges and half as
+/// much after one that does not, down to the smallest share.
+const DRIVE_FIRST_SHARE: f64 = 0.25;
+const DRIVE_SMALLEST_SHARE: f64 = 1.0 / 256.0;
+/// Iterations the stepped drive may take on one sample, on top of the
+/// direct solve's `MAX_ITERATIONS`: still a bound on the audio thread.
+const DRIVE_STEPPING_ITERATIONS: u64 = 8 * MAX_ITERATIONS as u64;
 
 /// The rule used to turn the circuit's differential equations into a
 /// per-sample recurrence.
@@ -123,8 +133,10 @@ pub enum ControlKind {
 pub struct SolverStats {
     /// Newton iterations performed on the audio path.
     pub iterations: u64,
-    /// Samples for which Newton hit its iteration cap. The processor keeps
-    /// running from its previous solution when that happens.
+    /// Samples for which Newton hit its iteration cap, both from the
+    /// previous sample's solution and with the sample's drive stepped
+    /// towards it from there. The processor keeps running from the last
+    /// solution it found when that happens.
     pub failures: u64,
 }
 
@@ -858,6 +870,94 @@ fn newton(problem: Problem, v: &mut [f64], cur: &mut [f64], w: &mut Newton) -> b
     false
 }
 
+/// Scratch for [`step_drive`]: the drive the ports start from and the one
+/// they go to, and the one of the current step.
+#[derive(Debug, Clone)]
+struct DriveSteps {
+    from: Vec<f64>,
+    to: Vec<f64>,
+    at: Vec<f64>,
+}
+
+/// Solve a sample that Newton did not solve from the previous sample's
+/// solution, by stepping its drive (source stepping, as the operating
+/// point does, but within one sample).
+///
+/// The ports' drive `p` is moved in steps from `from`, the drive for which
+/// the starting `v` is an exact solution, to `p` of this sample, each step
+/// starting from the solution of the one before; the equation solved at the
+/// end is the sample's own, so the answer is the one a direct solve would
+/// give if it converged. A direct solve can fail although the solution is
+/// near: a device cut off at the start (a triode below its cutoff, whose
+/// current and slope are exponentially small there) gives the linearised
+/// network no reason to stop, the first step overshoots by tens of volts
+/// into the other devices' corners, and Newton cycles between them. Small
+/// steps keep every linearisation close to where it is used.
+///
+/// On success `v` and `cur` hold the solution and `w.p` the sample's drive.
+/// On failure they hold the last step that converged.
+fn step_drive(
+    problem: Problem,
+    v: &mut [f64],
+    cur: &mut [f64],
+    w: &mut Newton,
+    steps: &mut DriveSteps,
+) -> bool {
+    let Problem {
+        sys,
+        z,
+        devices,
+        storage,
+        ..
+    } = problem;
+    let (m, zc) = (sys.m, sys.zc);
+    // The drive for which `v` solves `v = p + K i(v)` exactly.
+    eval_devices(devices, v, cur, w, storage);
+    for r in 0..m {
+        let row = sys.row(r);
+        steps.to[r] = dot(&row[..zc], z);
+        steps.from[r] = v[r] - dot(&row[zc..], cur);
+    }
+    let budget = w.iterations + DRIVE_STEPPING_ITERATIONS;
+    let (mut done, mut share) = (0.0f64, DRIVE_FIRST_SHARE);
+    while w.iterations < budget {
+        let t = (done + share).min(1.0);
+        if t == 1.0 {
+            steps.at.copy_from_slice(&steps.to);
+        } else {
+            for r in 0..m {
+                steps.at[r] = steps.from[r] + t * (steps.to[r] - steps.from[r]);
+            }
+        }
+        let converged = newton(
+            Problem {
+                sys,
+                z,
+                devices,
+                storage,
+                prediction: Some(&steps.at),
+                max_iterations: MAX_ITERATIONS,
+            },
+            v,
+            cur,
+            w,
+        );
+        if converged {
+            if t == 1.0 {
+                return true;
+            }
+            done = t;
+            share *= 2.0;
+        } else {
+            share /= 2.0;
+            if share < DRIVE_SMALLEST_SHARE {
+                break;
+            }
+        }
+    }
+    false
+}
+
 #[derive(Debug, Clone)]
 struct ControlState {
     public: Control,
@@ -1032,6 +1132,7 @@ pub struct Processor {
     along: Vec<f64>,
     mean: Vec<f64>,
     newton: Newton,
+    drive_steps: DriveSteps,
     controls: Vec<ControlState>,
     nominal: Vec<f64>,
     dg: Vec<f64>,
@@ -1166,6 +1267,11 @@ impl Processor {
             m,
             s,
             newton: Newton::new(m, &l.devices),
+            drive_steps: DriveSteps {
+                from: vec![0.0; m],
+                to: vec![0.0; m],
+                at: vec![0.0; m],
+            },
             devices: l.devices,
             transient,
             dc,
@@ -1536,19 +1642,23 @@ impl Processor {
         } else if self.antialiasing && !self.charged {
             self.solve_averaged();
         } else {
-            if !newton(
-                Problem {
-                    sys: &self.transient,
-                    z: &self.z,
-                    devices: &self.devices,
-                    storage,
-                    prediction: None,
-                    max_iterations: MAX_ITERATIONS,
-                },
-                &mut self.v,
-                &mut self.cur,
-                &mut self.newton,
-            ) {
+            let problem = || Problem {
+                sys: &self.transient,
+                z: &self.z,
+                devices: &self.devices,
+                storage,
+                prediction: None,
+                max_iterations: MAX_ITERATIONS,
+            };
+            if !newton(problem(), &mut self.v, &mut self.cur, &mut self.newton)
+                && !step_drive(
+                    problem(),
+                    &mut self.v,
+                    &mut self.cur,
+                    &mut self.newton,
+                    &mut self.drive_steps,
+                )
+            {
                 self.failures += 1;
             }
             self.predicted.copy_from_slice(&self.newton.p);
