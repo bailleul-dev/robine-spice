@@ -147,16 +147,217 @@ fn solve_augmented(a: &mut [f64], n: usize, x: &mut [f64]) -> bool {
     true
 }
 
+/// The columns [`factor_columns`] takes together.
+const PANEL: usize = 4;
+
 /// Factor the `n x n` matrix `a`, stored column by column, in place, with
 /// partial pivoting: the per-sample path. What [`solve_augmented`] does to
-/// a matrix, with the same operations in the same order, but keeping the
-/// factors, so that [`solve_factored`] can then be given any right-hand
-/// side. Down a column the memory is contiguous, so the updates vectorise.
-/// The multipliers are left below the diagonal and the row exchanges in
-/// `piv`; the exchanges of a step are not applied to the multipliers of
-/// the steps before (they have been used by then). Returns `false` when a
-/// pivot vanishes.
+/// a matrix, with the same pivots and, entry for entry, the same fused
+/// multiply-adds in the same order, but keeping the factors, so that
+/// [`solve_factored`] can then be given any right-hand side.
+///
+/// The columns are taken a panel of [`PANEL`] at a time. Within a panel
+/// each step is elimination's own: the pivot, the row exchange, the
+/// multipliers, the panel's columns right of the pivot updated. The
+/// columns right of the panel are only exchanged meanwhile; the panel's
+/// updates of them come after, all four at once (see
+/// [`update_right_of_panel`]): an entry is given the same four in the
+/// same order, but kept in a register between them rather than loaded and
+/// stored four times. The multipliers are left below the diagonal and the
+/// row exchanges in `piv`. An exchange is applied to the multipliers of
+/// its own panel, which then are in the order the delayed updates find the
+/// rows in, not to those of the panels before (they have been used by
+/// then; [`solve_factored`] exchanges a panel's rows before it uses its
+/// multipliers). Returns `false` when a pivot vanishes.
 pub(crate) fn factor_columns(a: &mut [f64], n: usize, piv: &mut [usize]) -> bool {
+    let a = &mut a[..n * n];
+    let mut first = 0;
+    while first < n {
+        let end = (first + PANEL).min(n);
+        for k in first..end {
+            let column = &a[k * n..(k + 1) * n];
+            let mut best = k;
+            let mut best_abs = column[k].abs();
+            for (r, v) in column.iter().enumerate().skip(k + 1) {
+                if v.abs() > best_abs {
+                    best = r;
+                    best_abs = v.abs();
+                }
+            }
+            // Anything but "greater", so that NaN counts as singular too.
+            if best_abs.partial_cmp(&f64::MIN_POSITIVE) != Some(Ordering::Greater) {
+                return false;
+            }
+            piv[k] = best;
+            if best != k {
+                for column in a[first * n..].chunks_exact_mut(n) {
+                    column.swap(k, best);
+                }
+            }
+            let (done, rest) = a.split_at_mut((k + 1) * n);
+            let pivot_column = &mut done[k * n..];
+            let inv = 1.0 / pivot_column[k];
+            for f in &mut pivot_column[k + 1..] {
+                *f *= inv;
+            }
+            let multipliers = &pivot_column[k + 1..];
+            for column in rest[..(end - k - 1) * n].chunks_exact_mut(n) {
+                let p = column[k];
+                for (v, f) in column[k + 1..].iter_mut().zip(multipliers) {
+                    *v = (-f).mul_add(p, *v);
+                }
+            }
+        }
+        if end < n {
+            let (done, rest) = a.split_at_mut(end * n);
+            update_right_of_panel(&done[first * n..], rest, n, first);
+        }
+        first = end;
+    }
+    true
+}
+
+/// Give the columns `rest` right of a full panel (its [`PANEL`] columns
+/// `panel`, from row and column `first`) the panel's steps of elimination:
+/// the panel's rows by its unit lower triangle, then every row below with
+/// the four multiplier columns, four rows of two columns at a time. Each
+/// entry takes the four steps in their order, one fused multiply-add each,
+/// as [`factor_columns_one_at_a_time`] gives them.
+#[inline(always)]
+fn update_right_of_panel(panel: &[f64], rest: &mut [f64], n: usize, first: usize) {
+    let l: [&[f64]; PANEL] = std::array::from_fn(|k| &panel[k * n..(k + 1) * n]);
+    let below = first + PANEL;
+    // `triangle[r][k]`: the multiplier of the panel's row `r` by its step `k`.
+    let triangle: [[f64; PANEL]; PANEL] =
+        std::array::from_fn(|r| std::array::from_fn(|k| l[k][first + r]));
+    let lower = l.map(|l| &l[below..]);
+    let mut pairs = rest.chunks_exact_mut(2 * n);
+    for pair in &mut pairs {
+        let (c0, c1) = pair.split_at_mut(n);
+        let u = panel_rows(&triangle, &mut c0[first..below]);
+        let w = panel_rows(&triangle, &mut c1[first..below]);
+        let (t0, t1) = (&mut c0[below..], &mut c1[below..]);
+        let mut at = 0;
+        let (g0, g1) = (t0.as_chunks_mut::<4>().0, t1.as_chunks_mut::<4>().0);
+        for (xs, ys) in g0.iter_mut().zip(g1) {
+            let (mut x, mut y) = (*xs, *ys);
+            for k in 0..PANEL {
+                let f: [f64; 4] = lower[k][at..at + 4].try_into().unwrap();
+                for i in 0..4 {
+                    x[i] = (-f[i]).mul_add(u[k], x[i]);
+                }
+                for i in 0..4 {
+                    y[i] = (-f[i]).mul_add(w[k], y[i]);
+                }
+            }
+            (*xs, *ys) = (x, y);
+            at += 4;
+        }
+        for r in at..n - below {
+            let (mut x, mut y) = (t0[r], t1[r]);
+            for k in 0..PANEL {
+                x = (-lower[k][r]).mul_add(u[k], x);
+                y = (-lower[k][r]).mul_add(w[k], y);
+            }
+            t0[r] = x;
+            t1[r] = y;
+        }
+    }
+    for column in pairs.into_remainder().chunks_exact_mut(n) {
+        let u = panel_rows(&triangle, &mut column[first..below]);
+        for (r, v) in column[below..].iter_mut().enumerate() {
+            let mut x = *v;
+            for k in 0..PANEL {
+                x = (-lower[k][r]).mul_add(u[k], x);
+            }
+            *v = x;
+        }
+    }
+}
+
+/// A column's rows in a panel, `rows`, solved with the panel's unit lower
+/// `triangle`: what elimination leaves in them, the column's entries of
+/// `U`, which are returned.
+#[inline(always)]
+fn panel_rows(triangle: &[[f64; PANEL]; PANEL], rows: &mut [f64]) -> [f64; PANEL] {
+    let mut x: [f64; PANEL] = (*rows).try_into().unwrap();
+    for k in 0..PANEL {
+        for r in k + 1..PANEL {
+            x[r] = (-triangle[r][k]).mul_add(x[k], x[r]);
+        }
+    }
+    rows.copy_from_slice(&x);
+    x
+}
+
+/// Solve `A x = b` with the factors [`factor_columns`] left in `a` and
+/// `piv`, overwriting `b` with `x`. Each entry of `b` is given the same
+/// fused multiply-adds in the same order as by
+/// [`solve_one_column_at_a_time`] with the factors of
+/// [`factor_columns_one_at_a_time`], four at a time.
+pub(crate) fn solve_factored(a: &[f64], n: usize, piv: &[usize], b: &mut [f64]) {
+    let (a, b) = (&a[..n * n], &mut b[..n]);
+    // Forward, a panel at a time: its exchanges, its rows, the rows below.
+    let mut first = 0;
+    while first < n {
+        let end = (first + PANEL).min(n);
+        for k in first..end {
+            b.swap(k, piv[k]);
+        }
+        let mut x = [0.0; PANEL];
+        for k in first..end {
+            x[k - first] = b[k];
+            for r in k + 1..end {
+                b[r] = (-a[k * n + r]).mul_add(b[k], b[r]);
+            }
+        }
+        if end - first == PANEL {
+            let l: [&[f64]; PANEL] =
+                std::array::from_fn(|k| &a[(first + k) * n + end..(first + k + 1) * n]);
+            for (r, v) in b[end..].iter_mut().enumerate() {
+                let mut y = *v;
+                for k in 0..PANEL {
+                    y = (-l[k][r]).mul_add(x[k], y);
+                }
+                *v = y;
+            }
+        }
+        first = end;
+    }
+    // Back, four columns at a time from the last: their rows, a column
+    // after the other, then every row above them.
+    let mut end = n;
+    while end > 0 {
+        let first = end.saturating_sub(PANEL);
+        let mut x = [0.0; PANEL];
+        for k in (first..end).rev() {
+            let column = &a[k * n..(k + 1) * n];
+            let v = b[k] / column[k];
+            b[k] = v;
+            x[k - first] = v;
+            for r in first..k {
+                b[r] = (-column[r]).mul_add(v, b[r]);
+            }
+        }
+        if end - first == PANEL {
+            let u: [&[f64]; PANEL] =
+                std::array::from_fn(|k| &a[(first + k) * n..(first + k) * n + first]);
+            for (r, v) in b[..first].iter_mut().enumerate() {
+                let mut y = *v;
+                for k in (0..PANEL).rev() {
+                    y = (-u[k][r]).mul_add(x[k], y);
+                }
+                *v = y;
+            }
+        }
+        end = first;
+    }
+}
+
+/// [`factor_columns`] as elimination writes it, one column after the
+/// other: what the factors are held to.
+#[cfg(test)]
+fn factor_columns_one_at_a_time(a: &mut [f64], n: usize, piv: &mut [usize]) -> bool {
     let a = &mut a[..n * n];
     for k in 0..n {
         let column = &a[k * n..(k + 1) * n];
@@ -185,18 +386,7 @@ pub(crate) fn factor_columns(a: &mut [f64], n: usize, piv: &mut [usize]) -> bool
             *f *= inv;
         }
         let multipliers = &pivot_column[k + 1..];
-        // Two columns at a time, each multiplier loaded once for both.
-        let mut pairs = rest.chunks_exact_mut(2 * n);
-        for pair in &mut pairs {
-            let (first, second) = pair.split_at_mut(n);
-            let (p, q) = (first[k], second[k]);
-            let below = first[k + 1..].iter_mut().zip(&mut second[k + 1..]);
-            for ((v, w), f) in below.zip(multipliers) {
-                *v = (-f).mul_add(p, *v);
-                *w = (-f).mul_add(q, *w);
-            }
-        }
-        for column in pairs.into_remainder().chunks_exact_mut(n) {
+        for column in rest.chunks_exact_mut(n) {
             let p = column[k];
             for (v, f) in column[k + 1..].iter_mut().zip(multipliers) {
                 *v = (-f).mul_add(p, *v);
@@ -206,9 +396,11 @@ pub(crate) fn factor_columns(a: &mut [f64], n: usize, piv: &mut [usize]) -> bool
     true
 }
 
-/// Solve `A x = b` with the factors [`factor_columns`] left in `a` and
-/// `piv`, overwriting `b` with `x`.
-pub(crate) fn solve_factored(a: &[f64], n: usize, piv: &[usize], b: &mut [f64]) {
+/// Solve `A x = b` with the factors [`factor_columns_one_at_a_time`] left
+/// in `a` and `piv`, overwriting `b` with `x`: what [`solve_factored`] is
+/// held to.
+#[cfg(test)]
+fn solve_one_column_at_a_time(a: &[f64], n: usize, piv: &[usize], b: &mut [f64]) {
     let (a, b) = (&a[..n * n], &mut b[..n]);
     for k in 0..n {
         b.swap(k, piv[k]);
@@ -281,6 +473,45 @@ mod tests {
         }
         let mut singular = vec![1.0, 2.0, 2.0, 4.0];
         assert!(!factor_columns(&mut singular, 2, &mut [0; 2]));
+    }
+
+    #[test]
+    fn a_panel_at_a_time_factors_and_solves_bit_for_bit_as_a_column_at_a_time() {
+        // Every size from one to past two dozen, with and without a part
+        // panel at the end, rows exchanged at most steps: the same pivots,
+        // the same `U` and the same solutions to the last bit, for two
+        // right-hand sides each.
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed >> 11) as f64 / (1u64 << 53) as f64 - 0.5
+        };
+        for n in 1..=30 {
+            for _ in 0..20 {
+                let a: Vec<f64> = (0..n * n).map(|_| next()).collect();
+                let (mut want, mut got) = (a.clone(), a);
+                let (mut want_piv, mut got_piv) = (vec![0; n], vec![0; n]);
+                assert!(factor_columns_one_at_a_time(&mut want, n, &mut want_piv));
+                assert!(factor_columns(&mut got, n, &mut got_piv));
+                assert_eq!(got_piv, want_piv, "n {n}");
+                for c in 0..n {
+                    for r in 0..=c {
+                        let (g, w) = (got[c * n + r], want[c * n + r]);
+                        assert_eq!(g.to_bits(), w.to_bits(), "n {n}: U[{r}][{c}]");
+                    }
+                }
+                for _ in 0..2 {
+                    let b: Vec<f64> = (0..n).map(|_| next()).collect();
+                    let (mut x, mut y) = (b.clone(), b);
+                    solve_one_column_at_a_time(&want, n, &want_piv, &mut x);
+                    solve_factored(&got, n, &got_piv, &mut y);
+                    let bits = |v: &[f64]| v.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+                    assert_eq!(bits(&y), bits(&x), "n {n}");
+                }
+            }
+        }
     }
 
     #[test]

@@ -703,9 +703,8 @@ impl Reduced {
         &self.ft[at + rows.start..at + rows.end]
     }
 
-    /// `out[k] = row(rows.start + k)[columns] . x`, every row at once, a
-    /// column at a time: the same sums, in the same order, as [`dot`] on
-    /// each row.
+    /// `out[k] = row(rows.start + k)[columns] . x`, every row at once: a
+    /// fused multiply-add for each column, in their order, from zero.
     #[inline]
     fn product(
         &self,
@@ -715,11 +714,54 @@ impl Reduced {
         out: &mut [f64],
     ) {
         out.fill(0.0);
-        for (c, &x) in columns.zip(x) {
-            for (o, f) in out.iter_mut().zip(self.column(c, rows.clone())) {
-                *o = f.mul_add(x, *o);
+        self.accumulate::<false>(rows, columns, x, out);
+    }
+
+    /// `out[k] += row(rows.start + k)[columns] . x` (`-=` when `MINUS`):
+    /// for each row, a fused multiply-add for each column, in their order.
+    /// Rows go eight at a time, kept in registers while the columns go by,
+    /// then four, two and one.
+    #[inline]
+    fn accumulate<const MINUS: bool>(
+        &self,
+        rows: std::ops::Range<usize>,
+        columns: std::ops::Range<usize>,
+        x: &[f64],
+        out: &mut [f64],
+    ) {
+        let out = &mut out[..rows.len()];
+        let x = &x[..columns.len()];
+        let mut done = 0;
+        done += self.accumulate_rows::<8, MINUS>(rows.start, &columns, x, &mut out[done..]);
+        done += self.accumulate_rows::<4, MINUS>(rows.start + done, &columns, x, &mut out[done..]);
+        done += self.accumulate_rows::<2, MINUS>(rows.start + done, &columns, x, &mut out[done..]);
+        self.accumulate_rows::<1, MINUS>(rows.start + done, &columns, x, &mut out[done..]);
+    }
+
+    /// [`accumulate`](Reduced::accumulate) on the whole groups of `W` rows
+    /// of `out`, from row `first`. Returns the rows done.
+    #[inline(always)]
+    fn accumulate_rows<const W: usize, const MINUS: bool>(
+        &self,
+        first: usize,
+        columns: &std::ops::Range<usize>,
+        x: &[f64],
+        out: &mut [f64],
+    ) -> usize {
+        let mut r = first;
+        for group in out.as_chunks_mut::<W>().0 {
+            let mut acc = *group;
+            for (c, &x) in columns.clone().zip(x) {
+                let at = c * self.nr + r;
+                let f: [f64; W] = self.ft[at..at + W].try_into().unwrap();
+                for (acc, f) in acc.iter_mut().zip(f) {
+                    *acc = if MINUS { -f } else { f }.mul_add(x, *acc);
+                }
             }
+            *group = acc;
+            r += W;
         }
+        r - first
     }
 }
 
@@ -884,8 +926,6 @@ fn newton(problem: Problem, v: &mut [f64], cur: &mut [f64], w: &mut Newton) -> b
         Some(p) => w.p.copy_from_slice(p),
         None => sys.product(0..m, 0..zc, z, &mut w.p),
     }
-    // Column `c` of `K`: what a current through port `c` does to every port.
-    let k = |c: usize| sys.column(zc + c, 0..m);
     w.previous.copy_from_slice(v);
     for iteration in 0..max_iterations {
         w.iterations += 1;
@@ -894,11 +934,7 @@ fn newton(problem: Problem, v: &mut [f64], cur: &mut [f64], w: &mut Newton) -> b
         for ((g, v), p) in w.delta.iter_mut().zip(&*v).zip(&w.p) {
             *g = v - p;
         }
-        for (c, &i) in cur.iter().enumerate() {
-            for (g, k) in w.delta.iter_mut().zip(k(c)) {
-                *g = (-k).mul_add(i, *g);
-            }
-        }
+        sys.accumulate::<true>(0..m, zc..zc + m, cur, &mut w.delta);
         for g in &mut w.delta {
             *g = -*g;
         }
@@ -2265,5 +2301,45 @@ mod tests {
         assert!(p.newton.factorizations > made);
         p.reset();
         assert!(!p.newton.factored, "kept across the operating point");
+    }
+
+    #[test]
+    fn rows_taken_eight_at_a_time_sum_bit_for_bit_as_one_at_a_time() {
+        // The AC30's reduced system, every count of rows from one to
+        // nineteen from several first rows (whole groups of eight, four,
+        // two and the last one alone), against each row summed by itself:
+        // a fused multiply-add per column, in their order, from what the
+        // row held. Added for the readouts, taken away for the residual.
+        let p = ac30();
+        let sys = &p.transient;
+        let x: Vec<f64> = (0..sys.nc).map(|c| (c as f64 * 0.37).sin() * 3.0).collect();
+        let start = |r: usize| (r as f64 * 0.11).cos();
+        for (first, columns) in [
+            (0, 0..sys.zc),
+            (0, sys.zc..sys.nc),
+            (sys.m, 0..sys.nc),
+            (7, 3..29),
+        ] {
+            for rows in 1..20.min(sys.nr - first) {
+                let rows = first..first + rows;
+                let x = &x[columns.start..columns.end];
+                for minus in [false, true] {
+                    let mut got: Vec<f64> = rows.clone().map(start).collect();
+                    if minus {
+                        sys.accumulate::<true>(rows.clone(), columns.clone(), x, &mut got);
+                    } else {
+                        sys.accumulate::<false>(rows.clone(), columns.clone(), x, &mut got);
+                    }
+                    for (r, got) in rows.clone().zip(&got) {
+                        let mut want = start(r);
+                        for (c, &x) in columns.clone().zip(x) {
+                            let f = sys.ft[c * sys.nr + r];
+                            want = if minus { -f } else { f }.mul_add(x, want);
+                        }
+                        assert_eq!(got.to_bits(), want.to_bits(), "row {r} of {rows:?}");
+                    }
+                }
+            }
+        }
     }
 }
