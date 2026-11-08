@@ -176,6 +176,49 @@ impl Probe {
     }
 }
 
+/// The voltage of every node held at a fixed one by ideal DC sources from
+/// ground (a supply rail, a rail less a source's drop), `None` for the
+/// others. The input's source is not fixed, nor a periodic one, nor one a
+/// current-controlled source senses (what it carries is then read).
+fn fixed_nodes(net: &Netlist) -> Vec<Option<f64>> {
+    let sensed: Vec<usize> = net
+        .elements
+        .iter()
+        .filter_map(|e| match e.kind {
+            Kind::Cccs { control, .. } => Some(control),
+            _ => None,
+        })
+        .collect();
+    let mut fixed = vec![None; net.nodes.len()];
+    fixed[0] = Some(0.0);
+    loop {
+        let mut grew = false;
+        for (ei, e) in net.elements.iter().enumerate() {
+            let Kind::VSource { dc, wave: None } = e.kind else {
+                continue;
+            };
+            if ei == net.input || sensed.contains(&ei) {
+                continue;
+            }
+            let (plus, minus) = (e.nodes[0], e.nodes[1]);
+            match (fixed[plus], fixed[minus]) {
+                (Some(_), Some(_)) | (None, None) => {}
+                (Some(p), None) => {
+                    fixed[minus] = Some(p - dc);
+                    grew = true;
+                }
+                (None, Some(m)) => {
+                    fixed[plus] = Some(m + dc);
+                    grew = true;
+                }
+            }
+        }
+        if !grew {
+            return fixed;
+        }
+    }
+}
+
 /// How the netlist maps onto unknowns, ports and states. Shared by the
 /// transient and the DC system so that their rows line up.
 struct Layout {
@@ -185,6 +228,9 @@ struct Layout {
     branch: Vec<Option<usize>>,
     devices: Vec<(Device, usize)>,
     ports: Vec<Probe>,
+    /// The single diodes so far, by device index, with the nodes of their
+    /// port (inner anode, cathode): what a clamp's second diode looks for.
+    diodes: Vec<(usize, usize, usize)>,
     /// Element index and readout of each state (capacitor voltage or
     /// inductor current).
     states: Vec<(usize, Probe)>,
@@ -210,6 +256,7 @@ impl Layout {
             branch: vec![None; net.elements.len()],
             devices: Vec::new(),
             ports: Vec::new(),
+            diodes: Vec::new(),
             states: Vec::new(),
             sections: Vec::new(),
             delays: Vec::new(),
@@ -218,6 +265,7 @@ impl Layout {
             targets: vec![None; net.elements.len()],
             output: Probe::between(net.output.0, net.output.1),
         };
+        let fixed = fixed_nodes(net);
         for (ei, e) in net.elements.iter().enumerate() {
             let nd = &e.nodes;
             match e.kind {
@@ -247,9 +295,39 @@ impl Layout {
                     let mate = l.devices.iter_mut().find(|(device, at)| {
                         matches!(device, Device::Diode(_)) && l.ports[*at] == reversed
                     });
-                    match mate {
-                        Some((device, _)) => *device = device.with_reverse_diode(model),
-                        None => {
+                    // Or a diode from a node this one shares, the other
+                    // ends of both held at fixed voltages: a clamp's two
+                    // diodes to two rails. The current the pair sends into
+                    // one rail rather than the other only changes what the
+                    // rails' ideal sources carry, which nothing reads.
+                    let (p2, q2) = (nd[2], nd[1]);
+                    let clamp = || {
+                        l.diodes
+                            .iter()
+                            .enumerate()
+                            .find_map(|(slot, &(di, p1, q1))| {
+                                let (a, b) = if q2 == p1 {
+                                    (q1, p2)
+                                } else if p2 == q1 {
+                                    (q2, p1)
+                                } else {
+                                    return None;
+                                };
+                                if a == b {
+                                    return None;
+                                }
+                                Some((slot, di, fixed[a]? - fixed[b]?))
+                            })
+                    };
+                    match (mate, clamp()) {
+                        (Some((device, _)), _) => *device = device.with_reverse_diode(model),
+                        (None, Some((slot, di, offset))) => {
+                            let (device, _) = &mut l.devices[di];
+                            *device = device.with_clamp_diode(model, offset);
+                            l.diodes.swap_remove(slot);
+                        }
+                        (None, None) => {
+                            l.diodes.push((l.devices.len(), p2, q2));
                             l.devices.push((Device::diode(model), l.ports.len()));
                             l.ports.push(Probe::between(nd[2], nd[1]));
                         }

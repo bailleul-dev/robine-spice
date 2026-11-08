@@ -510,6 +510,11 @@ pub(crate) enum Device {
     DiodePair {
         forward: Junction,
         reverse: Junction,
+        /// The reverse diode sees `-v - offset`: zero for two diodes across
+        /// the same two nodes, the voltage between the two fixed nodes for
+        /// a clamp's two diodes from one node to two rails (see
+        /// [`Device::with_clamp_diode`]).
+        offset: f64,
     },
     /// Two ports: base-emitter then base-collector (reversed for a PNP, so
     /// the same equations serve both polarities), and, when the base
@@ -564,6 +569,22 @@ impl Device {
         Device::DiodePair {
             forward,
             reverse: Junction::new(model),
+            offset: 0.0,
+        }
+    }
+
+    /// This diode with another one that sees `-v - offset` when this one
+    /// sees `v`: two diodes from one node to two nodes held at fixed
+    /// voltages, a clamp to two rails. Their voltages are one variable, so
+    /// they share one port, exactly.
+    pub(crate) fn with_clamp_diode(self, model: DiodeModel, offset: f64) -> Device {
+        let Device::Diode(forward) = self else {
+            unreachable!("only single diodes are paired");
+        };
+        Device::DiodePair {
+            forward,
+            reverse: Junction::new(model),
+            offset,
         }
     }
 
@@ -610,9 +631,9 @@ impl Device {
     pub(crate) fn stores_charge(&self) -> bool {
         match self {
             Device::Diode(junction) => junction.stores_charge(),
-            Device::DiodePair { forward, reverse } => {
-                forward.stores_charge() || reverse.stores_charge()
-            }
+            Device::DiodePair {
+                forward, reverse, ..
+            } => forward.stores_charge() || reverse.stores_charge(),
             Device::Bjt { model, .. } => {
                 model.tf > 0.0 || model.tr > 0.0 || model.be.cj0 > 0.0 || model.bc.cj0 > 0.0
             }
@@ -628,9 +649,13 @@ impl Device {
     pub(crate) fn charge(&self, v: &[f64], q: &mut [f64], c: &mut [f64; 9]) {
         match *self {
             Device::Diode(junction) => (q[0], c[0]) = junction.charge(v[0]),
-            Device::DiodePair { forward, reverse } => {
+            Device::DiodePair {
+                forward,
+                reverse,
+                offset,
+            } => {
                 let (fq, fc) = forward.charge(v[0]);
-                let (rq, rc) = reverse.charge(-v[0]);
+                let (rq, rc) = reverse.charge(-v[0] - offset);
                 q[0] = fq - rq;
                 c[0] = fc + rc;
             }
@@ -709,9 +734,13 @@ impl Device {
                 i[0] = id;
                 j[0] = gd;
             }
-            Device::DiodePair { forward, reverse } => {
+            Device::DiodePair {
+                forward,
+                reverse,
+                offset,
+            } => {
                 let (fi, fg) = forward.current(v[0]);
-                let (ri, rg) = reverse.current(-v[0]);
+                let (ri, rg) = reverse.current(-v[0] - offset);
                 i[0] = fi - ri;
                 j[0] = fg + rg;
             }
@@ -872,11 +901,16 @@ impl Device {
     pub(crate) fn limit(&self, port: usize, new: f64, old: f64) -> f64 {
         match *self {
             Device::Diode(d) => d.limit(new, old),
-            Device::DiodePair { forward, reverse } => {
-                if new >= 0.0 {
+            Device::DiodePair {
+                forward,
+                reverse,
+                offset,
+            } => {
+                // Limited as the diode nearer conduction.
+                if new >= -0.5 * offset {
                     forward.limit(new, old)
                 } else {
-                    -reverse.limit(-new, -old)
+                    -reverse.limit(-new - offset, -old - offset) - offset
                 }
             }
             Device::Bjt { .. } if port == 2 => new,
