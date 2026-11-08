@@ -141,6 +141,7 @@ mod circuit;
 mod device;
 mod error;
 mod linalg;
+mod micro;
 mod netlist;
 mod solver;
 mod source;
@@ -148,6 +149,7 @@ mod surrogate;
 
 pub use circuit::Circuit;
 pub use error::Error;
+pub use micro::{write_set, MicroNet, MAX_WIDTH};
 pub use netlist::Taper;
 #[doc(hidden)]
 pub use solver::LinearSystem;
