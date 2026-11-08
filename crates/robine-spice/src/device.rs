@@ -538,6 +538,19 @@ pub(crate) enum Device {
 }
 
 impl Device {
+    /// What this device is, as a learned law's signature begins.
+    pub(crate) fn kind(&self) -> &'static str {
+        match self {
+            Device::Diode(_) => "diode",
+            Device::DiodePair { .. } => "diode-pair",
+            Device::Bjt { .. } => "bjt",
+            Device::Jfet { .. } => "jfet",
+            Device::Mosfet { .. } => "mosfet",
+            Device::Triode(_) => "triode",
+            Device::Pentode(_) => "pentode",
+        }
+    }
+
     pub(crate) fn diode(model: DiodeModel) -> Device {
         Device::Diode(Junction::new(model))
     }

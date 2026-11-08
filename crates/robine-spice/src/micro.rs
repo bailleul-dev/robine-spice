@@ -19,7 +19,6 @@
 //! and checked in ([`MicroNet::contains`]); outside it the analytic law
 //! answers.
 
-use crate::surrogate::{activation, activation_slope};
 use crate::Error;
 use std::fmt::Write as _;
 
@@ -28,7 +27,7 @@ const MAX_PORTS: usize = 3;
 /// Widest hidden layer.
 pub const MAX_WIDTH: usize = 16;
 /// Lanes of the vector the layers are computed with.
-const LANES: usize = 8;
+const LANES: usize = 4;
 
 #[derive(Debug, Clone, PartialEq)]
 struct Layer {
@@ -40,7 +39,7 @@ struct Layer {
     /// The same, a column of `stride` values per input (zero past
     /// `outputs`): a layer is a sum of columns, each scaled by one input,
     /// which runs on whole vectors.
-    columns: Vec<f32>,
+    columns: Vec<f64>,
     stride: usize,
 }
 
@@ -50,7 +49,7 @@ impl Layer {
         let mut columns = vec![0.0; inputs * stride];
         for k in 0..outputs {
             for j in 0..inputs {
-                columns[j * stride + k] = weights[k * inputs + j];
+                columns[j * stride + k] = f64::from(weights[k * inputs + j]);
             }
         }
         Layer {
@@ -193,19 +192,24 @@ impl MicroNet {
     #[inline]
     pub fn eval(&self, v: &[f64], i: &mut [f64], j: &mut [f64; 9]) {
         let d = self.ports;
-        // The activations, and their tangents along each input.
-        let mut a = [0.0f32; MAX_WIDTH];
-        let mut t = [[0.0f32; MAX_WIDTH]; MAX_PORTS];
+        // The activations, and their tangents along each input. Computed
+        // in `f64`, like the solve around it: a law that wobbles in the
+        // seventh digit leaves Newton nothing to converge on.
+        let mut a = [0.0f64; MAX_WIDTH];
+        let mut t = [[0.0f64; MAX_WIDTH]; MAX_PORTS];
         for c in 0..d {
-            a[c] = (v[c] as f32 - self.input_mean[c]) / self.input_scale[c];
-            t[c][c] = 1.0 / self.input_scale[c];
+            let scale = f64::from(self.input_scale[c]);
+            a[c] = (v[c] - f64::from(self.input_mean[c])) / scale;
+            t[c][c] = 1.0 / scale;
         }
         let last = self.layers.len() - 1;
         for (n, layer) in self.layers.iter().enumerate() {
             let stride = layer.stride;
-            let mut z = [0.0f32; MAX_WIDTH];
-            z[..layer.outputs].copy_from_slice(&layer.bias);
-            let mut tz = [[0.0f32; MAX_WIDTH]; MAX_PORTS];
+            let mut z = [0.0f64; MAX_WIDTH];
+            for (z, b) in z.iter_mut().zip(&layer.bias) {
+                *z = f64::from(*b);
+            }
+            let mut tz = [[0.0f64; MAX_WIDTH]; MAX_PORTS];
             for q in 0..layer.inputs {
                 let column = &layer.columns[q * stride..(q + 1) * stride];
                 axpy(&mut z[..stride], column, a[q]);
@@ -228,13 +232,13 @@ impl MicroNet {
         }
         for r in 0..d {
             // scale sinh(y) and its slope, from one exponential.
-            let s = 0.5 * self.output_scale[r];
+            let s = 0.5 * f64::from(self.output_scale[r]);
             let e = a[r].exp();
             let inverse = 1.0 / e;
-            i[r] = f64::from(s * (e - inverse));
+            i[r] = s * (e - inverse);
             let cosh = s * (e + inverse);
             for c in 0..d {
-                j[3 * r + c] = f64::from(cosh * t[c][r]);
+                j[3 * r + c] = cosh * t[c][r];
             }
         }
     }
@@ -373,9 +377,29 @@ pub fn write_set(nets: &[MicroNet]) -> String {
     text
 }
 
+/// The rational stand-in for tanh the networks are trained with (see
+/// [`crate::activation`]), in `f64`.
+#[inline]
+fn activation(x: f64) -> f64 {
+    let a = x.clamp(-3.0, 3.0);
+    let a2 = a * a;
+    a * (27.0 + a2) / (27.0 + 9.0 * a2)
+}
+
+/// Its slope.
+#[inline]
+fn activation_slope(x: f64) -> f64 {
+    if x.abs() >= 3.0 {
+        return 0.0;
+    }
+    let x2 = x * x;
+    let d = 27.0 + 9.0 * x2;
+    ((27.0 + 3.0 * x2) * d - 18.0 * x2 * (27.0 + x2)) / (d * d)
+}
+
 /// `z += column * x`, on vectors of [`LANES`].
 #[inline(always)]
-fn axpy(z: &mut [f32], column: &[f32], x: f32) {
+fn axpy(z: &mut [f64], column: &[f64], x: f64) {
     let (z, _) = z.as_chunks_mut::<LANES>();
     let (column, _) = column.as_chunks::<LANES>();
     for (z, w) in z.iter_mut().zip(column) {

@@ -22,6 +22,7 @@
 use crate::device::{Device, GMIN};
 use crate::error::Error;
 use crate::linalg::{factor_columns, lu_factor, lu_solve, solve_factored};
+use crate::micro::MicroNet;
 use crate::netlist::{
     delay_seconds, pot_halves, wave_hertz, Element, Kind, Netlist, Shape, Taper, GROUND,
 };
@@ -819,6 +820,19 @@ struct Newton {
     iterations: u64,
     /// Jacobians factored, for the tests.
     factorizations: u64,
+    /// The learned law of each device, if it has been given one (see
+    /// [`Processor::set_micro`]), indexed like the devices.
+    micro: Vec<Option<Learned>>,
+    /// Evaluations where a learned law was switched on but the ports were
+    /// outside the box it is trusted in, so the analytic law answered.
+    micro_outside: u64,
+}
+
+/// A network standing for a device's law, and whether it is the one in use.
+#[derive(Debug, Clone)]
+struct Learned {
+    net: MicroNet,
+    on: bool,
 }
 
 impl Newton {
@@ -849,6 +863,8 @@ impl Newton {
             factored_at: vec![0.0; m],
             iterations: 0,
             factorizations: 0,
+            micro: devices.iter().map(|_| None).collect(),
+            micro_outside: 0,
         }
     }
 }
@@ -875,10 +891,23 @@ fn eval_devices(
     storage: Option<Storage>,
 ) {
     let mut j = [0.0; 9];
-    for (device, at) in devices {
+    for (k, (device, at)) in devices.iter().enumerate() {
         let at = *at;
         let d = device.ports();
-        device.eval(&v[at..at + d], &mut cur[at..at + d], &mut j);
+        let learned = match &w.micro[k] {
+            Some(Learned { net, on: true }) if net.contains(&v[at..at + d]) => {
+                net.eval(&v[at..at + d], &mut cur[at..at + d], &mut j);
+                true
+            }
+            Some(Learned { on: true, .. }) => {
+                w.micro_outside += 1;
+                false
+            }
+            _ => false,
+        };
+        if !learned {
+            device.eval(&v[at..at + d], &mut cur[at..at + d], &mut j);
+        }
         if let Some(storage) = storage.filter(|_| device.stores_charge()) {
             let (mut q, mut c) = ([0.0; 3], [0.0; 9]);
             device.charge(&v[at..at + d], &mut q[..d], &mut c);
@@ -2155,6 +2184,131 @@ impl Processor {
     /// The solver in use.
     pub fn solver(&self) -> Solver {
         self.solver
+    }
+
+    /// How many devices the circuit has, in netlist order: the index the
+    /// per-device calls below take.
+    pub fn device_count(&self) -> usize {
+        self.devices.len()
+    }
+
+    /// Where device `k`'s ports start among the circuit's nonlinear ports,
+    /// in [`port_voltages`](Processor::port_voltages) and
+    /// [`port_currents`](Processor::port_currents).
+    ///
+    /// # Panics
+    /// If `k` is not below [`device_count`](Processor::device_count).
+    pub fn device_first_port(&self, k: usize) -> usize {
+        self.devices[k].1
+    }
+
+    /// The voltages across the nonlinear ports as the last sample left
+    /// them.
+    pub fn port_voltages(&self) -> &[f64] {
+        &self.v
+    }
+
+    /// What kind of device number `k` is (`"triode"`, `"diode"`, ...).
+    ///
+    /// # Panics
+    /// If `k` is not below [`device_count`](Processor::device_count).
+    pub fn device_kind(&self, k: usize) -> &'static str {
+        self.devices[k].0.kind()
+    }
+
+    /// How many ports device `k` has (its learned law takes and gives that
+    /// many voltages and currents).
+    ///
+    /// # Panics
+    /// If `k` is not below [`device_count`](Processor::device_count).
+    pub fn device_ports(&self, k: usize) -> usize {
+        self.devices[k].0.ports()
+    }
+
+    /// The analytic law of device `k` alone: its port currents at port
+    /// voltages `v`, charge storage left out. What a learned law is
+    /// trained against and checked against.
+    ///
+    /// # Panics
+    /// If `k` is out of range or `v` and `i` are not as long as its ports.
+    pub fn device_law(&self, k: usize, v: &[f64], i: &mut [f64]) {
+        let d = self.devices[k].0.ports();
+        assert!(
+            v.len() == d && i.len() == d,
+            "a port voltage and current each"
+        );
+        self.devices[k].0.eval(v, i, &mut [0.0; 9]);
+    }
+
+    /// Give device `k` a learned law, switched on. The analytic law stays
+    /// and answers wherever the network is not trusted, outside its box;
+    /// see [`set_micro_active`](Processor::set_micro_active) to go back to
+    /// it. Not real-time safe (it takes the network's memory); use it
+    /// when building the processor.
+    ///
+    /// # Errors
+    /// If `k` is out of range, or the network is not for this kind of
+    /// device or has another number of ports.
+    pub fn set_micro(&mut self, k: usize, net: MicroNet) -> Result<(), Error> {
+        let refuse = |why: String| Err(Error::Unsupported(format!("micro network: {why}")));
+        let Some(&(device, _)) = self.devices.get(k) else {
+            return refuse(format!("the circuit has no device {k}"));
+        };
+        if net.ports() != device.ports() {
+            return refuse(format!(
+                "device {k} has {} ports, the network {}",
+                device.ports(),
+                net.ports()
+            ));
+        }
+        if net.signature().split_whitespace().next() != Some(device.kind()) {
+            return refuse(format!(
+                "device {k} is a {}, the network stands for `{}`",
+                device.kind(),
+                net.signature()
+            ));
+        }
+        self.newton.micro[k] = Some(Learned { net, on: true });
+        self.newton.factored = false;
+        Ok(())
+    }
+
+    /// Take the learned law of device `k` away.
+    pub fn clear_micro(&mut self, k: usize) {
+        if let Some(slot) = self.newton.micro.get_mut(k) {
+            *slot = None;
+            self.newton.factored = false;
+        }
+    }
+
+    /// Switch device `k` between its learned law (`true`) and its analytic
+    /// one, between one sample and the next. Real-time safe; nothing
+    /// restarts. `false` if it has no learned law.
+    pub fn set_micro_active(&mut self, k: usize, on: bool) -> bool {
+        match self.newton.micro.get_mut(k) {
+            Some(Some(learned)) => {
+                learned.on = on;
+                self.newton.factored = false;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether device `k` is answered by a learned law right now.
+    pub fn micro_active(&self, k: usize) -> bool {
+        matches!(
+            self.newton.micro.get(k),
+            Some(Some(Learned { on: true, .. }))
+        )
+    }
+
+    /// How many times a switched-on learned law was asked outside the box
+    /// it is trusted in, and the analytic law answered instead. A circuit
+    /// where this keeps rising is being played beyond what the network was
+    /// trained on.
+    pub fn micro_outside(&self) -> u64 {
+        self.newton.micro_outside
     }
 
     /// Move the history of every stored charge one sample forward, from
