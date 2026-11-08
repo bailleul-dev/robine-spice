@@ -101,3 +101,26 @@ fn the_amp_sounds_the_same_with_its_clamps_merged() {
     );
     assert!(apart > 0.01 * peak);
 }
+
+#[test]
+#[ignore = "timed in a release build"]
+fn timing_with_the_clamps_merged() {
+    let input = signal();
+    let (merged, separate) = (build(&ac30()), build(&ac30_unmerged()));
+    let time = |fx: &Processor| {
+        let mut fx = fx.clone();
+        let mut out = vec![0.0; input.len()];
+        let began = std::time::Instant::now();
+        fx.process(&input, &mut out);
+        began.elapsed().as_secs_f64() * 1e9 / input.len() as f64
+    };
+    let (mut a, mut b) = (f64::MAX, f64::MAX);
+    for _ in 0..5 {
+        a = a.min(time(&merged));
+        b = b.min(time(&separate));
+    }
+    println!(
+        "21 ports: {a:.0} ns/sample, 24 ports: {b:.0} ns/sample, {:.0}% less",
+        100.0 * (1.0 - a / b)
+    );
+}
