@@ -894,19 +894,34 @@ fn eval_devices(
     for (k, (device, at)) in devices.iter().enumerate() {
         let at = *at;
         let d = device.ports();
-        let learned = match &w.micro[k] {
-            Some(Learned { net, on: true }) if net.contains(&v[at..at + d]) => {
-                net.eval(&v[at..at + d], &mut cur[at..at + d], &mut j);
-                true
-            }
-            Some(Learned { on: true, .. }) => {
-                w.micro_outside += 1;
-                false
-            }
-            _ => false,
+        let x = &v[at..at + d];
+        let trust = match &w.micro[k] {
+            Some(Learned { net, on: true }) => net.trust(x),
+            _ => (0.0, [0.0; 3]),
         };
-        if !learned {
-            device.eval(&v[at..at + d], &mut cur[at..at + d], &mut j);
+        match (&w.micro[k], trust) {
+            (Some(Learned { net, .. }), (1.0, _)) => net.eval(x, &mut cur[at..at + d], &mut j),
+            (Some(Learned { net, .. }), (weight, slope)) if weight > 0.0 => {
+                // Near the edge of its box: the network handed over to the
+                // analytic law, smoothly. i = w n + (1 - w) a, and its slope
+                // w dn + (1 - w) da + (n - a) dw.
+                let (mut n, mut jn) = ([0.0; 3], [0.0; 9]);
+                net.eval(x, &mut n[..d], &mut jn);
+                device.eval(x, &mut cur[at..at + d], &mut j);
+                for r in 0..d {
+                    let a = cur[at + r];
+                    cur[at + r] = weight * n[r] + (1.0 - weight) * a;
+                    for c in 0..d {
+                        let e = 3 * r + c;
+                        j[e] = weight * jn[e] + (1.0 - weight) * j[e] + (n[r] - a) * slope[c];
+                    }
+                }
+            }
+            (Some(Learned { on: true, .. }), _) => {
+                w.micro_outside += 1;
+                device.eval(x, &mut cur[at..at + d], &mut j);
+            }
+            _ => device.eval(x, &mut cur[at..at + d], &mut j),
         }
         if let Some(storage) = storage.filter(|_| device.stores_charge()) {
             let (mut q, mut c) = ([0.0; 3], [0.0; 9]);

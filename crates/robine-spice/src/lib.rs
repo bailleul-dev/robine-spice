@@ -149,7 +149,7 @@ mod surrogate;
 
 pub use circuit::Circuit;
 pub use error::Error;
-pub use micro::{write_set, MicroNet, MAX_WIDTH};
+pub use micro::{write_set, MicroNet, EDGE, MAX_WIDTH};
 pub use netlist::Taper;
 #[doc(hidden)]
 pub use solver::LinearSystem;

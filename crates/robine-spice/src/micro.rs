@@ -25,7 +25,10 @@ use std::fmt::Write as _;
 /// Most inputs a device has (a pentode's three ports).
 const MAX_PORTS: usize = 3;
 /// Widest hidden layer.
-pub const MAX_WIDTH: usize = 16;
+pub const MAX_WIDTH: usize = 32;
+/// The share of its box, on each side, over which a network hands over to
+/// the analytic law (see [`MicroNet::trust`]).
+pub const EDGE: f64 = 0.1;
 /// Lanes of the vector the layers are computed with.
 const LANES: usize = 4;
 
@@ -184,6 +187,45 @@ impl MicroNet {
         v.iter()
             .zip(self.low.iter().zip(&self.high))
             .all(|(v, (l, h))| *v >= *l && *v <= *h)
+    }
+
+    /// How much the network is trusted at these port voltages, from 1 deep
+    /// inside its box to 0 outside, and the slope of that along each port.
+    /// It falls smoothly (with a continuous slope) over the last
+    /// [`EDGE`] of the box on each side, so that a law handed over from
+    /// the network to the analytic one there stays continuous with a
+    /// continuous slope: a law that jumps at the edge of the box is one
+    /// Newton can cycle on forever.
+    #[inline]
+    pub fn trust(&self, v: &[f64]) -> (f64, [f64; MAX_PORTS]) {
+        let d = self.ports;
+        let mut s = [1.0f64; MAX_PORTS];
+        let mut ds = [0.0f64; MAX_PORTS];
+        for c in 0..d {
+            let margin = EDGE * (self.high[c] - self.low[c]);
+            let (below, above) = (v[c] - self.low[c], self.high[c] - v[c]);
+            let (distance, sign) = if below < above {
+                (below, 1.0)
+            } else {
+                (above, -1.0)
+            };
+            if distance <= 0.0 {
+                return (0.0, [0.0; MAX_PORTS]);
+            }
+            if distance < margin {
+                let t = distance / margin;
+                s[c] = t * t * (3.0 - 2.0 * t);
+                ds[c] = sign * 6.0 * t * (1.0 - t) / margin;
+            }
+        }
+        let weight: f64 = s[..d].iter().product();
+        let mut slope = [0.0; MAX_PORTS];
+        for c in 0..d {
+            if ds[c] != 0.0 {
+                slope[c] = ds[c] * (0..d).filter(|&o| o != c).map(|o| s[o]).product::<f64>();
+            }
+        }
+        (weight, slope)
     }
 
     /// The currents and the Jacobian (`j[3 r + c]`, the slope of current
@@ -437,6 +479,35 @@ mod tests {
             ],
         )
         .unwrap()
+    }
+
+    #[test]
+    fn its_trust_falls_smoothly_to_the_edge_of_its_box() {
+        let n = net(); // box [-3, 3] x [0, 400]
+        assert_eq!(n.trust(&[0.0, 200.0]).0, 1.0);
+        assert_eq!(n.trust(&[3.5, 200.0]).0, 0.0);
+        assert_eq!(n.trust(&[0.0, -1.0]).0, 0.0);
+        // Across the edge band the weight is continuous and its slope is
+        // its derivative.
+        for v in [[-2.9, 200.0], [2.75, 390.0], [-2.5, 10.0], [0.0, 395.0]] {
+            let (w, slope) = n.trust(&v);
+            assert!(w > 0.0 && w < 1.0, "{v:?} is in the band: {w}");
+            for c in 0..2 {
+                let h = [1e-6, 1e-4][c];
+                let (mut up, mut down) = (v, v);
+                up[c] += h;
+                down[c] -= h;
+                let numeric = (n.trust(&up).0 - n.trust(&down).0) / (2.0 * h);
+                assert!(
+                    (numeric - slope[c]).abs() <= 1e-6 * numeric.abs().max(1e-3),
+                    "{v:?} port {c}: {numeric} against {}",
+                    slope[c]
+                );
+            }
+        }
+        // Sliding out of the box, the weight reaches 0 with no jump.
+        let near = n.trust(&[3.0 - 1e-9, 200.0]).0;
+        assert!(near < 1e-15, "{near}");
     }
 
     #[test]
