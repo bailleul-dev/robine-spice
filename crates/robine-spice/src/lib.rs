@@ -144,11 +144,13 @@ mod linalg;
 mod netlist;
 mod solver;
 mod source;
+mod surrogate;
 
 pub use circuit::Circuit;
 pub use error::Error;
 pub use netlist::Taper;
 #[doc(hidden)]
 pub use solver::LinearSystem;
-pub use solver::{Control, ControlKind, Integration, Processor, SolverStats};
+pub use solver::{Control, ControlKind, Integration, Processor, Solver, SolverStats};
 pub use source::{Guitar, Source};
+pub use surrogate::{activation, activation_slope, Surrogate};

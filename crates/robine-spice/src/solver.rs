@@ -25,6 +25,7 @@ use crate::linalg::{factor_columns, lu_factor, lu_solve, solve_factored};
 use crate::netlist::{
     delay_seconds, pot_halves, wave_hertz, Element, Kind, Netlist, Shape, Taper, GROUND,
 };
+use crate::surrogate::Surrogate;
 
 /// Newton stops once a step moves no port voltage by more than this
 /// (volts). That last step is still taken, and convergence is quadratic, so
@@ -125,6 +126,24 @@ pub enum ControlKind {
         /// Frequency at position 1, hertz.
         max_hertz: f64,
     },
+}
+
+/// What finds the port currents every sample (see
+/// [`Processor::set_solver`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Solver {
+    /// Newton's method on the devices' own equations. The reference: it is
+    /// what a network is trained against and what it is checked by.
+    #[default]
+    Newton,
+    /// Newton's method, started from what a [`Surrogate`] says. The answer
+    /// is Newton's, to the same tolerance: the network only chooses where
+    /// to start, which takes fewer steps when it is right and costs the
+    /// steps it would have taken anyway when it is not.
+    Guided,
+    /// The [`Surrogate`]'s answer, taken as it is. The cheapest, and as
+    /// right as the network is in the regime being played.
+    Surrogate,
 }
 
 /// Counters describing how the nonlinear solver has behaved since the
@@ -1305,6 +1324,13 @@ pub struct Processor {
     rest_v: Vec<f64>,
     rest_cur: Vec<f64>,
     failures: u64,
+    /// A network that can stand in for Newton, the control of this
+    /// processor each of its inputs reads, their positions, and which of
+    /// the two is used.
+    surrogate: Option<Surrogate>,
+    surrogate_controls: Vec<usize>,
+    surrogate_positions: Vec<f64>,
+    solver: Solver,
 }
 
 impl Processor {
@@ -1476,6 +1502,10 @@ impl Processor {
             rest_v: vec![0.0; m],
             rest_cur: vec![0.0; m],
             failures: 0,
+            surrogate: None,
+            surrogate_controls: Vec::new(),
+            surrogate_positions: Vec::new(),
+            solver: Solver::Newton,
         };
         if !processor.find_rest() {
             return Err(Error::NoOperatingPoint);
@@ -1811,12 +1841,23 @@ impl Processor {
         if self.imposed {
             self.given.copy_from_slice(&self.cur);
             self.guessing = false;
+        } else if self.solver == Solver::Surrogate && self.surrogate.is_some() {
+            self.surrogate_solve();
+            // Newton, if it takes over, starts from here, with no line to
+            // carry on along.
+            self.guessing = false;
+            self.predicted.copy_from_slice(&self.prediction);
+            self.given.copy_from_slice(&self.cur);
         } else if self.antialiasing && !self.charged {
             self.solve_averaged();
             self.guessing = false;
         } else {
             let had_before = self.guessing;
-            let guess = self.guess();
+            let mut guess = self.guess();
+            if self.solver == Solver::Guided && self.surrogate.is_some() {
+                self.surrogate_solve();
+                guess = true;
+            }
             let storage = self.charged.then_some(Storage {
                 factor: self.companion,
                 history: &self.charge_history,
@@ -1899,6 +1940,27 @@ impl Processor {
         }
         self.z[..s].copy_from_slice(&self.next);
         output as f32
+    }
+
+    /// The port currents the surrogate gives for this sample, and the port
+    /// voltages they make: `v = p + K i`.
+    fn surrogate_solve(&mut self) {
+        let (m, zc) = (self.m, self.transient.zc);
+        self.transient
+            .product(0..m, 0..zc, &self.z, &mut self.prediction);
+        for (position, &control) in self
+            .surrogate_positions
+            .iter_mut()
+            .zip(&self.surrogate_controls)
+        {
+            *position = self.controls[control].public.value;
+        }
+        if let Some(surrogate) = self.surrogate.as_mut() {
+            surrogate.evaluate(&self.prediction, &self.surrogate_positions, &mut self.cur);
+        }
+        for r in 0..m {
+            self.v[r] = self.prediction[r] + dot(&self.transient.row(r)[zc..zc + m], &self.cur);
+        }
     }
 
     /// Where Newton starts this sample: the previous solution carried on
@@ -2028,6 +2090,71 @@ impl Processor {
         let output = self.process_sample(input);
         self.imposed = saved;
         output
+    }
+
+    /// Give the processor a network to stand in for Newton, to be chosen
+    /// with [`set_solver`](Processor::set_solver). Allocates: not for the
+    /// audio thread. The solver in use does not change.
+    ///
+    /// # Errors
+    /// If the network is not for this circuit: another number of nonlinear
+    /// ports, a control this circuit does not have, or a circuit whose
+    /// devices store charge or that has delay lines or periodic sources
+    /// (the drive of the ports would not tell the whole sample).
+    pub fn set_surrogate(&mut self, surrogate: Surrogate) -> Result<(), Error> {
+        let refuse = |m: String| Err(Error::Unsupported(format!("surrogate: {m}")));
+        if surrogate.ports() != self.m {
+            return refuse(format!(
+                "it is for {} nonlinear ports, this circuit has {}",
+                surrogate.ports(),
+                self.m
+            ));
+        }
+        if self.charged || !self.delays.is_empty() || !self.waves.is_empty() {
+            return refuse(
+                "a circuit whose devices store charge, or with a delay line or a periodic source, \
+                 is not supported"
+                    .into(),
+            );
+        }
+        let mut controls = Vec::with_capacity(surrogate.controls().len());
+        for name in surrogate.controls() {
+            match self.control_index(name) {
+                Some(i) => controls.push(i),
+                None => return refuse(format!("this circuit has no control `{name}`")),
+            }
+        }
+        self.surrogate_positions = vec![0.0; controls.len()];
+        self.surrogate_controls = controls;
+        self.surrogate = Some(surrogate);
+        Ok(())
+    }
+
+    /// The network in use, if any.
+    pub fn surrogate(&self) -> Option<&Surrogate> {
+        self.surrogate.as_ref()
+    }
+
+    /// Choose what finds the port currents from now on, between one sample
+    /// and the next: Newton, Newton started from the network, or the
+    /// network alone. Real-time safe. Without a network (see
+    /// [`set_surrogate`](Processor::set_surrogate)) only Newton can be
+    /// chosen, and `false` is returned for the others.
+    ///
+    /// Nothing is lost or restarted by switching: the states and the port
+    /// voltages carry on, so Newton, switched back to, starts from where the
+    /// network had the ports.
+    pub fn set_solver(&mut self, solver: Solver) -> bool {
+        if solver != Solver::Newton && self.surrogate.is_none() {
+            return false;
+        }
+        self.solver = solver;
+        true
+    }
+
+    /// The solver in use.
+    pub fn solver(&self) -> Solver {
+        self.solver
     }
 
     /// Move the history of every stored charge one sample forward, from
