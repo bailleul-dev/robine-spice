@@ -38,10 +38,15 @@ fn a_schematic_written_back_is_the_same_file() {
 #[test]
 fn the_netlist_is_the_one_in_the_circuit_library() {
     // Comment lines aside (the header says where a netlist comes from).
+    // The one deliberate difference: the 5E3's tone pot is an audio taper in
+    // the library (f47c822, "Tone 1M Log") where the schematic has it linear.
     let code = |text: &str| -> Vec<String> {
         text.lines()
             .filter(|l| !l.starts_with('*'))
-            .map(str::to_string)
+            .map(|l| match l.starts_with("PTone ") {
+                true => l.replace("taper=log", "taper=lin"),
+                false => l.to_string(),
+            })
             .collect()
     };
     for (name, netlist) in FIXTURES {
