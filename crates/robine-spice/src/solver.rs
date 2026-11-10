@@ -2744,4 +2744,130 @@ mod tests {
             }
         }
     }
+
+    /// `cargo test --release where_the_ac30_s_time_goes -- --ignored --nocapture`
+    /// with `RUSTFLAGS="-C target-cpu=x86-64-v3"`: where a sample's budget
+    /// goes (device evaluations, Jacobian and its factors, triangular
+    /// solves), per regime, and what the same work costs at 10 ports - the
+    /// ceiling of a hybrid that keeps only the collapsing stages exact.
+    #[test]
+    #[ignore = "profiled in a release build"]
+    fn where_the_ac30_s_time_goes() {
+        use crate::linalg::{factor_columns, solve_factored};
+        use std::time::Instant;
+        let sine = |hz: f64, volts: f64| -> Vec<f32> {
+            (0..96_000)
+                .map(|i| (volts * (std::f64::consts::TAU * hz * i as f64 / 48_000.0).sin()) as f32)
+                .collect()
+        };
+        // ---- unit costs, at a played operating point, least of five runs
+        let mut p = ac30();
+        let controls = p.controls().len();
+        for c in 0..controls {
+            p.set_control(c, 1.0);
+        }
+        p.reset();
+        for x in sine(3_000.0, 2.0) {
+            p.process_sample(x);
+        }
+        let m = p.m;
+        let mut cur = vec![0.0; m];
+        let batch = 20_000;
+        let mut eval = f64::MAX;
+        for _ in 0..5 {
+            let t = Instant::now();
+            for _ in 0..batch {
+                super::eval_devices(&p.devices, &p.v, &mut cur, &mut p.newton, None);
+            }
+            eval = eval.min(t.elapsed().as_secs_f64() * 1e9 / batch as f64);
+        }
+        let mut jac = f64::MAX;
+        for _ in 0..5 {
+            let t = Instant::now();
+            for _ in 0..batch {
+                super::jacobian(&p.transient, &mut p.newton);
+            }
+            jac = jac.min(t.elapsed().as_secs_f64() * 1e9 / batch as f64);
+        }
+        let mut factor = f64::MAX;
+        for _ in 0..5 {
+            let t = Instant::now();
+            for _ in 0..batch {
+                super::jacobian(&p.transient, &mut p.newton);
+                assert!(factor_columns(&mut p.newton.jac, m, &mut p.newton.piv));
+            }
+            factor = factor.min(t.elapsed().as_secs_f64() * 1e9 / batch as f64 - jac);
+        }
+        let mut solve = f64::MAX;
+        for _ in 0..5 {
+            let t = Instant::now();
+            for _ in 0..batch {
+                p.newton.delta.fill(1e-3);
+                solve_factored(&p.newton.jac, m, &p.newton.piv, &mut p.newton.delta);
+            }
+            solve = solve.min(t.elapsed().as_secs_f64() * 1e9 / batch as f64);
+        }
+        // The same factor and solve at 10 ports, on a well-posed matrix.
+        let mut small = f64::MAX;
+        let template: Vec<f64> = (0..100)
+            .map(|k| f64::from(u8::from(k % 11 == 0)) + 0.03 * (k as f64).sin())
+            .collect();
+        let mut jac10 = vec![0.0; 100];
+        let mut piv10 = vec![0usize; 10];
+        let mut b10 = vec![1e-3f64; 10];
+        for _ in 0..5 {
+            let t = Instant::now();
+            for _ in 0..batch {
+                jac10.copy_from_slice(&template);
+                assert!(factor_columns(&mut jac10, 10, &mut piv10));
+                solve_factored(&jac10, 10, &piv10, &mut b10);
+            }
+            small = small.min(t.elapsed().as_secs_f64() * 1e9 / batch as f64);
+        }
+        println!(
+            "unit costs at {m} ports: eval {eval:.0} ns, jacobian {jac:.0} ns, factor {factor:.0} ns, solve {solve:.0} ns; factor+solve at 10 ports {small:.0} ns"
+        );
+
+        // ---- per regime: total, steps, factorisations, and the shares
+        println!(
+            "{:22} {:>9} {:>6} {:>8} | {:>6} {:>6} {:>6} {:>6}",
+            "regime", "ns/sample", "steps", "factors", "eval%", "fact%", "solv%", "rest%"
+        );
+        for (name, hz, volts) in [
+            ("soft 220 Hz 0.1 V", 220.0, 0.1),
+            ("loud 220 Hz 2 V", 220.0, 2.0),
+            ("bright 3 kHz 2 V", 3_000.0, 2.0),
+            ("sag 82 Hz 2 V", 82.0, 2.0),
+        ] {
+            for (label, level) in [("default", 0.5), ("full", 1.0)] {
+                let mut p = ac30();
+                for c in 0..controls {
+                    p.set_control(c, level);
+                }
+                p.reset();
+                let input = sine(hz, volts);
+                let (mut best, mut steps, mut factors) = (f64::MAX, 0.0, 0.0);
+                for _ in 0..3 {
+                    let mut q = p.clone();
+                    let (i0, f0) = (q.newton.iterations, q.newton.factorizations);
+                    let t = Instant::now();
+                    for &x in &input {
+                        q.process_sample(x);
+                    }
+                    best = best.min(t.elapsed().as_secs_f64() * 1e9 / input.len() as f64);
+                    steps = (q.newton.iterations - i0) as f64 / input.len() as f64;
+                    factors = (q.newton.factorizations - f0) as f64 / input.len() as f64;
+                }
+                let (e, f, so) = (steps * eval, factors * (jac + factor), steps * solve);
+                let rest = (best - e - f - so).max(0.0);
+                println!(
+                    "{name:14} {label:7} {best:>9.0} {steps:>6.2} {factors:>8.2} | {:>5.0}% {:>5.0}% {:>5.0}% {:>5.0}%",
+                    100.0 * e / best,
+                    100.0 * f / best,
+                    100.0 * so / best,
+                    100.0 * rest / best,
+                );
+            }
+        }
+    }
 }
