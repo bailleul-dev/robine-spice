@@ -41,6 +41,25 @@ fn junction(v: f64, is: f64, nvt: f64) -> (f64, f64) {
     }
 }
 
+/// Keep a tube port's Newton step within [`TUBE_STEP`] volts. The tube
+/// laws are smooth, but a step computed far from the solution can fly
+/// hundreds of volts past every working point into cut-off, where the
+/// slopes vanish and the step computed there is as wild: the AC30's output
+/// stage at full drive bounced so between ±600 V for 40 of its 50
+/// iterations and blew the audio thread's budget (tests/worst_case.rs).
+/// No port moves [`TUBE_STEP`] volts between two samples' solutions, so
+/// the bound only shortens the flights, Newton's direction and the
+/// solution converged to stay what they were, and the last step, below
+/// the bound by far, is still taken whole.
+#[inline]
+fn limit_tube(new: f64, old: f64) -> f64 {
+    new.clamp(old - TUBE_STEP, old + TUBE_STEP)
+}
+
+/// How far a tube port may move in one Newton step (volts): past any move
+/// a sample asks for, within what a flight into cut-off asks for.
+const TUBE_STEP: f64 = 200.0;
+
 /// SPICE's `pnjlim`: keep a junction voltage from running up the
 /// exponential faster than the logarithm of the step it asked for.
 #[inline]
@@ -934,11 +953,11 @@ impl Device {
                 } else if old > 0.0 && new <= 0.0 {
                     -PLATE_CORNER
                 } else {
-                    new
+                    limit_tube(new, old)
                 }
             }
             // Everything else in a tube is a smooth power law.
-            Device::Triode(_) | Device::Pentode(_) => new,
+            Device::Triode(_) | Device::Pentode(_) => limit_tube(new, old),
         }
     }
 }
@@ -1504,7 +1523,11 @@ mod tests {
         assert_eq!(p.limit(2, -200.0, PLATE_CORNER), -PLATE_CORNER);
         assert_eq!(p.limit(2, -200.0, -PLATE_CORNER), -200.0);
         assert_eq!(p.limit(2, 300.0, 250.0), 300.0);
-        assert_eq!(p.limit(0, -200.0, 5.0), -200.0);
+        // Away from the corner a step passes whole up to TUBE_STEP volts,
+        // and a flight is held to that much of the way.
+        assert_eq!(p.limit(0, -200.0, 5.0), 5.0 - TUBE_STEP);
+        assert_eq!(p.limit(2, 700.0, 300.0), 300.0 + TUBE_STEP);
+        assert_eq!(p.limit(0, -150.0, 5.0), -150.0);
         // No plate current with the plate or the screen at or below the cathode.
         p.eval(&[-5.0, 250.0, -1.0], &mut i, &mut j);
         assert_eq!(i[2], 0.0);
