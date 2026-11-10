@@ -554,3 +554,82 @@ mod tests {
         assert_eq!(lu_factor(&mut a, 2, &mut piv, &mut scale), Err(1));
     }
 }
+
+#[cfg(test)]
+mod probe {
+    /// `factor_columns_one_at_a_time`, transliterated to `f32`: only a
+    /// probe, to price a single-precision factorisation against the same
+    /// algorithm in double (`the_price_of_a_factorisation_in_single`).
+    fn factor_f32(a: &mut [f32], n: usize, piv: &mut [usize]) -> bool {
+        let a = &mut a[..n * n];
+        for k in 0..n {
+            let column = &a[k * n..(k + 1) * n];
+            let mut best = k;
+            let mut best_abs = column[k].abs();
+            for (r, v) in column.iter().enumerate().skip(k + 1) {
+                if v.abs() > best_abs {
+                    best = r;
+                    best_abs = v.abs();
+                }
+            }
+            if best_abs.partial_cmp(&f32::MIN_POSITIVE) != Some(std::cmp::Ordering::Greater) {
+                return false;
+            }
+            piv[k] = best;
+            let (done, rest) = a.split_at_mut((k + 1) * n);
+            let pivot_column = &mut done[k * n..];
+            if best != k {
+                pivot_column.swap(k, best);
+                for column in rest.chunks_exact_mut(n) {
+                    column.swap(k, best);
+                }
+            }
+            let inv = 1.0 / pivot_column[k];
+            for f in &mut pivot_column[k + 1..] {
+                *f *= inv;
+            }
+            let multipliers = &pivot_column[k + 1..];
+            for column in rest.chunks_exact_mut(n) {
+                let p = column[k];
+                for (v, f) in column[k + 1..].iter_mut().zip(multipliers) {
+                    *v = (-f).mul_add(p, *v);
+                }
+            }
+        }
+        true
+    }
+
+    #[test]
+    #[ignore = "priced in a release build"]
+    fn the_price_of_a_factorisation_in_single() {
+        use std::time::Instant;
+        let n = 21;
+        let template64: Vec<f64> = (0..n * n)
+            .map(|k| f64::from(u8::from(k % (n + 1) == 0)) + 0.03 * (k as f64).sin())
+            .collect();
+        let template32: Vec<f32> = template64.iter().map(|&v| v as f32).collect();
+        let mut piv = vec![0usize; n];
+        let batch = 50_000;
+        let (mut t64, mut t32) = (f64::MAX, f64::MAX);
+        let mut a64 = vec![0.0f64; n * n];
+        let mut a32 = vec![0.0f32; n * n];
+        for _ in 0..5 {
+            let t = Instant::now();
+            for _ in 0..batch {
+                a64.copy_from_slice(&template64);
+                assert!(super::factor_columns_one_at_a_time(&mut a64, n, &mut piv));
+            }
+            t64 = t64.min(t.elapsed().as_secs_f64() * 1e9 / f64::from(batch));
+            let t = Instant::now();
+            for _ in 0..batch {
+                a32.copy_from_slice(&template32);
+                assert!(factor_f32(&mut a32, n, &mut piv));
+            }
+            t32 = t32.min(t.elapsed().as_secs_f64() * 1e9 / f64::from(batch));
+        }
+        println!(
+            "one-at-a-time factor at {n}: f64 {t64:.0} ns, f32 {t32:.0} ns, ratio {:.2}",
+            t32 / t64
+        );
+    }
+}

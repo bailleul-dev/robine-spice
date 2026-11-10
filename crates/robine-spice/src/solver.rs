@@ -2827,6 +2827,33 @@ mod tests {
         println!(
             "unit costs at {m} ports: eval {eval:.0} ns, jacobian {jac:.0} ns, factor {factor:.0} ns, solve {solve:.0} ns; factor+solve at 10 ports {small:.0} ns"
         );
+        // ---- the sample's linear work outside Newton
+        let (s_states, zc, nr) = (p.s, p.transient.zc, p.transient.nr);
+        let mut product_p = f64::MAX;
+        for _ in 0..5 {
+            let t = Instant::now();
+            for _ in 0..batch {
+                p.transient.product(0..m, 0..zc, &p.z, &mut p.newton.p);
+            }
+            product_p = product_p.min(t.elapsed().as_secs_f64() * 1e9 / batch as f64);
+        }
+        let mut readouts = f64::MAX;
+        for _ in 0..5 {
+            let t = Instant::now();
+            for _ in 0..batch {
+                let nrm = nr - m;
+                let (from_drive, from_ports) = p.readouts.split_at_mut(nrm);
+                p.transient.product(m..nr, 0..zc, &p.z, from_drive);
+                p.transient.product(m..nr, zc..zc + m, &p.cur, from_ports);
+                for (a, b) in from_drive.iter_mut().zip(&*from_ports) {
+                    *a += b;
+                }
+            }
+            readouts = readouts.min(t.elapsed().as_secs_f64() * 1e9 / batch as f64);
+        }
+        println!(
+            "linear work ({s_states} states, zc {zc}, nr {nr}): prediction p {product_p:.0} ns/sample, readout products {readouts:.0} ns/sample"
+        );
 
         // ---- per regime: total, steps, factorisations, and the shares
         println!(
