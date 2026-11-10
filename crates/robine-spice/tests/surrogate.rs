@@ -35,6 +35,7 @@ fn nonsense_reading(ports: usize, previous: bool) -> Surrogate {
         ports,
         vec!["Level".into()],
         previous,
+        false,
         vec![0.0; inputs],
         vec![1.0; inputs],
         vec![1e-3; ports],
@@ -74,6 +75,7 @@ fn a_network_for_another_circuit_is_refused() {
         n,
         vec!["Nothing".into()],
         false,
+        false,
         vec![0.0; n + 1],
         vec![1.0; n + 1],
         vec![1.0; n],
@@ -83,6 +85,60 @@ fn a_network_for_another_circuit_is_refused() {
     let error = fx.set_surrogate(other).unwrap_err().to_string();
     assert!(error.contains("Nothing"), "{error}");
     assert!(fx.surrogate().is_none());
+}
+
+#[test]
+fn a_surrogate_of_jumps_starts_newton_at_the_previous_solution_plus_them() {
+    // All weights zero: the jump is zero, so guided Newton starts exactly
+    // at the previous solution and answers as plain Newton does, taking
+    // about as many steps.
+    let mut fx = clipper();
+    let ports = fx.nonlinear_port_count();
+    let inputs = ports + 1 + ports;
+    let hidden = 4;
+    let zero = Surrogate::new(
+        ports,
+        vec!["Level".into()],
+        true,
+        true,
+        vec![0.0; inputs],
+        vec![1.0; inputs],
+        vec![1.0; ports],
+        vec![
+            (
+                inputs,
+                hidden,
+                vec![0.0; inputs * hidden],
+                vec![0.0; hidden],
+            ),
+            (hidden, ports, vec![0.0; hidden * ports], vec![0.0; ports]),
+        ],
+    )
+    .unwrap();
+    assert!(zero.jumps());
+    let again = Surrogate::parse(&zero.to_text()).unwrap();
+    assert_eq!(again, zero);
+    fx.set_surrogate(zero).unwrap();
+    assert!(fx.set_solver(Solver::Guided));
+    let input = signal(4_800);
+    let mut reference = clipper();
+    let (mut a, mut b) = (vec![0.0; input.len()], vec![0.0; input.len()]);
+    reference.process(&input, &mut a);
+    fx.process(&input, &mut b);
+    let peak = a.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+    let worst = a
+        .iter()
+        .zip(&b)
+        .fold(0.0f32, |m, (x, y)| m.max((x - y).abs()));
+    assert!(worst < 1e-4 * peak, "{worst} of {peak}");
+    // No more than twice plain Newton's steps: the zero jump is the
+    // previous solution, the start Newton would have taken (the line
+    // predictor aside).
+    let (own, guided) = (
+        reference.solver_stats().iterations,
+        fx.solver_stats().iterations,
+    );
+    assert!(guided <= 2 * own, "{guided} guided steps against {own}");
 }
 
 #[test]

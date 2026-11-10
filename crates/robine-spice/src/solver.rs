@@ -2080,7 +2080,9 @@ impl Processor {
         {
             *position = self.controls[control].public.value;
         }
+        let mut jumps = false;
         if let Some(surrogate) = self.surrogate.as_mut() {
+            jumps = surrogate.jumps();
             surrogate.evaluate(
                 &self.prediction,
                 &self.surrogate_positions,
@@ -2088,8 +2090,26 @@ impl Processor {
                 &mut self.cur,
             );
         }
-        for r in 0..m {
-            self.v[r] = self.prediction[r] + dot(&self.transient.row(r)[zc..zc + m], &self.cur);
+        if jumps {
+            // The network gave the jumps of the port voltages.
+            for r in 0..m {
+                self.v[r] = self.history[r] + self.cur[r];
+            }
+            if self.solver == Solver::Surrogate {
+                // Taken as it is, the sample needs the port currents too:
+                // the devices' own, at the voltages the network gave.
+                eval_devices(
+                    &self.devices,
+                    &self.v,
+                    &mut self.cur,
+                    &mut self.newton,
+                    None,
+                );
+            }
+        } else {
+            for r in 0..m {
+                self.v[r] = self.prediction[r] + dot(&self.transient.row(r)[zc..zc + m], &self.cur);
+            }
         }
     }
 

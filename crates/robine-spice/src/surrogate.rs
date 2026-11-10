@@ -127,6 +127,12 @@ pub struct Surrogate {
     /// network given it has only the jump between two samples to learn,
     /// not the whole map. One trained without it made Newton slower.
     previous: bool,
+    /// Whether the outputs are the jumps of the port voltages from the
+    /// previous solution, in volts, instead of the port currents: the
+    /// natural target for a network that starts Newton. A current error is
+    /// amplified by `K` (tens of kilohms a row) before it becomes the
+    /// starting voltages, where a volt of jump error is a volt.
+    jumps: bool,
     /// Each input is `(x - mean) / scale` before the first layer; the
     /// drive of the ports first, then the controls, then the previous
     /// solution when [`previous`](Self::previous).
@@ -155,6 +161,7 @@ impl Surrogate {
         ports: usize,
         controls: Vec<String>,
         previous: bool,
+        jumps: bool,
         input_mean: Vec<f32>,
         input_scale: Vec<f32>,
         output_scale: Vec<f32>,
@@ -198,10 +205,14 @@ impl Surrogate {
             .max()
             .unwrap_or(LANES)
             .max(inputs.div_ceil(LANES) * LANES);
+        if jumps && !previous {
+            return bad("jumps need the previous solution to jump from");
+        }
         Ok(Surrogate {
             ports,
             controls,
             previous,
+            jumps,
             input_mean,
             input_scale,
             output_scale,
@@ -226,8 +237,16 @@ impl Surrogate {
         self.previous
     }
 
+    /// Whether it gives the jumps of the port voltages instead of the
+    /// port currents.
+    pub fn jumps(&self) -> bool {
+        self.jumps
+    }
+
     /// The currents through the ports for this drive and these positions
-    /// (0 to 1) of [`controls`](Surrogate::controls). Real-time safe.
+    /// (0 to 1) of [`controls`](Surrogate::controls) - or, for a network
+    /// of [`jumps`](Surrogate::jumps), the jumps of the port voltages from
+    /// `previous`, in volts. Real-time safe.
     ///
     /// # Panics
     /// If a slice is not the length it should be.
@@ -268,7 +287,9 @@ impl Surrogate {
             std::mem::swap(&mut self.a, &mut self.b);
         }
         for ((c, y), s) in currents.iter_mut().zip(&self.a).zip(&self.output_scale) {
-            *c = f64::from(s * y.sinh());
+            // A current covers decades and is asked as a logarithm; a jump
+            // of volts is volts.
+            *c = f64::from(if self.jumps { s * y } else { s * y.sinh() });
         }
     }
 
@@ -286,6 +307,9 @@ impl Surrogate {
         let _ = writeln!(text, "controls {}", self.controls.join(" "));
         if self.previous {
             let _ = writeln!(text, "previous 1");
+        }
+        if self.jumps {
+            let _ = writeln!(text, "jumps 1");
         }
         list(&mut text, "input_mean", &self.input_mean);
         list(&mut text, "input_scale", &self.input_scale);
@@ -352,6 +376,14 @@ impl Surrogate {
         } else {
             false
         };
+        let jumps = if lines
+            .peek()
+            .is_some_and(|l| l.split_whitespace().next() == Some("jumps"))
+        {
+            number(&field(&mut lines, "jumps")?)? != 0
+        } else {
+            false
+        };
         let input_mean = floats(field(&mut lines, "input_mean")?)?;
         let input_scale = floats(field(&mut lines, "input_scale")?)?;
         let output_scale = floats(field(&mut lines, "output_scale")?)?;
@@ -374,6 +406,7 @@ impl Surrogate {
             ports,
             controls,
             previous,
+            jumps,
             input_mean,
             input_scale,
             output_scale,
@@ -396,6 +429,7 @@ mod tests {
         Surrogate::new(
             2,
             vec!["Gain".into()],
+            false,
             false,
             vec![0.0, 1.0, 0.5],
             vec![1.0, 2.0, 0.5],
@@ -470,6 +504,7 @@ mod tests {
             Surrogate::new(
                 2,
                 vec![],
+                false,
                 false,
                 vec![0.0; 2],
                 vec![1.0; 2],
