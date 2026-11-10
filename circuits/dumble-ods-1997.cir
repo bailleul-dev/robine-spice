@@ -149,8 +149,16 @@ PODBass tb2 tb2 bb2 1e6 taper=lin pos=0.5
 * 1MB Bass, a variable resistor: confirmed
 PODMiddle bb2 bb2 0 2e4 taper=lin pos=0.5
 * 20kB Middle, a variable resistor to ground: confirmed
-PODLevel tw2 ow 0 1e6 taper=log pos=0.5
-* 1MA OD Level: confirmed
+PODLevel tw2 ow 0 1e6 taper=log pos=0.12
+* 1MA OD Level: confirmed. Its default balances the channels, as an ODS is
+* set up: at 0.12 the overdrive channel plays the engine's loudness
+* reference as loud as the clean channel (-15.3 dB against -15.4), so the
+* amp's one `loudness` line holds for both and the channel switch does not
+* jump. At 0.5 the overdrive channel was 13 dB louder than the clean
+* channel the loudness was measured on: brought to -18 dBFS by that
+* constant, its attacks peaked at -0.3 dBFS and the rig's limiter
+* (ENG-002.14, no release) crushed every one - heard as a compressor
+* pumping. The trace gives no knob positions; a default is a setting.
 *
 * ---- phase inverter V3 (12AX7 long tail pair) ----
 CIN pre gpa 1e-8
