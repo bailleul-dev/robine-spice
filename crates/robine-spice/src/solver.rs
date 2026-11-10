@@ -1964,6 +1964,9 @@ impl Processor {
             self.given.copy_from_slice(&self.cur);
             self.guessing = false;
         } else if self.solver == Solver::Surrogate && self.surrogate.is_some() {
+            // The previous solution into `history`, as `guess` keeps it on
+            // the Newton path: a surrogate that reads it must find it there.
+            self.history[..self.m].copy_from_slice(&self.v);
             self.surrogate_solve();
             // Newton, if it takes over, starts from here, with no line to
             // carry on along.
@@ -2078,7 +2081,12 @@ impl Processor {
             *position = self.controls[control].public.value;
         }
         if let Some(surrogate) = self.surrogate.as_mut() {
-            surrogate.evaluate(&self.prediction, &self.surrogate_positions, &mut self.cur);
+            surrogate.evaluate(
+                &self.prediction,
+                &self.surrogate_positions,
+                &self.history[..m],
+                &mut self.cur,
+            );
         }
         for r in 0..m {
             self.v[r] = self.prediction[r] + dot(&self.transient.row(r)[zc..zc + m], &self.cur);

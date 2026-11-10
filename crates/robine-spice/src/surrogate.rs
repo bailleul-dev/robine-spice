@@ -121,8 +121,15 @@ impl Layer {
 pub struct Surrogate {
     ports: usize,
     controls: Vec<String>,
+    /// Whether the previous sample's solved port voltages are inputs too,
+    /// after the controls: the previous solution is already an excellent
+    /// start on most samples (the signal moves little in one), so a
+    /// network given it has only the jump between two samples to learn,
+    /// not the whole map. One trained without it made Newton slower.
+    previous: bool,
     /// Each input is `(x - mean) / scale` before the first layer; the
-    /// drive of the ports first, then the controls.
+    /// drive of the ports first, then the controls, then the previous
+    /// solution when [`previous`](Self::previous).
     input_mean: Vec<f32>,
     input_scale: Vec<f32>,
     /// The last layer gives `y`, and the current is `scale sinh(y)`: a
@@ -147,12 +154,13 @@ impl Surrogate {
     pub fn new(
         ports: usize,
         controls: Vec<String>,
+        previous: bool,
         input_mean: Vec<f32>,
         input_scale: Vec<f32>,
         output_scale: Vec<f32>,
         layers: Vec<(usize, usize, Vec<f32>, Vec<f32>)>,
     ) -> Result<Surrogate, Error> {
-        let inputs = ports + controls.len();
+        let inputs = ports + controls.len() + if previous { ports } else { 0 };
         let bad = |what: &str| Err(Error::Unsupported(format!("surrogate: {what}")));
         if ports == 0 || layers.is_empty() {
             return bad("no ports or no layers");
@@ -193,6 +201,7 @@ impl Surrogate {
         Ok(Surrogate {
             ports,
             controls,
+            previous,
             input_mean,
             input_scale,
             output_scale,
@@ -212,18 +221,35 @@ impl Surrogate {
         &self.controls
     }
 
+    /// Whether it reads the previous sample's solution too.
+    pub fn previous(&self) -> bool {
+        self.previous
+    }
+
     /// The currents through the ports for this drive and these positions
     /// (0 to 1) of [`controls`](Surrogate::controls). Real-time safe.
     ///
     /// # Panics
     /// If a slice is not the length it should be.
-    pub fn evaluate(&mut self, drive: &[f64], positions: &[f64], currents: &mut [f64]) {
+    pub fn evaluate(
+        &mut self,
+        drive: &[f64],
+        positions: &[f64],
+        previous: &[f64],
+        currents: &mut [f64],
+    ) {
         assert_eq!(drive.len(), self.ports);
         assert_eq!(positions.len(), self.controls.len());
         assert_eq!(currents.len(), self.ports);
-        let inputs = self.ports + self.controls.len();
+        let before = if self.previous {
+            assert_eq!(previous.len(), self.ports);
+            previous
+        } else {
+            &[]
+        };
+        let inputs = self.ports + self.controls.len() + before.len();
         let first = self.layers[0].stride;
-        for (k, x) in drive.iter().chain(positions).enumerate() {
+        for (k, x) in drive.iter().chain(positions).chain(before).enumerate() {
             self.a[k] = (*x as f32 - self.input_mean[k]) / self.input_scale[k];
         }
         self.a[inputs..first].fill(0.0);
@@ -258,6 +284,9 @@ impl Surrogate {
         };
         let _ = writeln!(text, "ports {}", self.ports);
         let _ = writeln!(text, "controls {}", self.controls.join(" "));
+        if self.previous {
+            let _ = writeln!(text, "previous 1");
+        }
         list(&mut text, "input_mean", &self.input_mean);
         list(&mut text, "input_scale", &self.input_scale);
         list(&mut text, "output_scale", &self.output_scale);
@@ -282,18 +311,22 @@ impl Surrogate {
     /// consistent.
     pub fn parse(text: &str) -> Result<Surrogate, Error> {
         let fail = |m: &str| Error::Unsupported(format!("surrogate file: {m}"));
-        let mut lines = text.lines().filter(|l| !l.trim().is_empty());
+        let mut lines = text.lines().filter(|l| !l.trim().is_empty()).peekable();
         if lines.next().map(str::trim) != Some("robine-spice surrogate 1") {
             return Err(fail("not a robine-spice surrogate, version 1"));
         }
-        let mut field = |name: &str| -> Result<Vec<&str>, Error> {
+        fn field<'a>(
+            lines: &mut impl Iterator<Item = &'a str>,
+            name: &str,
+        ) -> Result<Vec<&'a str>, Error> {
+            let fail = |m: &str| Error::Unsupported(format!("surrogate file: {m}"));
             let line = lines.next().ok_or_else(|| fail("ends early"))?;
             let mut words = line.split_whitespace();
             if words.next() != Some(name) {
                 return Err(fail(&format!("expected `{name}`")));
             }
             Ok(words.collect())
-        };
+        }
         let number = |words: &[&str]| -> Result<usize, Error> {
             words
                 .first()
@@ -306,18 +339,26 @@ impl Surrogate {
                 .map(|w| w.parse().map_err(|_| fail("a value is not a number")))
                 .collect()
         };
-        let ports = number(&field("ports")?)?;
-        let controls: Vec<String> = field("controls")?
+        let ports = number(&field(&mut lines, "ports")?)?;
+        let controls: Vec<String> = field(&mut lines, "controls")?
             .iter()
             .map(|s| (*s).to_string())
             .collect();
-        let input_mean = floats(field("input_mean")?)?;
-        let input_scale = floats(field("input_scale")?)?;
-        let output_scale = floats(field("output_scale")?)?;
-        let count = number(&field("layers")?)?;
+        let previous = if lines
+            .peek()
+            .is_some_and(|l| l.split_whitespace().next() == Some("previous"))
+        {
+            number(&field(&mut lines, "previous")?)? != 0
+        } else {
+            false
+        };
+        let input_mean = floats(field(&mut lines, "input_mean")?)?;
+        let input_scale = floats(field(&mut lines, "input_scale")?)?;
+        let output_scale = floats(field(&mut lines, "output_scale")?)?;
+        let count = number(&field(&mut lines, "layers")?)?;
         let mut layers = Vec::with_capacity(count);
         for _ in 0..count {
-            let size = field("layer")?;
+            let size = field(&mut lines, "layer")?;
             let (i, o) = match size.as_slice() {
                 [i, o] => (
                     i.parse().map_err(|_| fail("a size is not a number"))?,
@@ -325,13 +366,14 @@ impl Surrogate {
                 ),
                 _ => return Err(fail("a layer needs its inputs and outputs")),
             };
-            let w = floats(field("w")?)?;
-            let b = floats(field("b")?)?;
+            let w = floats(field(&mut lines, "w")?)?;
+            let b = floats(field(&mut lines, "b")?)?;
             layers.push((i, o, w, b));
         }
         Surrogate::new(
             ports,
             controls,
+            previous,
             input_mean,
             input_scale,
             output_scale,
@@ -354,6 +396,7 @@ mod tests {
         Surrogate::new(
             2,
             vec!["Gain".into()],
+            false,
             vec![0.0, 1.0, 0.5],
             vec![1.0, 2.0, 0.5],
             vec![1e-3, 1e-6],
@@ -393,8 +436,8 @@ mod tests {
         let mut b = Surrogate::parse(&a.to_text()).unwrap();
         assert_eq!(a, b);
         let (mut x, mut y) = ([0.0; 2], [0.0; 2]);
-        a.evaluate(&[0.3, -1.2], &[0.7], &mut x);
-        b.evaluate(&[0.3, -1.2], &[0.7], &mut y);
+        a.evaluate(&[0.3, -1.2], &[0.7], &[], &mut x);
+        b.evaluate(&[0.3, -1.2], &[0.7], &[], &mut y);
         assert_eq!(x, y);
     }
 
@@ -402,7 +445,7 @@ mod tests {
     fn it_gives_the_arithmetic_of_its_layers() {
         let mut s = tiny();
         let mut out = [0.0; 2];
-        s.evaluate(&[0.3, -1.2], &[0.7], &mut out);
+        s.evaluate(&[0.3, -1.2], &[0.7], &[], &mut out);
         // By hand, in f64.
         let x = [0.3f64, (-1.2 - 1.0) / 2.0, (0.7 - 0.5) / 0.5];
         let act = |v: f64| f64::from(activation(v as f32));
@@ -427,6 +470,7 @@ mod tests {
             Surrogate::new(
                 2,
                 vec![],
+                false,
                 vec![0.0; 2],
                 vec![1.0; 2],
                 vec![1.0; 2],

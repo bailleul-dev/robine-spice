@@ -19,20 +19,22 @@ fn clipper() -> Processor {
 }
 
 /// A network with arbitrary weights for the clipper's two ports and its
-/// one control, from a fixed pseudo-random sequence.
-fn nonsense(ports: usize) -> Surrogate {
+/// one control, from a fixed pseudo-random sequence. With `previous` it
+/// reads the previous sample's solution too.
+fn nonsense_reading(ports: usize, previous: bool) -> Surrogate {
     let mut seed = 12345u32;
     let mut next = move || {
         seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         (seed >> 8) as f32 / (1 << 24) as f32 - 0.5
     };
-    let inputs = ports + 1;
+    let inputs = ports + 1 + if previous { ports } else { 0 };
     let hidden = 5;
     let w1: Vec<f32> = (0..inputs * hidden).map(|_| next()).collect();
     let w2: Vec<f32> = (0..hidden * ports).map(|_| next()).collect();
     Surrogate::new(
         ports,
         vec!["Level".into()],
+        previous,
         vec![0.0; inputs],
         vec![1.0; inputs],
         vec![1e-3; ports],
@@ -42,6 +44,10 @@ fn nonsense(ports: usize) -> Surrogate {
         ],
     )
     .unwrap()
+}
+
+fn nonsense(ports: usize) -> Surrogate {
+    nonsense_reading(ports, false)
 }
 
 fn signal(n: usize) -> Vec<f32> {
@@ -67,6 +73,7 @@ fn a_network_for_another_circuit_is_refused() {
     let other = Surrogate::new(
         n,
         vec!["Nothing".into()],
+        false,
         vec![0.0; n + 1],
         vec![1.0; n + 1],
         vec![1.0; n],
@@ -76,6 +83,28 @@ fn a_network_for_another_circuit_is_refused() {
     let error = fx.set_surrogate(other).unwrap_err().to_string();
     assert!(error.contains("Nothing"), "{error}");
     assert!(fx.surrogate().is_none());
+}
+
+#[test]
+fn a_surrogate_reading_the_previous_solution_round_trips_and_guides() {
+    let mut fx = clipper();
+    let net = nonsense_reading(fx.nonlinear_port_count(), true);
+    assert!(net.previous());
+    let again = Surrogate::parse(&net.to_text()).unwrap();
+    assert_eq!(again, net);
+    fx.set_surrogate(net).unwrap();
+    assert!(fx.set_solver(Solver::Guided));
+    let input = signal(4_800);
+    let mut reference = clipper();
+    let (mut a, mut b) = (vec![0.0; input.len()], vec![0.0; input.len()]);
+    reference.process(&input, &mut a);
+    fx.process(&input, &mut b);
+    let peak = a.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+    let worst = a
+        .iter()
+        .zip(&b)
+        .fold(0.0f32, |m, (x, y)| m.max((x - y).abs()));
+    assert!(worst < 1e-4 * peak, "{worst} of {peak}");
 }
 
 #[test]
