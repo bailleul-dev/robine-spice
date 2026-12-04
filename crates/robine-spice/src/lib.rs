@@ -140,6 +140,7 @@
 mod circuit;
 mod device;
 mod error;
+mod fused;
 mod linalg;
 mod micro;
 mod netlist;

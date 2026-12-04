@@ -19,6 +19,7 @@
 //! and checked in ([`MicroNet::contains`]); outside it the analytic law
 //! answers.
 
+use crate::fused::Fused;
 use crate::Error;
 use std::fmt::Write as _;
 
@@ -446,7 +447,7 @@ fn axpy(z: &mut [f64], column: &[f64], x: f64) {
     let (column, _) = column.as_chunks::<LANES>();
     for (z, w) in z.iter_mut().zip(column) {
         for lane in 0..LANES {
-            z[lane] = w[lane].mul_add(x, z[lane]);
+            z[lane] = w[lane].fused(x, z[lane]);
         }
     }
 }

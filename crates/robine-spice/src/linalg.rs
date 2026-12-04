@@ -5,6 +5,7 @@
 // Index loops read like the algebra they implement.
 #![allow(clippy::needless_range_loop)]
 
+use crate::fused::Fused;
 use std::cmp::Ordering;
 
 /// A pivot smaller than this fraction of its row's largest original entry is
@@ -204,7 +205,7 @@ pub(crate) fn factor_columns(a: &mut [f64], n: usize, piv: &mut [usize]) -> bool
             for column in rest[..(end - k - 1) * n].chunks_exact_mut(n) {
                 let p = column[k];
                 for (v, f) in column[k + 1..].iter_mut().zip(multipliers) {
-                    *v = (-f).mul_add(p, *v);
+                    *v = (-f).fused(p, *v);
                 }
             }
         }
@@ -244,10 +245,10 @@ fn update_right_of_panel(panel: &[f64], rest: &mut [f64], n: usize, first: usize
             for k in 0..PANEL {
                 let f: [f64; 4] = lower[k][at..at + 4].try_into().unwrap();
                 for i in 0..4 {
-                    x[i] = (-f[i]).mul_add(u[k], x[i]);
+                    x[i] = (-f[i]).fused(u[k], x[i]);
                 }
                 for i in 0..4 {
-                    y[i] = (-f[i]).mul_add(w[k], y[i]);
+                    y[i] = (-f[i]).fused(w[k], y[i]);
                 }
             }
             (*xs, *ys) = (x, y);
@@ -256,8 +257,8 @@ fn update_right_of_panel(panel: &[f64], rest: &mut [f64], n: usize, first: usize
         for r in at..n - below {
             let (mut x, mut y) = (t0[r], t1[r]);
             for k in 0..PANEL {
-                x = (-lower[k][r]).mul_add(u[k], x);
-                y = (-lower[k][r]).mul_add(w[k], y);
+                x = (-lower[k][r]).fused(u[k], x);
+                y = (-lower[k][r]).fused(w[k], y);
             }
             t0[r] = x;
             t1[r] = y;
@@ -268,7 +269,7 @@ fn update_right_of_panel(panel: &[f64], rest: &mut [f64], n: usize, first: usize
         for (r, v) in column[below..].iter_mut().enumerate() {
             let mut x = *v;
             for k in 0..PANEL {
-                x = (-lower[k][r]).mul_add(u[k], x);
+                x = (-lower[k][r]).fused(u[k], x);
             }
             *v = x;
         }
@@ -283,7 +284,7 @@ fn panel_rows(triangle: &[[f64; PANEL]; PANEL], rows: &mut [f64]) -> [f64; PANEL
     let mut x: [f64; PANEL] = (*rows).try_into().unwrap();
     for k in 0..PANEL {
         for r in k + 1..PANEL {
-            x[r] = (-triangle[r][k]).mul_add(x[k], x[r]);
+            x[r] = (-triangle[r][k]).fused(x[k], x[r]);
         }
     }
     rows.copy_from_slice(&x);
@@ -308,7 +309,7 @@ pub(crate) fn solve_factored(a: &[f64], n: usize, piv: &[usize], b: &mut [f64]) 
         for k in first..end {
             x[k - first] = b[k];
             for r in k + 1..end {
-                b[r] = (-a[k * n + r]).mul_add(b[k], b[r]);
+                b[r] = (-a[k * n + r]).fused(b[k], b[r]);
             }
         }
         if end - first == PANEL {
@@ -317,7 +318,7 @@ pub(crate) fn solve_factored(a: &[f64], n: usize, piv: &[usize], b: &mut [f64]) 
             for (r, v) in b[end..].iter_mut().enumerate() {
                 let mut y = *v;
                 for k in 0..PANEL {
-                    y = (-l[k][r]).mul_add(x[k], y);
+                    y = (-l[k][r]).fused(x[k], y);
                 }
                 *v = y;
             }
@@ -336,7 +337,7 @@ pub(crate) fn solve_factored(a: &[f64], n: usize, piv: &[usize], b: &mut [f64]) 
             b[k] = v;
             x[k - first] = v;
             for r in first..k {
-                b[r] = (-column[r]).mul_add(v, b[r]);
+                b[r] = (-column[r]).fused(v, b[r]);
             }
         }
         if end - first == PANEL {
@@ -345,7 +346,7 @@ pub(crate) fn solve_factored(a: &[f64], n: usize, piv: &[usize], b: &mut [f64]) 
             for (r, v) in b[..first].iter_mut().enumerate() {
                 let mut y = *v;
                 for k in (0..PANEL).rev() {
-                    y = (-u[k][r]).mul_add(x[k], y);
+                    y = (-u[k][r]).fused(x[k], y);
                 }
                 *v = y;
             }
@@ -389,7 +390,7 @@ fn factor_columns_one_at_a_time(a: &mut [f64], n: usize, piv: &mut [usize]) -> b
         for column in rest.chunks_exact_mut(n) {
             let p = column[k];
             for (v, f) in column[k + 1..].iter_mut().zip(multipliers) {
-                *v = (-f).mul_add(p, *v);
+                *v = (-f).fused(p, *v);
             }
         }
     }
@@ -406,7 +407,7 @@ fn solve_one_column_at_a_time(a: &[f64], n: usize, piv: &[usize], b: &mut [f64])
         b.swap(k, piv[k]);
         let p = b[k];
         for (v, f) in b[k + 1..].iter_mut().zip(&a[k * n + k + 1..(k + 1) * n]) {
-            *v = (-f).mul_add(p, *v);
+            *v = (-f).fused(p, *v);
         }
     }
     // Back substitution a column at a time: once `x[k]` is known, it is
@@ -417,7 +418,7 @@ fn solve_one_column_at_a_time(a: &[f64], n: usize, piv: &[usize], b: &mut [f64])
         let x = rest[0] / column[k];
         rest[0] = x;
         for (v, u) in above.iter_mut().zip(column) {
-            *v = (-u).mul_add(x, *v);
+            *v = (-u).fused(x, *v);
         }
     }
 }
@@ -557,6 +558,7 @@ mod tests {
 
 #[cfg(test)]
 mod probe {
+    use crate::fused::Fused;
     /// `factor_columns_one_at_a_time`, transliterated to `f32`: only a
     /// probe, to price a single-precision factorisation against the same
     /// algorithm in double (`the_price_of_a_factorisation_in_single`).
@@ -592,7 +594,7 @@ mod probe {
             for column in rest.chunks_exact_mut(n) {
                 let p = column[k];
                 for (v, f) in column[k + 1..].iter_mut().zip(multipliers) {
-                    *v = (-f).mul_add(p, *v);
+                    *v = (-f).fused(p, *v);
                 }
             }
         }

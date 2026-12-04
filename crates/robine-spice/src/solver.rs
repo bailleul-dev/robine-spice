@@ -21,6 +21,7 @@
 
 use crate::device::{Device, GMIN};
 use crate::error::Error;
+use crate::fused::Fused;
 use crate::linalg::{factor_columns, lu_factor, lu_solve, solve_factored};
 use crate::micro::MicroNet;
 use crate::netlist::{
@@ -853,7 +854,7 @@ impl Reduced {
                 let at = c * self.nr + r;
                 let f: [f64; W] = self.ft[at..at + W].try_into().unwrap();
                 for (acc, f) in acc.iter_mut().zip(f) {
-                    *acc = if MINUS { -f } else { f }.mul_add(x, *acc);
+                    *acc = if MINUS { -f } else { f }.fused(x, *acc);
                 }
             }
             *group = acc;
@@ -1146,13 +1147,13 @@ fn jacobian(sys: &Reduced, w: &mut Newton) {
             }
             1 => {
                 for ((j, k), k0) in column.iter_mut().zip(k(c)).zip(k(partner[0])) {
-                    *j = -k0.mul_add(cross[0], k * own);
+                    *j = -k0.fused(cross[0], k * own);
                 }
             }
             _ => {
                 let partners = k(partner[0]).iter().zip(k(partner[1]));
                 for ((j, k), (k0, k1)) in column.iter_mut().zip(k(c)).zip(partners) {
-                    *j = -k1.mul_add(cross[1], k0.mul_add(cross[0], k * own));
+                    *j = -k1.fused(cross[1], k0.fused(cross[0], k * own));
                 }
             }
         }
@@ -2574,6 +2575,7 @@ pub(crate) fn controls_of(net: &Netlist) -> Vec<(Control, Vec<usize>)> {
 
 #[cfg(test)]
 mod tests {
+    use crate::fused::Fused;
     use crate::Circuit;
 
     fn ac30() -> super::Processor {
@@ -2736,7 +2738,7 @@ mod tests {
                         let mut want = start(r);
                         for (c, &x) in columns.clone().zip(x) {
                             let f = sys.ft[c * sys.nr + r];
-                            want = if minus { -f } else { f }.mul_add(x, want);
+                            want = if minus { -f } else { f }.fused(x, want);
                         }
                         assert_eq!(got.to_bits(), want.to_bits(), "row {r} of {rows:?}");
                     }

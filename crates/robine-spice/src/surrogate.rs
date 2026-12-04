@@ -15,6 +15,7 @@
 //! trainer is `spice-lab nn` in robine-wavelab) and read from a text file by
 //! [`Surrogate::parse`]. Nothing here allocates once the network is built.
 
+use crate::fused::Fused;
 use crate::Error;
 use std::fmt::Write as _;
 
@@ -100,7 +101,7 @@ impl Layer {
             let (xs, _) = input.as_chunks::<LANES>();
             for (w, x) in rows.iter().zip(xs) {
                 for lane in 0..LANES {
-                    acc[lane] = w[lane].mul_add(x[lane], acc[lane]);
+                    acc[lane] = w[lane].fused(x[lane], acc[lane]);
                 }
             }
             let half = [
