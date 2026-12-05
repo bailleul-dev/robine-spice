@@ -6,6 +6,7 @@
 #![allow(clippy::needless_range_loop)]
 
 use crate::fused::Fused;
+use crate::pair::Pair;
 use std::cmp::Ordering;
 
 /// A pivot smaller than this fraction of its row's largest original entry is
@@ -148,6 +149,61 @@ fn solve_augmented(a: &mut [f64], n: usize, x: &mut [f64]) -> bool {
     true
 }
 
+#[inline(always)]
+fn pairs_of(v: [f64; 4]) -> [Pair; 2] {
+    [Pair::new([v[0], v[1]]), Pair::new([v[2], v[3]])]
+}
+
+#[inline(always)]
+fn numbers_of(v: [Pair; 2]) -> [f64; 4] {
+    let ([a, b], [c, d]) = (v[0].get(), v[1].get());
+    [a, b, c, d]
+}
+
+/// `v[r] -= f[r] * x` down a column, one fused multiply-add each.
+#[inline(always)]
+fn take_scaled(v: &mut [f64], f: &[f64], x: f64) {
+    let f = &f[..v.len()];
+    let (pairs, last) = v.as_chunks_mut::<2>();
+    let (with, with_last) = f.as_chunks::<2>();
+    let splat = Pair::splat(x);
+    for (v, f) in pairs.iter_mut().zip(with) {
+        *v = Pair::new(*f).taken_from(splat, Pair::new(*v)).get();
+    }
+    for (v, f) in last.iter_mut().zip(with_last) {
+        *v = (-f).fused(x, *v);
+    }
+}
+
+/// `v[r] -= f[k][r] * x[k]` down a column, for the four `k` in their order,
+/// each entry kept in a register between them.
+#[inline(always)]
+fn take_four(v: &mut [f64], f: [&[f64]; PANEL], x: [f64; PANEL]) {
+    let rows = v.len();
+    let f = f.map(|f| &f[..rows]);
+    let (groups, rest) = v.as_chunks_mut::<4>();
+    let with = f.map(|f| f.as_chunks::<4>().0);
+    for (at, group) in groups.iter_mut().enumerate() {
+        let mut y = pairs_of(*group);
+        for k in 0..PANEL {
+            let f = pairs_of(with[k][at]);
+            let splat = Pair::splat(x[k]);
+            for i in 0..2 {
+                y[i] = f[i].taken_from(splat, y[i]);
+            }
+        }
+        *group = numbers_of(y);
+    }
+    let done = rows - rest.len();
+    for (r, v) in rest.iter_mut().enumerate() {
+        let mut y = *v;
+        for k in 0..PANEL {
+            y = (-f[k][done + r]).fused(x[k], y);
+        }
+        *v = y;
+    }
+}
+
 /// The columns [`factor_columns`] takes together.
 const PANEL: usize = 4;
 
@@ -204,9 +260,7 @@ pub(crate) fn factor_columns(a: &mut [f64], n: usize, piv: &mut [usize]) -> bool
             let multipliers = &pivot_column[k + 1..];
             for column in rest[..(end - k - 1) * n].chunks_exact_mut(n) {
                 let p = column[k];
-                for (v, f) in column[k + 1..].iter_mut().zip(multipliers) {
-                    *v = (-f).fused(p, *v);
-                }
+                take_scaled(&mut column[k + 1..], multipliers, p);
             }
         }
         if end < n {
@@ -241,17 +295,19 @@ fn update_right_of_panel(panel: &[f64], rest: &mut [f64], n: usize, first: usize
         let mut at = 0;
         let (g0, g1) = (t0.as_chunks_mut::<4>().0, t1.as_chunks_mut::<4>().0);
         for (xs, ys) in g0.iter_mut().zip(g1) {
-            let (mut x, mut y) = (*xs, *ys);
+            let (mut x, mut y) = (pairs_of(*xs), pairs_of(*ys));
             for k in 0..PANEL {
                 let f: [f64; 4] = lower[k][at..at + 4].try_into().unwrap();
-                for i in 0..4 {
-                    x[i] = (-f[i]).fused(u[k], x[i]);
+                let f = pairs_of(f);
+                let (u, w) = (Pair::splat(u[k]), Pair::splat(w[k]));
+                for i in 0..2 {
+                    x[i] = f[i].taken_from(u, x[i]);
                 }
-                for i in 0..4 {
-                    y[i] = (-f[i]).fused(w[k], y[i]);
+                for i in 0..2 {
+                    y[i] = f[i].taken_from(w, y[i]);
                 }
             }
-            (*xs, *ys) = (x, y);
+            (*xs, *ys) = (numbers_of(x), numbers_of(y));
             at += 4;
         }
         for r in at..n - below {
@@ -266,13 +322,7 @@ fn update_right_of_panel(panel: &[f64], rest: &mut [f64], n: usize, first: usize
     }
     for column in pairs.into_remainder().chunks_exact_mut(n) {
         let u = panel_rows(&triangle, &mut column[first..below]);
-        for (r, v) in column[below..].iter_mut().enumerate() {
-            let mut x = *v;
-            for k in 0..PANEL {
-                x = (-lower[k][r]).fused(u[k], x);
-            }
-            *v = x;
-        }
+        take_four(&mut column[below..], lower, u);
     }
 }
 
@@ -315,13 +365,7 @@ pub(crate) fn solve_factored(a: &[f64], n: usize, piv: &[usize], b: &mut [f64]) 
         if end - first == PANEL {
             let l: [&[f64]; PANEL] =
                 std::array::from_fn(|k| &a[(first + k) * n + end..(first + k + 1) * n]);
-            for (r, v) in b[end..].iter_mut().enumerate() {
-                let mut y = *v;
-                for k in 0..PANEL {
-                    y = (-l[k][r]).fused(x[k], y);
-                }
-                *v = y;
-            }
+            take_four(&mut b[end..], l, x);
         }
         first = end;
     }
@@ -343,13 +387,12 @@ pub(crate) fn solve_factored(a: &[f64], n: usize, piv: &[usize], b: &mut [f64]) 
         if end - first == PANEL {
             let u: [&[f64]; PANEL] =
                 std::array::from_fn(|k| &a[(first + k) * n..(first + k) * n + first]);
-            for (r, v) in b[..first].iter_mut().enumerate() {
-                let mut y = *v;
-                for k in (0..PANEL).rev() {
-                    y = (-u[k][r]).fused(x[k], y);
-                }
-                *v = y;
-            }
+            // The last column first, as back substitution takes them.
+            take_four(
+                &mut b[..first],
+                [u[3], u[2], u[1], u[0]],
+                [x[3], x[2], x[1], x[0]],
+            );
         }
         end = first;
     }

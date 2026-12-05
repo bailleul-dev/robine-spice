@@ -4,6 +4,8 @@
 //! A device is a set of two-terminal ports. Given its port voltages it
 //! returns the current through each port and the Jacobian between them.
 
+use crate::math;
+
 /// Thermal voltage `kT/q` at SPICE's nominal 27 °C.
 pub(crate) const VT: f64 = 1.380649e-23 * 300.15 / 1.602176634e-19;
 
@@ -27,10 +29,10 @@ fn junction(v: f64, is: f64, nvt: f64) -> (f64, f64) {
     if v >= -3.0 * nvt {
         let x = v / nvt;
         let (e, de) = if x > EXP_KNEE {
-            let knee = EXP_KNEE.exp();
+            let knee = math::exp(EXP_KNEE);
             (knee * (1.0 + x - EXP_KNEE), knee)
         } else {
-            let e = x.exp();
+            let e = math::exp(x);
             (e, e)
         };
         (is * (e - 1.0), is * de / nvt)
@@ -203,7 +205,7 @@ impl Junction {
         if v >= -self.breakdown {
             junction(v, self.is, self.nvt)
         } else {
-            let e = (-(self.breakdown + v) / self.nvt).min(EXP_KNEE).exp();
+            let e = math::exp((-(self.breakdown + v) / self.nvt).min(EXP_KNEE));
             (-self.is * e, self.is * e / self.nvt)
         }
     }
@@ -281,8 +283,8 @@ fn softplus(x: f64) -> (f64, f64) {
     if x > 40.0 {
         (x, 1.0)
     } else {
-        let e = x.exp();
-        (e.ln_1p(), e / (1.0 + e))
+        let e = math::exp(x);
+        (math::ln_1p(e), e / (1.0 + e))
     }
 }
 
@@ -290,7 +292,7 @@ fn softplus(x: f64) -> (f64, f64) {
 #[inline]
 fn power(x: f64, p: f64) -> (f64, f64) {
     if x > 0.0 {
-        let y = x.powf(p);
+        let y = math::pow(x, p);
         (y, p * y / x)
     } else {
         (0.0, 0.0)
@@ -696,7 +698,7 @@ impl Device {
                 let (diff, d_be, d_bc) = if model.tf > 0.0 && v[0] > 0.0 {
                     let (mut grow, mut grow_be, mut grow_bc) = (0.0, 0.0, 0.0);
                     if model.xtf > 0.0 {
-                        let e = (v[1] * model.inv_vtf).exp();
+                        let e = math::exp(v[1] * model.inv_vtf);
                         let (t, dt) = if model.itf > 0.0 {
                             let sum = g.cbe + model.itf;
                             (g.cbe / sum, g.gbe * model.itf / (sum * sum))

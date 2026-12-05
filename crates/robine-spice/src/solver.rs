@@ -27,6 +27,7 @@ use crate::micro::MicroNet;
 use crate::netlist::{
     delay_seconds, pot_halves, wave_hertz, Element, Kind, Netlist, Shape, Taper, GROUND,
 };
+use crate::pair::Pair;
 use crate::surrogate::Surrogate;
 
 /// Newton stops once a step moves no port voltage by more than this
@@ -831,16 +832,23 @@ impl Reduced {
         let out = &mut out[..rows.len()];
         let x = &x[..columns.len()];
         let mut done = 0;
-        done += self.accumulate_rows::<8, MINUS>(rows.start, &columns, x, &mut out[done..]);
-        done += self.accumulate_rows::<4, MINUS>(rows.start + done, &columns, x, &mut out[done..]);
-        done += self.accumulate_rows::<2, MINUS>(rows.start + done, &columns, x, &mut out[done..]);
-        self.accumulate_rows::<1, MINUS>(rows.start + done, &columns, x, &mut out[done..]);
+        done += self.accumulate_pairs::<4, MINUS>(rows.start, &columns, x, &mut out[done..]);
+        done += self.accumulate_pairs::<2, MINUS>(rows.start + done, &columns, x, &mut out[done..]);
+        done += self.accumulate_pairs::<1, MINUS>(rows.start + done, &columns, x, &mut out[done..]);
+        // The row left over of an odd number.
+        if let Some(out) = out.get_mut(done) {
+            let r = rows.start + done;
+            for (c, &x) in columns.zip(x) {
+                let f = self.ft[c * self.nr + r];
+                *out = if MINUS { -f } else { f }.fused(x, *out);
+            }
+        }
     }
 
-    /// [`accumulate`](Reduced::accumulate) on the whole groups of `W` rows
-    /// of `out`, from row `first`. Returns the rows done.
+    /// [`accumulate`](Reduced::accumulate) on the whole groups of `N` pairs
+    /// of rows of `out`, from row `first`. Returns the rows done.
     #[inline(always)]
-    fn accumulate_rows<const W: usize, const MINUS: bool>(
+    fn accumulate_pairs<const N: usize, const MINUS: bool>(
         &self,
         first: usize,
         columns: &std::ops::Range<usize>,
@@ -848,17 +856,23 @@ impl Reduced {
         out: &mut [f64],
     ) -> usize {
         let mut r = first;
-        for group in out.as_chunks_mut::<W>().0 {
-            let mut acc = *group;
+        for group in out.as_chunks_mut::<2>().0.as_chunks_mut::<N>().0 {
+            let mut acc: [Pair; N] = std::array::from_fn(|i| Pair::new(group[i]));
             for (c, &x) in columns.clone().zip(x) {
                 let at = c * self.nr + r;
-                let f: [f64; W] = self.ft[at..at + W].try_into().unwrap();
-                for (acc, f) in acc.iter_mut().zip(f) {
-                    *acc = if MINUS { -f } else { f }.fused(x, *acc);
+                let f = &self.ft[at..at + 2 * N].as_chunks::<2>().0[..N];
+                let x = Pair::splat(x);
+                for (acc, &f) in acc.iter_mut().zip(f) {
+                    let f = Pair::new(f);
+                    *acc = if MINUS {
+                        f.taken_from(x, *acc)
+                    } else {
+                        f.fused(x, *acc)
+                    };
                 }
             }
-            *group = acc;
-            r += W;
+            *group = acc.map(Pair::get);
+            r += 2 * N;
         }
         r - first
     }
@@ -1131,6 +1145,27 @@ fn newton(problem: Problem, v: &mut [f64], cur: &mut [f64], w: &mut Newton) -> b
     false
 }
 
+/// `out[r]` from entry `r` of each of the columns `k`: two rows at a time by
+/// `two`, the row left over by `one`, which must be the same sum.
+#[inline(always)]
+fn column_of<const N: usize>(
+    out: &mut [f64],
+    k: [&[f64]; N],
+    one: impl Fn([f64; N]) -> f64,
+    two: impl Fn([Pair; N]) -> Pair,
+) {
+    let rows = out.len();
+    let k = k.map(|k| &k[..rows]);
+    let with = k.map(|k| k.as_chunks::<2>().0);
+    let (pairs, last) = out.as_chunks_mut::<2>();
+    for (at, out) in pairs.iter_mut().enumerate() {
+        *out = two(std::array::from_fn(|i| Pair::new(with[i][at]))).get();
+    }
+    if let Some(out) = last.first_mut() {
+        *out = one(std::array::from_fn(|i| k[i][rows - 1]));
+    }
+}
+
 /// The Jacobian `J = I - K di/dv` of the port equations into `w.jac`,
 /// column by column, from the conductances `eval_devices` left in `w`.
 #[inline]
@@ -1140,22 +1175,30 @@ fn jacobian(sys: &Reduced, w: &mut Newton) {
     for (c, column) in w.jac.chunks_exact_mut(m).enumerate() {
         let (own, cross, partner) = (w.own[c], w.cross[c], w.partner[c]);
         match w.partners[c] {
-            0 => {
-                for (j, k) in column.iter_mut().zip(k(c)) {
-                    *j = -(k * own);
-                }
-            }
-            1 => {
-                for ((j, k), k0) in column.iter_mut().zip(k(c)).zip(k(partner[0])) {
-                    *j = -k0.fused(cross[0], k * own);
-                }
-            }
-            _ => {
-                let partners = k(partner[0]).iter().zip(k(partner[1]));
-                for ((j, k), (k0, k1)) in column.iter_mut().zip(k(c)).zip(partners) {
-                    *j = -k1.fused(cross[1], k0.fused(cross[0], k * own));
-                }
-            }
+            0 => column_of(
+                column,
+                [k(c)],
+                |[k]| -(k * own),
+                |[k]| k.times(Pair::splat(own)).negated(),
+            ),
+            1 => column_of(
+                column,
+                [k(c), k(partner[0])],
+                |[k, k0]| -k0.fused(cross[0], k * own),
+                |[k, k0]| {
+                    k0.fused(Pair::splat(cross[0]), k.times(Pair::splat(own)))
+                        .negated()
+                },
+            ),
+            _ => column_of(
+                column,
+                [k(c), k(partner[0]), k(partner[1])],
+                |[k, k0, k1]| -k1.fused(cross[1], k0.fused(cross[0], k * own)),
+                |[k, k0, k1]| {
+                    let sum = k0.fused(Pair::splat(cross[0]), k.times(Pair::splat(own)));
+                    k1.fused(Pair::splat(cross[1]), sum).negated()
+                },
+            ),
         }
         column[c] += 1.0;
     }

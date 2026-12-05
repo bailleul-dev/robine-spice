@@ -20,6 +20,7 @@
 //! answers.
 
 use crate::fused::Fused;
+use crate::math;
 use crate::Error;
 use std::fmt::Write as _;
 
@@ -276,7 +277,7 @@ impl MicroNet {
         for r in 0..d {
             // scale sinh(y) and its slope, from one exponential.
             let s = 0.5 * f64::from(self.output_scale[r]);
-            let e = a[r].exp();
+            let e = math::exp(a[r]);
             let inverse = 1.0 / e;
             i[r] = s * (e - inverse);
             let cosh = s * (e + inverse);
